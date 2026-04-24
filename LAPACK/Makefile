@@ -840,11 +840,11 @@ $(BUILD)/test_dsytrf: $(BUILD)/test_dsytrf.o $(BUILD)/dsytrf_giles_d.o $(COMMON_
 $(BUILD)/test_dsytrf_vector: $(BUILD)/test_dsytrf_vector.o $(BUILD)/dsytrf_giles_d.o $(BUILD)/dsytrf_giles_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_vector.o $(BUILD)/dsytrf_giles_d.o $(BUILD)/dsytrf_giles_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsytri: $(BUILD)/test_dsytri.o $(BUILD)/dsytri_giles_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri.o $(BUILD)/dsytri_giles_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dsytri: $(BUILD)/test_dsytri.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytrf_giles_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytrf_giles_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsytri_vector: $(BUILD)/test_dsytri_vector.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytri_giles_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_vector.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytri_giles_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dsytri_vector: $(BUILD)/test_dsytri_vector.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytri_giles_dv.o $(BUILD)/dsytrf_giles_d.o $(BUILD)/dsytrf_giles_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_vector.o $(BUILD)/dsytri_giles_d.o $(BUILD)/dsytri_giles_dv.o $(BUILD)/dsytrf_giles_d.o $(BUILD)/dsytrf_giles_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dtrtrs: $(BUILD)/test_dtrtrs.o $(BUILD)/dtrtrs_giles_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs.o $(BUILD)/dtrtrs_giles_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1942,8 +1942,8 @@ $(BUILD)/test_dsysvx_reverse: $(BUILD)/test_dsysvx_reverse.o $(BUILD)/dsysvx_gil
 $(BUILD)/test_dsytrf_reverse: $(BUILD)/test_dsytrf_reverse.o $(BUILD)/dsytrf_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_reverse $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_reverse.o $(BUILD)/dsytrf_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsytri_reverse: $(BUILD)/test_dsytri_reverse.o $(BUILD)/dsytri_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_reverse $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_reverse.o $(BUILD)/dsytri_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dsytri_reverse: $(BUILD)/test_dsytri_reverse.o $(BUILD)/dsytri_giles_b.o $(BUILD)/dsytrf_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_reverse $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_reverse.o $(BUILD)/dsytri_giles_b.o $(BUILD)/dsytrf_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dtrtrs_reverse: $(BUILD)/test_dtrtrs_reverse.o $(BUILD)/dtrtrs_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_reverse $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_reverse.o $(BUILD)/dtrtrs_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -2674,8 +2674,8 @@ $(BUILD)/test_dsysvx_reverse_vector: $(BUILD)/test_dsysvx_reverse_vector.o $(BUI
 $(BUILD)/test_dsytrf_reverse_vector: $(BUILD)/test_dsytrf_reverse_vector.o $(BUILD)/dsytrf_giles_bv.o $(BUILD)/dsytrf_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_reverse_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_reverse_vector.o $(BUILD)/dsytrf_giles_bv.o $(BUILD)/dsytrf_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsytri_reverse_vector: $(BUILD)/test_dsytri_reverse_vector.o $(BUILD)/dsytri_giles_bv.o $(BUILD)/dsytri_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_reverse_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_reverse_vector.o $(BUILD)/dsytri_giles_bv.o $(BUILD)/dsytri_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dsytri_reverse_vector: $(BUILD)/test_dsytri_reverse_vector.o $(BUILD)/dsytri_giles_bv.o $(BUILD)/dsytri_giles_b.o $(BUILD)/dsytrf_giles_b.o $(BUILD)/dsytrf_giles_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_reverse_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_reverse_vector.o $(BUILD)/dsytri_giles_bv.o $(BUILD)/dsytri_giles_b.o $(BUILD)/dsytrf_giles_b.o $(BUILD)/dsytrf_giles_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dtrtrs_reverse_vector: $(BUILD)/test_dtrtrs_reverse_vector.o $(BUILD)/dtrtrs_giles_bv.o $(BUILD)/dtrtrs_giles_b.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_reverse_vector $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_reverse_vector.o $(BUILD)/dtrtrs_giles_bv.o $(BUILD)/dtrtrs_giles_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
