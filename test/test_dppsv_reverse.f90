@@ -1,0 +1,153 @@
+! Scalar reverse-mode test for DPPSV_B vs central FD.
+program test_dppsv_reverse
+  use lapack_linear_test_helpers, only: lapack_strict_check_dppsv
+  implicit none
+
+  external :: dppsv, dppsv_b
+
+  integer, parameter :: n = 5, nrhs = 2, ldb = n
+  integer, parameter :: npack = n*(n + 1)/2
+  double precision, parameter :: h = 1.0d-6
+  ! fail_tol: see diff-lapack/docs/LINEAR_SOLVERS.md (Reverse-mode FD checks).
+  double precision, parameter :: fail_tol = 7.0d-3
+
+  character(len=1), parameter :: uplo = 'L'
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, j, kk
+  integer :: seed_array(33)
+  double precision :: rval
+
+  double precision :: ap(npack), b(ldb, nrhs)
+  double precision :: ap_orig(npack), b_orig(ldb, nrhs)
+  double precision :: adb(npack), bdb(ldb, nrhs)
+  double precision :: x_bar(ldb, nrhs)
+  double precision :: ap_dir(npack), b_dir(ldb, nrhs)
+  double precision :: ap_plus(npack), ap_minus(npack)
+  double precision :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+
+  double precision :: vjp_ad, vjp_fd, j_plus, j_minus
+  double precision :: abs_error, abs_reference, relative_error
+  logical :: has_large_errors
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing DPPSV_B (reverse / adjoint solve)'
+  write (*, '(1x,a)') '========================================'
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+
+    kk = 0
+    do j = 1, n
+      do i = j, n
+        kk = kk + 1
+        if (i == j) then
+          ap_orig(kk) = 5.0d0*dble(n)
+        else
+          call random_number(rval)
+          ap_orig(kk) = (rval*2.0d0 - 1.0d0)*0.25d0
+        end if
+      end do
+    end do
+
+    kk = 0
+    do j = 1, n
+      do i = j, n
+        kk = kk + 1
+        call random_number(rval)
+        ap_dir(kk) = (rval*2.0d0 - 1.0d0)*0.08d0
+      end do
+    end do
+
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_orig(i, j) = rval*2.0d0 - 1.0d0
+        call random_number(rval)
+        b_dir(i, j) = rval*2.0d0 - 1.0d0
+        call random_number(rval)
+        x_bar(i, j) = rval*2.0d0 - 1.0d0
+      end do
+    end do
+
+    strict_ok = lapack_strict_check_dppsv(uplo, n, ap_orig)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) then
+    write (*, *) 'FAIL: strict matrix check (DPPSV) exhausted tries'
+    stop 1
+  end if
+
+  ap = ap_orig
+  b = b_orig
+  call dppsv(uplo, n, nrhs, ap, b, ldb, info)
+  if (info /= 0) then
+    write (*, *) 'SKIP: DPPSV returned info = ', info
+    stop 0
+  end if
+
+  bdb = x_bar
+  call dppsv_b(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
+  if (info /= 0) then
+    write (*, *) 'SKIP: DPPSV_B returned info = ', info
+    stop 0
+  end if
+
+  vjp_ad = 0.0d0
+  do kk = 1, npack
+    vjp_ad = vjp_ad + adb(kk)*ap_dir(kk)
+  end do
+  do j = 1, nrhs
+    do i = 1, n
+      vjp_ad = vjp_ad + bdb(i, j)*b_dir(i, j)
+    end do
+  end do
+
+  ap_plus = ap_orig + h*ap_dir
+  b_plus = b_orig + h*b_dir
+  call dppsv(uplo, n, nrhs, ap_plus, b_plus, ldb, info_fd)
+  if (info_fd /= 0) then
+    write (*, *) 'SKIP: DPPSV (+h) info = ', info_fd
+    stop 0
+  end if
+  j_plus = 0.0d0
+  do j = 1, nrhs
+    do i = 1, n
+      j_plus = j_plus + b_plus(i, j)*x_bar(i, j)
+    end do
+  end do
+
+  ap_minus = ap_orig - h*ap_dir
+  b_minus = b_orig - h*b_dir
+  call dppsv(uplo, n, nrhs, ap_minus, b_minus, ldb, info_fd)
+  if (info_fd /= 0) then
+    write (*, *) 'SKIP: DPPSV (-h) info = ', info_fd
+    stop 0
+  end if
+  j_minus = 0.0d0
+  do j = 1, nrhs
+    do i = 1, n
+      j_minus = j_minus + b_minus(i, j)*x_bar(i, j)
+    end do
+  end do
+
+  vjp_fd = (j_plus - j_minus)/(2.0d0*h)
+
+  abs_error = abs(vjp_fd - vjp_ad)
+  abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
+  relative_error = abs_error/abs_reference
+  has_large_errors = relative_error > fail_tol
+
+  write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', relative_error
+  if (has_large_errors) then
+    write (*, *) 'FAIL: VJP mismatch vs finite differences'
+    stop 1
+  end if
+
+  write (*, '(1x,a)') 'PASS: Adjoint matches finite differences.'
+end program test_dppsv_reverse

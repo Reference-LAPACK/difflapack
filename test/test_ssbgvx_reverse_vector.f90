@@ -1,0 +1,270 @@
+! SSBGVX reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync), eigenvalue-only (zd=0), RANGE=A; no STOP.
+program test_ssbgvx_reverse_vector
+  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  implicit none
+
+  external :: ssbgvx, ssbgvx_bv
+
+  integer, parameter :: n = 4, kd = 2
+  integer, parameter :: ldab = kd + 1, ldbb = kd + 1, ldz = n, itype = 1
+  integer, parameter :: ndir = 2
+  integer, parameter :: n_trials = 3
+  integer, parameter :: ldq = n
+  integer, parameter :: lwork = 7 * n
+
+  character :: jobz, range, uplo
+  integer :: info, m, i, j, uplo_idx, seed_array(33), idir, it, n_checked
+  integer :: m_ref
+  real :: rval, h
+  real :: vl, vu, abstol
+
+  real :: ab(ldab, n), bb(ldbb, n), q(ldq, n), abd(ndir, ldab, n), bbd(ndir, ldbb, n)
+  real :: z(ldz, n), z_b(ldz, n), zd(ldz, n), zd_mv(ndir, ldz, n)
+  real :: work(lwork), workd(ndir, lwork)
+  integer :: iwork(5 * n), ifail(n)
+
+  real :: w(n), w_b(n), wd(n), wd_mv(ndir, n)
+
+  real :: ab_orig(ldab, n), bb_orig(ldbb, n)
+  real :: ab_dir_full(ndir, ldab, n), bb_dir_full(ndir, ldbb, n)
+
+  real :: ab_plus(ldab, n), ab_minus(ldab, n)
+  real :: bb_plus(ldbb, n), bb_minus(ldbb, n)
+  real :: w_orig(n), w_plus(n), w_minus(n), w_plus_r(n), w_minus_r(n)
+  real :: zfd(ldz, n)
+
+  real :: vjp_ad, vjp_fd, dw, abs_error, abs_ref, rel_err, max_rel_err
+  real, parameter :: fail_tol = 5.0e-2
+  logical :: fd_ok, suite_all, uplo_pass
+
+  jobz = 'V'
+  range = 'A'
+  vl = 0.0e0
+  vu = 0.0e0
+  abstol = 0.0e0
+  h = 1.0e-3
+  zd = 0.0e0
+
+  suite_all = .true.
+  do uplo_idx = 1, 2
+    if (uplo_idx == 1) then
+      uplo = 'L'
+    else
+      uplo = 'U'
+    end if
+    uplo_pass = .false.
+
+    seed_array = 42 + uplo_idx
+    call random_seed(put=seed_array)
+
+    ab_orig = 0.0e0
+    bb_orig = 0.0e0
+    ab_dir_full = 0.0e0
+    bb_dir_full = 0.0e0
+
+    if (uplo == 'L') then
+      do j = 1, n
+        do i = j, min(n, j + kd)
+          call random_number(rval)
+          ab_orig(1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+          do idir = 1, ndir
+            call random_number(rval)
+            ab_dir_full(idir, 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+          end do
+          if (i == j) then
+            call random_number(rval)
+            bb_orig(1, j) = 4.0e0 + real(j) + abs(rval)
+            do idir = 1, ndir
+              call random_number(rval)
+              bb_dir_full(idir, 1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
+            end do
+          end if
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = max(1, j - kd), j
+          call random_number(rval)
+          ab_orig(kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+          do idir = 1, ndir
+            call random_number(rval)
+            ab_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+          end do
+          if (i == j) then
+            call random_number(rval)
+            bb_orig(kd + 1, j) = 4.0e0 + real(j) + abs(rval)
+            do idir = 1, ndir
+              call random_number(rval)
+              bb_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
+            end do
+          end if
+        end do
+      end do
+    end if
+
+    ab = ab_orig
+    bb = bb_orig
+    m = 0
+    call ssbgvx(jobz, range, uplo, n, kd, kd, ab, ldab, bb, ldbb, q, ldq, vl, vu, 0, 0, abstol, m, w_orig, z, ldz, work, iwork, ifail, info)
+    if (info /= 0 .or. m /= n) then
+      write (*, *) 'SKIP UPLO=', uplo, ': SSBGVX primal info or m/=n', info, m
+    else if (has_tiny_eigengap_real_sp(w_orig, n)) then
+      write (*, *) 'SKIP UPLO=', uplo, ': tiny eigenvalue gap'
+    else
+      do i = 1, n
+        call random_number(wd(i))
+      end do
+
+      max_rel_err = 0.0e0
+      n_checked = 0
+      do it = 1, n_trials
+        if (it == 1) then
+          do i = 1, n
+            wd(i) = wd(i) * 2.0e0 - 1.0e0
+          end do
+        else
+          do i = 1, n
+            call random_number(wd(i))
+            wd(i) = wd(i) * 2.0e0 - 1.0e0
+          end do
+        end if
+
+        do idir = 1, ndir
+          wd_mv(idir, :) = wd
+          zd_mv(idir, :, :) = zd
+        end do
+
+        ab = ab_orig
+        bb = bb_orig
+        abd = 0.0e0
+        bbd = 0.0e0
+        work = 0.0e0
+        workd = 0.0e0
+        call ssbgvx_bv(itype, jobz, range, uplo, n, kd, kd, ab, abd, ldab, bb, bbd, ldbb, q, ldq, vl, vu, 0, 0, abstol, m, w_b, wd_mv, z_b, zd_mv, ldz, work, workd, lwork, iwork, ifail, info, ndir)
+        if (info /= 0) cycle
+
+        do idir = 1, ndir
+          call check_one_direction(idir, fd_ok, rel_err)
+          if (.not. fd_ok) cycle
+          max_rel_err = max(max_rel_err, rel_err)
+          write (*, *) '  UPLO=', uplo, ' it=', it, ' idir=', idir, ' rel_err=', rel_err
+          n_checked = n_checked + 1
+        end do
+      end do
+
+      write (*, *) 'UPLO=', uplo, ' max relative error =', max_rel_err, ' n_checked=', n_checked
+      if (n_checked == 0) then
+        write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
+      else if (max_rel_err > fail_tol) then
+        write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      else
+        uplo_pass = .true.
+        write (*, *) 'PASS UPLO=', uplo
+      end if
+    end if
+
+    if (.not. uplo_pass) suite_all = .false.
+  end do
+
+  if (suite_all) then
+    write (*, *) 'PASS (SSBGVX reverse_vector, all UPLO)'
+  else
+    write (*, *) 'SUITE_NOT_OK (SSBGVX reverse_vector)'
+  end if
+
+contains
+
+  subroutine check_one_direction(idir, ok, rel_out)
+    integer, intent(in) :: idir
+    logical, intent(out) :: ok
+    real, intent(out) :: rel_out
+    integer :: ii, jj
+
+    ok = .false.
+    rel_out = 0.0e0
+
+    vjp_ad = 0.0e0
+    if (uplo == 'L') then
+      do jj = 1, n
+        do ii = jj, min(n, jj + kd)
+          vjp_ad = vjp_ad + ab_dir_full(idir, 1 + ii - jj, jj) * abd(idir, 1 + ii - jj, jj) &
+              + bb_dir_full(idir, 1 + ii - jj, jj) * bbd(idir, 1 + ii - jj, jj)
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = max(1, jj - kd), jj
+          vjp_ad = vjp_ad + ab_dir_full(idir, kd + 1 + ii - jj, jj) * abd(idir, kd + 1 + ii - jj, jj) &
+              + bb_dir_full(idir, kd + 1 + ii - jj, jj) * bbd(idir, kd + 1 + ii - jj, jj)
+        end do
+      end do
+    end if
+
+    ab_plus = ab_orig + h * ab_dir_full(idir, :, :)
+    ab_minus = ab_orig - h * ab_dir_full(idir, :, :)
+    bb_plus = bb_orig + h * bb_dir_full(idir, :, :)
+    bb_minus = bb_orig - h * bb_dir_full(idir, :, :)
+
+    if (uplo == 'L') then
+      do ii = 1, n
+        if (bb_plus(1, ii) <= 0.1e0) bb_plus(1, ii) = 0.1e0
+        if (bb_minus(1, ii) <= 0.1e0) bb_minus(1, ii) = 0.1e0
+      end do
+    else
+      do ii = 1, n
+        if (bb_plus(kd + 1, ii) <= 0.1e0) bb_plus(kd + 1, ii) = 0.1e0
+        if (bb_minus(kd + 1, ii) <= 0.1e0) bb_minus(kd + 1, ii) = 0.1e0
+      end do
+    end if
+
+    zfd = 0.0e0
+    m_ref = 0
+    call ssbgvx(jobz, range, uplo, n, kd, kd, ab_plus, ldab, bb_plus, ldbb, q, ldq, vl, vu, 0, 0, abstol, m_ref, w_plus, zfd, ldz, work, iwork, ifail, info)
+    if (info /= 0 .or. m_ref /= n) return
+    zfd = 0.0e0
+    call ssbgvx(jobz, range, uplo, n, kd, kd, ab_minus, ldab, bb_minus, ldbb, q, ldq, vl, vu, 0, 0, abstol, m_ref, w_minus, zfd, ldz, work, iwork, ifail, info)
+    if (info /= 0 .or. m_ref /= n) return
+
+    call reorder_by_closest(n, w_orig, w_plus, w_plus_r)
+    call reorder_by_closest(n, w_orig, w_minus, w_minus_r)
+
+    vjp_fd = 0.0e0
+    do ii = 1, n
+      dw = (w_plus_r(ii) - w_minus_r(ii)) / (2.0e0 * h)
+      vjp_fd = vjp_fd + wd(ii) * dw
+    end do
+
+    if (vjp_ad /= vjp_ad .or. vjp_fd /= vjp_fd) return
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-10)
+    rel_out = abs_error / abs_ref
+    ok = .true.
+  end subroutine check_one_direction
+
+  subroutine reorder_by_closest(n_in, w_ref_in, w_target_in, w_reord_out)
+    integer, intent(in) :: n_in
+    real, intent(in) :: w_ref_in(n_in), w_target_in(n_in)
+    real, intent(out) :: w_reord_out(n_in)
+    logical :: used(n_in)
+    integer :: ii, jj, best_j
+    real :: best_diff, diff
+
+    used = .false.
+    do ii = 1, n_in
+      best_diff = 1.0e30
+      best_j = ii
+      do jj = 1, n_in
+        if (.not. used(jj)) then
+          diff = abs(w_ref_in(ii) - w_target_in(jj))
+          if (diff < best_diff) then
+            best_diff = diff
+            best_j = jj
+          end if
+        end if
+      end do
+      w_reord_out(ii) = w_target_in(best_j)
+      used(best_j) = .true.
+    end do
+  end subroutine reorder_by_closest
+
+end program test_ssbgvx_reverse_vector

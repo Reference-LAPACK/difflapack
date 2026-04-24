@@ -1,0 +1,23 @@
+!  ZPPSVX_D
+!  =====================================================================
+SUBROUTINE ZPPSVX_D(UPLO, N, NRHS, DAP, AFP, X, LDX, BD, LDB, INFO)
+  IMPLICIT NONE
+
+  CHARACTER(1), INTENT(IN) :: UPLO
+  INTEGER, INTENT(IN) :: N, NRHS, LDX, LDB
+  INTEGER, INTENT(OUT) :: INFO
+  COMPLEX*16, INTENT(IN) :: DAP(*), AFP(*), X(LDX, *)
+  COMPLEX*16, INTENT(INOUT) :: BD(LDB, *)
+
+  INTEGER :: IR, INFO_RS
+  COMPLEX*16, PARAMETER :: neg_one = (-1.0d0, 0.0d0), one = (1.0d0, 0.0d0)
+
+  EXTERNAL :: ZHPMV, ZPPTRS
+
+  INFO = 0
+  DO IR = 1, NRHS
+    CALL ZHPMV(UPLO, N, neg_one, DAP, X(1, IR), 1, one, BD(1, IR), 1)
+  END DO
+  CALL ZPPTRS(UPLO, N, NRHS, AFP, BD, LDB, INFO_RS)
+  INFO = INFO_RS
+END SUBROUTINE ZPPSVX_D

@@ -1,0 +1,20 @@
+!  SPOSVX_D: Cholesky factors in AF; solution in X.
+!
+!  =====================================================================
+SUBROUTINE SPOSVX_D(UPLO, N, NRHS, AD, LDA, AF, LDAF, X, LDX, BD, LDB, INFO)
+  IMPLICIT NONE
+
+  CHARACTER(1), INTENT(IN) :: UPLO
+  INTEGER, INTENT(IN) :: N, NRHS, LDA, LDAF, LDX, LDB
+  INTEGER, INTENT(OUT) :: INFO
+  REAL, INTENT(IN) :: AD(LDA, *), AF(LDAF, *), X(LDX, *)
+  REAL, INTENT(INOUT) :: BD(LDB, *)
+
+  INTEGER :: INFO_RS
+
+  EXTERNAL :: SGEMM, SPOTRS
+
+  CALL SGEMM('N', 'N', N, NRHS, N, -1.0E0, AD, LDA, X, LDX, 1.0E0, BD, LDB)
+  CALL SPOTRS(UPLO, N, NRHS, AF, LDAF, BD, LDB, INFO_RS)
+  INFO = INFO_RS
+END SUBROUTINE SPOSVX_D

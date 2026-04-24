@@ -1,0 +1,93 @@
+!  SSPEVX_DV: vector-direction forward mode for SSPEVX (one primal SSPEVX).
+!
+!  =====================================================================
+SUBROUTINE SSPEVX_DV(jobz, range, uplo, n, ap, apd, vl, vu, il, iu, &
+     abstol, m, w, wd, z, zd, ldz, work, workd, iwork, ifail, info, ndir)
+  IMPLICIT NONE
+
+!     .. Scalar Arguments ..
+  CHARACTER, INTENT(IN) :: jobz, range, uplo
+  INTEGER, INTENT(IN) :: il, iu, ldz, n, ndir
+  INTEGER, INTENT(OUT) :: info, m
+  REAL, INTENT(IN) :: abstol, vl, vu
+
+!     .. Array Arguments ..
+  INTEGER :: iwork(5 * n), ifail(n)
+  REAL, INTENT(INOUT) :: ap(*)
+  REAL, INTENT(IN) :: apd(n*(n + 1) / 2, ndir)
+  REAL, INTENT(OUT) :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, n, ldz)
+  REAL :: work(8 * n), workd(ndir, 8 * n)
+
+  INTEGER :: idir, i, j, k
+
+  REAL, DIMENSION(:), ALLOCATABLE :: aplocal
+  REAL, DIMENSION(:, :), ALLOCATABLE :: ad_full, fmat, vtad, vtadv, fvtadv
+
+  LOGICAL :: LSAME
+  EXTERNAL :: SSPEVX, SGEMM, SHADAMARD, LSAME
+
+  k = n*(n + 1) / 2
+  ALLOCATE(APLOCAL(k))
+  DO i = 1, k
+    APLOCAL(i) = AP(i)
+  END DO
+  CALL SSPEVX(JOBZ, RANGE, UPLO, N, APLOCAL, VL, VU, IL, IU, &
+       ABSTOL, M, W, Z, LDZ, WORK, IWORK, IFAIL, INFO)
+  IF (INFO /= 0) THEN
+    DEALLOCATE(APLOCAL)
+    RETURN
+  END IF
+
+  DO i = 1, k
+    AP(i) = APLOCAL(i)
+  END DO
+
+  ALLOCATE(Fmat(M, M))
+  Fmat = 0.0e0
+  DO i = 1, M
+    DO j = 1, M
+      IF (i /= j) THEN
+        IF (ABS(W(j) - W(i)) > 1.0e0 * EPSILON(1.0e0) * MAX(ABS(W(i)), ABS(W(j)), 1.0e0)) THEN
+          Fmat(i, j) = 1.0e0 / (W(j) - W(i))
+        END IF
+      END IF
+    END DO
+  END DO
+
+  ALLOCATE(VtAd(M, N), VtAdV(M, M), FVtAdV(M, M), AD_full(N, N))
+
+  DO idir = 1, ndir
+    AD_full = 0.0e0
+    k = 1
+    IF (LSAME(UPLO, 'U')) THEN
+      DO j = 1, N
+        DO i = 1, j
+          AD_full(i, j) = APD(idir, k)
+          AD_full(j, i) = APD(idir, k)
+          k = k + 1
+        END DO
+      END DO
+    ELSE
+      DO j = 1, N
+        DO i = j, N
+          AD_full(i, j) = APD(idir, k)
+          AD_full(j, i) = APD(idir, k)
+          k = k + 1
+        END DO
+      END DO
+    END IF
+
+    CALL SGEMM('T', 'N', M, N, N, 1.0e0, Z, LDZ, AD_full, N, 0.0e0, VtAd, M)
+    CALL SGEMM('N', 'N', M, M, N, 1.0e0, VtAd, M, Z, LDZ, 0.0e0, VtAdV, M)
+
+    DO i = 1, M
+      wd(idir, i) = VtAdV(i, i)
+    END DO
+
+    CALL SHADAMARD('N', 'N', M, M, 1.0e0, Fmat, M, VtAdV, M, 0.0e0, FVtAdV, M)
+    CALL SGEMM('N', 'N', N, M, M, 1.0e0, Z, LDZ, FVtAdV, M, 0.0e0, zd(idir, 1, 1), LDZ)
+  END DO
+
+  DEALLOCATE(APLOCAL, Fmat, VtAd, VtAdV, FVtAdV, AD_full)
+
+END SUBROUTINE SSPEVX_DV

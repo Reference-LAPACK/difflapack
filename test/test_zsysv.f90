@@ -1,0 +1,121 @@
+! Test ZSYSV_D vs central FD (complex symmetric indefinite, UPLO='L').
+program test_zsysv
+  use lapack_linear_test_helpers, only: lapack_strict_check_zsysv
+  implicit none
+
+  integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
+  integer, parameter :: lwork = max(1, 100 * n)
+  double precision, parameter :: h = 1.0d-6
+  character(len=1), parameter :: uplo = 'L'
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, j
+  integer :: ipiv(n), seed_array(33)
+  double precision :: rr, ri
+  complex*16 :: work(lwork)
+
+  complex*16 :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
+  complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs)
+  complex*16 :: ad_orig(lda, n), bd_orig(ldb, nrhs)
+  complex*16 :: a_plus(lda, n), a_minus(lda, n)
+  complex*16 :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  complex*16 :: central_diff
+  double precision :: max_err, rel_err
+
+  external :: zsysv, zsysv_d
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+
+    do j = 1, n
+      do i = j, n
+        if (i == j) then
+          if (mod(j, 2) == 0) then
+            a_orig(i, j) = cmplx(-2.5d0 * dble(n), 0.0d0, 8)
+          else
+            a_orig(i, j) = cmplx(2.5d0 * dble(n), 0.0d0, 8)
+          end if
+        else
+          call random_number(rr); call random_number(ri)
+          a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
+        end if
+      end do
+    end do
+    do j = 1, n
+      do i = 1, j - 1
+        a_orig(i, j) = a_orig(j, i)
+      end do
+    end do
+
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rr); call random_number(ri)
+        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+      end do
+    end do
+
+    do j = 1, n
+      do i = j, n
+        if (i == j) then
+          call random_number(rr)
+          ad_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
+        else
+          call random_number(rr); call random_number(ri)
+          ad_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+        end if
+      end do
+    end do
+    do j = 1, n
+      do i = 1, j - 1
+        ad_orig(i, j) = ad_orig(j, i)
+      end do
+    end do
+
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rr); call random_number(ri)
+        bd_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+      end do
+    end do
+
+    strict_ok = lapack_strict_check_zsysv(uplo, n, a_orig, lda)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) stop 1
+
+  a = a_orig
+  b = b_orig
+  ad = ad_orig
+  bd = bd_orig
+  call zsysv_d(uplo, n, nrhs, a, ad, lda, ipiv, b, bd, ldb, info)
+  if (info /= 0) stop 1
+
+  max_err = 0.0d0
+  do j = 1, nrhs
+    do i = 1, n
+      a_plus = a_orig + h * ad_orig
+      b_plus = b_orig + h * bd_orig
+      call zsysv(uplo, n, nrhs, a_plus, lda, ipiv, b_plus, ldb, work, lwork, info_fd)
+      if (info_fd /= 0) stop 0
+
+      a_minus = a_orig - h * ad_orig
+      b_minus = b_orig - h * bd_orig
+      call zsysv(uplo, n, nrhs, a_minus, lda, ipiv, b_minus, ldb, work, lwork, info_fd)
+      if (info_fd /= 0) stop 0
+
+      central_diff = (b_plus(i, j) - b_minus(i, j)) / (2.0d0 * h)
+      if (abs(bd(i, j)) > 1.0d-10) then
+        rel_err = abs(central_diff - bd(i, j)) / abs(bd(i, j))
+      else
+        rel_err = abs(central_diff - bd(i, j))
+      end if
+      max_err = max(max_err, rel_err)
+      if (rel_err > 5.0d-3) stop 1
+    end do
+  end do
+end program test_zsysv

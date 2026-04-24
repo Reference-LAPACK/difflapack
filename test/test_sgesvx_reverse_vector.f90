@@ -1,0 +1,196 @@
+! Vector reverse test for SGESVX_BV (FACT='N'); TRANS='N' and 'T'.
+program test_sgesvx_reverse_vector
+  use lapack_linear_test_helpers, only: lapack_strict_check_sgesvx
+  implicit none
+
+  integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 3
+  real, parameter :: h = 1.0e-4
+  real, parameter :: fail_tol = 1.0e-2
+  character(len=1), parameter :: fact = 'N'
+  character(len=1) :: trans
+  character(len=1) :: trans_values(2)
+  integer :: trans_idx
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  external :: sgesvx, sgesvx_b, sgesvx_bv
+
+  integer :: info, info_fd, i, j, idir
+  integer :: ipiv(n), iwork(n), seed_array(33)
+  real :: rval
+  real :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
+  real :: a_orig(lda, n), b_orig(ldb, nrhs)
+  real :: adb_bv(ndir, ldaf, n), adb_ref(ndir, ldaf, n), bdb(ndir, ldb, nrhs)
+  real :: adb_tmp(lda, n)
+  real :: b_wrk(ldb, nrhs), x_bar(ndir, ldb, nrhs)
+  real :: r(n), c(n), work(4 * n), ferr(nrhs), berr(nrhs), rcond
+  real :: af_w(ldaf, n), x_fd(ldx, nrhs)
+  character(len=1) :: equed
+  real :: a_dir(lda, n), b_dir(ldb, nrhs)
+  real :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  real :: vjp_ad, vjp_fd, j_plus, j_minus
+  real :: abs_error, abs_reference, relative_error
+  real :: err_a, err_b, max_err_ab, max_err_fd
+  logical :: suite_ok
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing SGESVX_BV'
+  write (*, '(1x,a)') '========================================'
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+    do j = 1, n
+      do i = 1, n
+        call random_number(rval)
+        a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+      end do
+      a_orig(j, j) = a_orig(j, j) + real(n)
+    end do
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      end do
+    end do
+    do idir = 1, ndir
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rval)
+          x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+        end do
+      end do
+    end do
+    strict_ok = lapack_strict_check_sgesvx(n, a_orig, lda)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) then
+    write (*, *) 'FAIL: strict check exhausted'
+    stop 1
+  end if
+
+  trans_values(1) = 'N'
+  trans_values(2) = 'T'
+  do trans_idx = 1, 2
+    trans = trans_values(trans_idx)
+    write (*, *) 'Case: TRANS=', trans
+
+  a = a_orig
+  af = 0.0e0
+  b = b_orig
+  equed = 'N'
+  call sgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, work, iwork, info)
+  if (info /= 0) stop 0
+
+  suite_ok = .true.
+
+  bdb = x_bar
+  call sgesvx_bv(trans, n, nrhs, af, adb_bv, ldaf, ipiv, x, bdb, ldx, ldb, info, ndir)
+  if (info /= 0) stop 1
+
+  max_err_ab = 0.0e0
+  do idir = 1, ndir
+    b_wrk(:, :) = x_bar(idir, :, :)
+    adb_tmp(:, :) = adb_ref(idir, :, :)
+    call sgesvx_b(trans, n, nrhs, af, adb_tmp, ldaf, ipiv, x, b_wrk, ldx, ldb, info)
+    adb_ref(idir, :, :) = adb_tmp(:, :)
+    if (info /= 0) stop 1
+    err_a = 0.0e0
+    err_b = 0.0e0
+    do j = 1, n
+      do i = 1, n
+        err_a = max(err_a, abs(adb_bv(idir, i, j) - adb_ref(idir, i, j)))
+      end do
+    end do
+    do j = 1, nrhs
+      do i = 1, n
+        err_b = max(err_b, abs(bdb(idir, i, j) - b_wrk(i, j)))
+      end do
+    end do
+    max_err_ab = max(max_err_ab, err_a, err_b)
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar B|: ', max_err_ab
+  if (max_err_ab > fail_tol) suite_ok = .false.
+
+  max_err_fd = 0.0e0
+  do idir = 1, ndir
+    do j = 1, n
+      do i = 1, n
+        call random_number(rval)
+        a_dir(i, j) = rval * 2.0e0 - 1.0e0
+      end do
+    end do
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_dir(i, j) = rval * 2.0e0 - 1.0e0
+      end do
+    end do
+
+    bdb(idir, :, :) = x_bar(idir, :, :)
+    adb_tmp(:, :) = adb_ref(idir, :, :)
+    b_wrk(:, :) = bdb(idir, :, :)
+    call sgesvx_b(trans, n, nrhs, af, adb_tmp, ldaf, ipiv, x, b_wrk, ldx, ldb, info)
+    bdb(idir, :, :) = b_wrk(:, :)
+    adb_ref(idir, :, :) = adb_tmp(:, :)
+    if (info /= 0) stop 0
+
+    vjp_ad = 0.0e0
+    do j = 1, n
+      do i = 1, n
+        vjp_ad = vjp_ad + adb_ref(idir, i, j) * a_dir(i, j)
+      end do
+    end do
+    do j = 1, nrhs
+      do i = 1, n
+        vjp_ad = vjp_ad + bdb(idir, i, j) * b_dir(i, j)
+      end do
+    end do
+
+    a_plus = a_orig + h * a_dir
+    b_plus = b_orig + h * b_dir
+    af_w = 0.0e0
+    equed = 'N'
+    call sgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr, &
+        work, iwork, info_fd)
+    if (info_fd /= 0) stop 0
+    j_plus = 0.0e0
+    do j = 1, nrhs
+      do i = 1, n
+        j_plus = j_plus + x_fd(i, j) * x_bar(idir, i, j)
+      end do
+    end do
+
+    a_minus = a_orig - h * a_dir
+    b_minus = b_orig - h * b_dir
+    af_w = 0.0e0
+    equed = 'N'
+    call sgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr, &
+        work, iwork, info_fd)
+    if (info_fd /= 0) stop 0
+    j_minus = 0.0e0
+    do j = 1, nrhs
+      do i = 1, n
+        j_minus = j_minus + x_fd(i, j) * x_bar(idir, i, j)
+      end do
+    end do
+
+    vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+    relative_error = abs_error / abs_reference
+    max_err_fd = max(max_err_fd, relative_error)
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Max rel error VJP vs FD: ', max_err_fd
+  if (max_err_fd > fail_tol) suite_ok = .false.
+
+  if (.not. suite_ok) stop 1
+  write (*, '(1x,a)') 'PASS (this TRANS).'
+  end do
+  write (*, '(1x,a)') 'PASS.'
+end program test_sgesvx_reverse_vector

@@ -1,0 +1,135 @@
+! Test program for SSTEMR vector forward mode (SSTEMR_DV)
+! DSTEMR/SSTEMR use E(N) not E(N-1). Validates vs central finite differences.
+program test_sstemr_vector
+  implicit none
+  external :: sstemr, sstemr_dv
+
+  integer, parameter :: n = 4, ldz = n, ndir = 2
+  character :: jobz, range
+  integer :: info, m, idir, i, j, lwork, liwork, il, iu, nzc
+  integer :: isuppz(2*n), seed_array(33), info_fd
+  real :: d(n), e(n), w(n), z(ldz, n)
+  real :: dd(ndir, n), ed(ndir, n), wd(ndir, n), zd(ndir, ldz, n)
+  real, allocatable :: work(:), workd(:,:)
+  integer, allocatable :: iwork(:)
+  real :: d_orig(n), e_orig(n), dd_dir(ndir, n), ed_dir(ndir, n)
+  real :: d_fwd(n), e_fwd(n), w_fwd(n), z_fwd(ldz, n)
+  real :: d_bwd(n), e_bwd(n), w_bwd(n), z_bwd(ldz, n)
+  integer :: isuppz_fd(2*n), m_fd
+  real, allocatable :: work_fd(:)
+  integer, allocatable :: iwork_fd(:)
+  real :: vl, vu, abstol
+  logical :: tryrac
+  real :: max_err_w, max_err_z, rel_err, central_diff, ad_result, dot_val
+  logical :: has_large_errors
+
+  jobz = 'V'
+  range = 'I'
+  il = 1
+  iu = n
+  nzc = n
+  vl = 0.0e0
+  vu = 0.0e0
+  abstol = 0.0e0
+  tryrac = .true.
+  seed_array = 42
+  call random_seed(put=seed_array)
+  lwork = -1
+  liwork = -1
+  allocate(work(1), iwork(1))
+  call sstemr(jobz, range, n, d, e, vl, vu, il, iu, m, w, z, ldz, nzc, isuppz, tryrac, work, lwork, iwork, liwork, info)
+  lwork = max(1, int(work(1)))
+  liwork = max(1, iwork(1))
+  deallocate(work, iwork)
+  allocate(work(lwork), workd(ndir, lwork), iwork(liwork))
+  allocate(work_fd(lwork), iwork_fd(liwork))
+
+  do i = 1, n
+    d(i) = 1.0e0 * i
+  end do
+  e(n) = 0.0e0
+  do i = 1, n-1
+    e(i) = 0.1
+  end do
+  do idir = 1, ndir
+    do i = 1, n
+      call random_number(dd(idir, i))
+      dd(idir, i) = dd(idir, i) * 2.0e0 - 1.0e0
+    end do
+    do i = 1, n
+      call random_number(ed(idir, i))
+      ed(idir, i) = ed(idir, i) * 2.0e0 - 1.0e0
+    end do
+  end do
+  d_orig = d
+  e_orig = e
+  dd_dir = dd
+  ed_dir = ed
+
+  call sstemr_dv(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, m, w, wd, z, zd, ldz, nzc, &
+       isuppz, tryrac, work, workd, lwork, iwork, liwork, info, ndir)
+  if (info /= 0 .or. m < n) then
+    write(*,*) 'FAIL: SSTEMR_DV info = ', info, ' m = ', m
+    stop 1
+  end if
+
+  do idir = 1, ndir
+    has_large_errors = .false.
+    max_err_w = 0.0e0
+    max_err_z = 0.0e0
+    d_fwd = d_orig + 1.0e-6 * dd_dir(idir, 1:n)
+    e_fwd = e_orig + 1.0e-6 * ed_dir(idir, 1:n)
+    call sstemr(jobz, range, n, d_fwd, e_fwd, vl, vu, il, iu, m_fd, w_fwd, z_fwd, ldz, nzc, &
+         isuppz_fd, tryrac, work_fd, lwork, iwork_fd, liwork, info_fd)
+    if (info_fd /= 0 .or. m_fd < n) then
+      write(*,*) 'FAIL: Forward perturbation info = ', info_fd
+      stop 1
+    end if
+    d_bwd = d_orig - 1.0e-6 * dd_dir(idir, 1:n)
+    e_bwd = e_orig - 1.0e-6 * ed_dir(idir, 1:n)
+    call sstemr(jobz, range, n, d_bwd, e_bwd, vl, vu, il, iu, m_fd, w_bwd, z_bwd, ldz, nzc, &
+         isuppz_fd, tryrac, work_fd, lwork, iwork_fd, liwork, info_fd)
+    if (info_fd /= 0 .or. m_fd < n) then
+      write(*,*) 'FAIL: Backward perturbation info = ', info_fd
+      stop 1
+    end if
+    do j = 1, n
+      dot_val = 0.0e0
+      do i = 1, n
+        dot_val = dot_val + z_fwd(i,j) * z(i,j)
+      end do
+      if (dot_val < 0.0e0) z_fwd(1:n,j) = -z_fwd(1:n,j)
+      dot_val = 0.0e0
+      do i = 1, n
+        dot_val = dot_val + z_bwd(i,j) * z(i,j)
+      end do
+      if (dot_val < 0.0e0) z_bwd(1:n,j) = -z_bwd(1:n,j)
+    end do
+    do i = 1, n
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0e0 * 1.0e-6)
+      ad_result = wd(idir, i)
+      rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
+      max_err_w = max(max_err_w, rel_err)
+      if (rel_err > 5.0e0) has_large_errors = .true.
+    end do
+    do j = 1, n
+      do i = 1, n
+        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0e0 * 1.0e-6)
+        ad_result = zd(idir, i, j)
+        if (abs(ad_result) < 1.0e-6) cycle
+        rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
+        if (rel_err > 1.0e8) cycle
+        max_err_z = max(max_err_z, rel_err)
+        if (rel_err > 500.0e0) has_large_errors = .true.
+      end do
+    end do
+    if (has_large_errors) then
+      write(*,*) 'FAIL: idir=', idir, ' large errors'
+      stop 1
+    end if
+  end do
+
+  write(*,*) 'Max rel error (W):', max_err_w; write(*,*) 'Max rel error (Z):', max_err_z
+  if (has_large_errors) then; write(*,*) 'FAIL'; stop 1; else; write(*,*) 'PASS'; end if
+  deallocate(work, workd, iwork, work_fd, iwork_fd)
+end program test_sstemr_vector

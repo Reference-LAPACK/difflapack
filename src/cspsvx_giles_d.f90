@@ -1,0 +1,24 @@
+!  CSPSVX_D
+!  =====================================================================
+SUBROUTINE CSPSVX_D(UPLO, N, NRHS, DAP, AFP, IPIV, X, LDX, BD, LDB, INFO)
+  IMPLICIT NONE
+
+  CHARACTER(1), INTENT(IN) :: UPLO
+  INTEGER, INTENT(IN) :: N, NRHS, LDX, LDB
+  INTEGER, INTENT(OUT) :: INFO
+  INTEGER, INTENT(IN) :: IPIV(*)
+  COMPLEX, INTENT(IN) :: DAP(*), AFP(*), X(LDX, *)
+  COMPLEX, INTENT(INOUT) :: BD(LDB, *)
+
+  INTEGER :: IR, INFO_RS
+  COMPLEX, PARAMETER :: neg_one = (-1.0e0, 0.0e0), one = (1.0e0, 0.0e0)
+
+  EXTERNAL :: CSPMV, CSPTRS
+
+  INFO = 0
+  DO IR = 1, NRHS
+    CALL CSPMV(UPLO, N, neg_one, DAP, X(1, IR), 1, one, BD(1, IR), 1)
+  END DO
+  CALL CSPTRS(UPLO, N, NRHS, AFP, IPIV, BD, LDB, INFO_RS)
+  INFO = INFO_RS
+END SUBROUTINE CSPSVX_D

@@ -1,0 +1,49 @@
+!  SPPSV_B: Reverse adjoint for SPPSV; A_bar is packed lower (UPLO='L') like AP.
+!
+!  =====================================================================
+SUBROUTINE SPPSV_B(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
+  IMPLICIT NONE
+
+  CHARACTER(1), INTENT(IN) :: uplo
+  INTEGER, INTENT(IN) :: n, nrhs, ldb
+  INTEGER, INTENT(OUT) :: info
+  REAL, INTENT(IN) :: ap(*), b(ldb, *)
+  REAL, INTENT(OUT) :: adb(*)
+  REAL, INTENT(INOUT) :: bdb(ldb, *)
+
+  INTEGER :: i, j, k, ir
+
+  EXTERNAL :: SPPTRS
+
+  info = 0
+
+  CALL SPPTRS(uplo, n, nrhs, ap, bdb, ldb, info)
+  IF (info /= 0) THEN
+    RETURN
+  END IF
+
+  IF (uplo == 'L' .or. uplo == 'l') THEN
+    DO j = 1, n
+      DO i = j, n
+        k = i + (j - 1)*(2*n - j)/2
+        adb(k) = 0.0e0
+        DO ir = 1, nrhs
+          adb(k) = adb(k) + bdb(i, ir)*b(j, ir) + bdb(j, ir)*b(i, ir)
+        END DO
+        adb(k) = -0.5e0*adb(k)
+      END DO
+    END DO
+  ELSE
+    DO j = 1, n
+      DO i = 1, j
+        k = i + (j - 1)*j/2
+        adb(k) = 0.0e0
+        DO ir = 1, nrhs
+          adb(k) = adb(k) + bdb(i, ir)*b(j, ir) + bdb(j, ir)*b(i, ir)
+        END DO
+        adb(k) = -0.5e0*adb(k)
+      END DO
+    END DO
+  END IF
+
+END SUBROUTINE SPPSV_B

@@ -1,0 +1,133 @@
+! Test DGBSV_D vs central FD (reference primal DGBSV).
+program test_dgbsv
+  use lapack_linear_test_helpers, only: lapack_strict_check_dgbsv
+  implicit none
+
+  integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2
+  integer, parameter :: ldab = 2 * kl + ku + 1
+  integer, parameter :: ldb = n
+  double precision, parameter :: h = 1.0d-6
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, j, ir, ilo, ihi, kd
+  integer :: ipiv(n), seed_array(33)
+  double precision :: rval
+  double precision :: ab(ldab, n), dab(ldab, n)
+  double precision :: ab_orig(ldab, n), dab_orig(ldab, n)
+  double precision :: b(ldb, nrhs), bd(ldb, nrhs)
+  double precision :: b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
+  double precision :: ab_plus(ldab, n), ab_minus(ldab, n)
+  double precision :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  double precision :: x_plus(ldb, nrhs), x_minus(ldb, nrhs)
+  double precision :: max_err, rel_err, central_diff
+
+  external :: dgbsv, dgbsv_d
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing DGBSV_D (forward implicit solve)'
+  write (*, '(1x,a)') '========================================'
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+
+    ab_orig = 0.0d0
+    do j = 1, n
+      ilo = max(1, j - ku)
+      ihi = min(n, j + kl)
+      do i = ilo, ihi
+        if (i /= j) then
+          call random_number(rval)
+          kd = kl + ku + 1 + i - j
+          ab_orig(kd, j) = (rval * 2.0d0 - 1.0d0) * 0.15d0
+        end if
+      end do
+      kd = kl + ku + 1
+      ab_orig(kd, j) = ab_orig(kd, j) + 4.0d0 * dble(n)
+    end do
+
+    dab_orig = 0.0d0
+    do j = 1, n
+      ilo = max(1, j - ku)
+      ihi = min(n, j + kl)
+      do i = ilo, ihi
+        call random_number(rval)
+        kd = kl + ku + 1 + i - j
+        dab_orig(kd, j) = (rval * 2.0d0 - 1.0d0) * 0.05d0
+      end do
+    end do
+
+    do ir = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_orig(i, ir) = rval * 2.0d0 - 1.0d0
+      end do
+    end do
+
+    do ir = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        bd_orig(i, ir) = rval * 2.0d0 - 1.0d0
+      end do
+    end do
+
+    strict_ok = lapack_strict_check_dgbsv(n, kl, ku, ab_orig, ldab)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) then
+    write (*, *) 'FAIL: strict matrix check (DGBSV) exhausted tries'
+    stop 1
+  end if
+
+  ab = ab_orig
+  b = b_orig
+  dab = dab_orig
+  bd = bd_orig
+  call dgbsv_d(n, kl, ku, nrhs, ab, dab, ldab, ipiv, b, bd, ldb, info)
+  if (info /= 0) then
+    write (*, *) 'ERROR: DGBSV_D returned info = ', info
+    stop 1
+  end if
+
+  max_err = 0.0d0
+  do ir = 1, nrhs
+    do i = 1, n
+      ab_plus = ab_orig + h * dab_orig
+      b_plus = b_orig + h * bd_orig
+      call dgbsv(n, kl, ku, nrhs, ab_plus, ldab, ipiv, b_plus, ldb, info_fd)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: perturbed + solve failed, info = ', info_fd
+        stop 0
+      end if
+
+      ab_minus = ab_orig - h * dab_orig
+      b_minus = b_orig - h * bd_orig
+      call dgbsv(n, kl, ku, nrhs, ab_minus, ldab, ipiv, b_minus, ldb, info_fd)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: perturbed - solve failed, info = ', info_fd
+        stop 0
+      end if
+
+      x_plus = b_plus
+      x_minus = b_minus
+      central_diff = (x_plus(i, ir) - x_minus(i, ir)) / (2.0d0 * h)
+      if (abs(bd(i, ir)) > 1.0d-10) then
+        rel_err = abs(central_diff - bd(i, ir)) / abs(bd(i, ir))
+      else
+        rel_err = abs(central_diff - bd(i, ir))
+      end if
+      max_err = max(max_err, rel_err)
+      if (rel_err > 5.0d-3) then
+        write (*, *) 'FAIL: large rel error at (i,ir)=', i, ir, ' rel_err=', rel_err
+        stop 1
+      end if
+    end do
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
+end program test_dgbsv
