@@ -1,0 +1,21 @@
+# Binary release pipeline was tailored to diff-BLAS (Julia BinaryBuilder + libblas naming).
+# It is disabled for difflapack until a similar recipe exists (shared/static lib, tarball layout).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: Manual placeholder — binary releases not wired for difflapack
+        required: false
+        default: skip
+
+jobs:
+  not-configured:
+    runs-on: ubuntu-latest
+    steps:
+      - name: difflapack release pipeline not configured
+        run: |
+          echo "Add BinaryBuilder (or other) release steps for libdifflapack when ready."
+          echo "The previous diffblas release.yml jobs were removed to avoid failed runs on new tags."
+          exit 0

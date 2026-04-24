@@ -1,0 +1,82 @@
+# Build Reference LAPACK, then build and run a bounded subset of differentiated LAPACK tests
+# via LAPACK/runscript.sh (not the old diff-BLAS/BLAS layout).
+name: difflapack
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: difflapack-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lapack-tests:
+    name: LAPACK / gfortran
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      FC: gfortran
+      FFLAGS: -O2 -g
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build make
+
+      - name: Build and install Reference-LAPACK (static)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v3.12.1 https://github.com/Reference-LAPACK/lapack.git "$GITHUB_WORKSPACE/lapack"
+          cd "$GITHUB_WORKSPACE/lapack"
+          cmake -S . -B build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lapack" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DCBLAS=OFF \
+            -DLAPACKE=OFF \
+            -DLAPACKE_WITH_TMG=OFF \
+            -DTEST_FORTRAN_COMPILER=OFF
+          cmake --build build
+          cmake --install build
+          # Makefile expects $(LAPACKDIR)/liblapack.a and $(LAPACKDIR)/librefblas.a (flat names)
+          cp -f "$GITHUB_WORKSPACE/lapack/lib/liblapack.a" "$GITHUB_WORKSPACE/lapack/liblapack.a"
+          cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
+          echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
+
+      - name: Build and run tests (SVD drivers — bounded runtime)
+        # For broader coverage, switch to: ./runscript.sh test ... --linear-equations
+        # Full suite: drop --linear-equations / --svd (very long, not recommended in default CI).
+        working-directory: LAPACK
+        run: |
+          set -euo pipefail
+          chmod +x runscript.sh
+          ./runscript.sh test -c gfortran -l "$LAPACKDIR" -o test_results.log --svd
+
+      - name: Fail on reported test failures
+        working-directory: LAPACK
+        run: |
+          if grep -E '^  Failed: [1-9][0-9]*' test_results.log; then
+            echo "One or more tests failed (see log)."
+            exit 1
+          fi
+          if grep -Ei 'Build Failed: [1-9][0-9]*' test_results.log; then
+            echo "Build failures reported in summary."
+            exit 1
+          fi
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lapack-svd-test-log
+          path: LAPACK/test_results.log

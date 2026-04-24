@@ -1,0 +1,75 @@
+# Meson build of libdifflapack (tests off by default). Requires static Reference LAPACK.
+name: Meson
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: meson-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Ubuntu / gfortran / static
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out difflapack
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Meson and Ninja
+        run: |
+          pip install meson ninja
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran cmake ninja-build
+
+      - name: Build and install Reference-LAPACK (static)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v3.12.1 https://github.com/Reference-LAPACK/lapack.git "$GITHUB_WORKSPACE/lapack"
+          cd "$GITHUB_WORKSPACE/lapack"
+          cmake -S . -B build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lapack" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DCBLAS=OFF \
+            -DLAPACKE=OFF \
+            -DLAPACKE_WITH_TMG=OFF \
+            -DTEST_FORTRAN_COMPILER=OFF
+          cmake --build build
+          cmake --install build
+          cp -f "$GITHUB_WORKSPACE/lapack/lib/liblapack.a" "$GITHUB_WORKSPACE/lapack/liblapack.a"
+          cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
+          echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
+
+      - name: Meson setup
+        run: |
+          meson setup builddir --buildtype=debug \
+            --prefix="$(pwd)" \
+            -Ddefault_library=static \
+            -Dlapackdir="$LAPACKDIR" \
+            -Dtests=false
+
+      - name: Meson compile
+        run: meson compile -C builddir
+
+      - name: Upload meson log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meson-log
+          path: builddir/meson-logs/
