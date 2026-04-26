@@ -1,23 +1,29 @@
-option('lapackdir', type: 'string', value: '',
-  description: 'Directory containing liblapack.a and librefblas.a (same layout as Makefile LAPACKDIR). When set, overrides -Dliblapack / -Dlibblas discovery.')
+option('modules',
+       type : 'boolean',
+       value : true,
+       description : 'option to install Fortran modules')
 
-option('tests', type: 'boolean', value: false,
-  description: 'Build LAPACK test drivers (976 executables) and register them as meson tests (suite: lapack). Requires LAPACK (lapackdir or liblapack).')
+option('libblas',
+       type : 'string',
+       value : 'blas',
+       description : 'BLAS library against which to link')
 
-option('libblas', type: 'string', value: 'blas',
-  description: 'BLAS library name passed to the linker (e.g. blas → -lblas / libblas.a). Reference LAPACK installs librefblas.a — use refblas for that tree.')
+option('libblas_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the BLAS library')
 
-option('libblas_path', type: 'array', value: [],
-  description: 'Extra directories to search for libblas')
+option('liblapack',
+       type : 'string',
+       value : 'lapack',
+       description : 'LAPACK library against which to link')
 
-option('liblapack', type: 'string', value: 'lapack',
-  description: 'LAPACK library name for linking differentiated LAPACK')
+option('liblapack_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the LAPACK library')
 
-option('liblapack_path', type: 'array', value: [],
-  description: 'Extra directories to search for liblapack')
-
-option('mkl', type: 'boolean', value: false,
-  description: 'Prefer Intel MKL (pkg-config) for BLAS/LAPACK. Useful with Intel compilers; overrides -Dliblapack/-Dlibblas discovery when enabled.')
-
-option('mkl_pkg', type: 'string', value: 'mkl-dynamic-lp64-iomp',
-  description: 'pkg-config name to use for MKL when -Dmkl=true (examples: mkl-dynamic-lp64-iomp, mkl-dynamic-lp64-seq, mkl-static-lp64-iomp).')
+option('tests',
+       type : 'boolean',
+       value : false,
+       description : 'whether to generate the tests')
