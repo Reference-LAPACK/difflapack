@@ -1,75 +1,91 @@
-# Meson build of libdifflapack (tests off by default). Requires static Reference LAPACK.
 name: Meson
-
 on:
   push:
     branches:
       - main
   pull_request:
-
-concurrency:
-  group: meson-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+    types: [opened, synchronize, reopened]
 jobs:
   build:
-    name: Ubuntu / gfortran / static
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-
+    name: ${{ matrix.os }}/${{ matrix.arch }}/${{ matrix.compiler }}-v${{ matrix.version }}/Mode-${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        compiler: ['gcc']
+        version: ['14']
+        mode: ['static']  # ['shared']
+        include:
+          - os: ubuntu-24.04-arm
+            compiler: gcc
+            version: '14'
+            arch: 'arm64'
+            mode: 'static'
+          # - os: ubuntu-24.04-arm
+          #   compiler: gcc
+          #   version: '14'
+          #   arch: 'arm64'
+          #   mode: 'shared'
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Check out difflapack
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install Meson and Ninja
+        shell: bash
         run: |
-          pip install meson ninja
+          pip install meson
+          pip install ninja
 
-      - name: Install toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran cmake ninja-build
+      - name: Install compilers
+        uses: fortran-lang/setup-fortran@main
+        with:
+          compiler: ${{ matrix.compiler }}
+          version: ${{ matrix.version }}
 
-      - name: Build and install Reference-LAPACK (static)
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch v3.12.1 https://github.com/Reference-LAPACK/lapack.git "$GITHUB_WORKSPACE/lapack"
-          cd "$GITHUB_WORKSPACE/lapack"
-          cmake -S . -B build \
-            -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lapack" \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DBUILD_TESTING=OFF \
-            -DCBLAS=OFF \
-            -DLAPACKE=OFF \
-            -DLAPACKE_WITH_TMG=OFF \
-            -DTEST_FORTRAN_COMPILER=OFF
-          cmake --build build
-          cmake --install build
-          cp -f "$GITHUB_WORKSPACE/lapack/lib/liblapack.a" "$GITHUB_WORKSPACE/lapack/liblapack.a"
-          cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
-          echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
+      # Uncomment this section to obtain ssh access to VM
+      # - name: Setup tmate session
+      #   if: matrix.os == 'macos-latest'
+      #   uses: mxschmitt/action-tmate@v3
 
-      - name: Meson setup
+      - name: Setup difflapack
+        shell: bash
         run: |
           meson setup builddir --buildtype=debug \
-            --prefix="$(pwd)" \
-            -Ddefault_library=static \
-            -Dlapackdir="$LAPACKDIR" \
-            -Dtests=false
+                               --prefix=$(pwd) \
+                               -Ddefault_library=${{ matrix.mode }}
 
-      - name: Meson compile
-        run: meson compile -C builddir
-
-      - name: Upload meson log on failure
+      - name: Build difflapack
+        shell: bash
+        run: |
+          meson compile -C builddir
+      - uses: actions/upload-artifact@v4
         if: failure()
-        uses: actions/upload-artifact@v4
         with:
-          name: meson-log
-          path: builddir/meson-logs/
+          name: ${{ matrix.os }}_${{ matrix.compiler }}-v${{ matrix.version }}_${{ matrix.mode }}_meson-log.txt
+          path: builddir/meson-logs/meson-log.txt
+
+      - name: Install difflapack
+        shell: bash
+        run: |
+          meson install -C builddir
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.os }}_${{ matrix.compiler }}-v${{ matrix.version }}_${{ matrix.mode }}_install-log.txt
+          path: builddir/meson-logs/install-log.txt
+
+      # - name: Test difflapack
+      #   shell: bash
+      #   run: |
+      #     meson test -C builddir
+      # - uses: actions/upload-artifact@v4
+      #   if: failure()
+      #   with:
+      #     name: ${{ matrix.os }}_${{ matrix.compiler }}-v${{ matrix.version }}_${{ matrix.mode }}_testlog.txt
+      #     path: builddir/meson-logs/testlog.txt

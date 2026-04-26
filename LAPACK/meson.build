@@ -7,26 +7,13 @@ script = files('meson_lapack_sources.py')
 r = run_command(py, script, lapack_root, check: true)
 
 lapack_lines = r.stdout().strip().split('\n')
-lapack_sources = []
 foreach line : lapack_lines
   if line != ''
-    lapack_sources += files(line)
+    libdifflapack_src += files(line)
   endif
 endforeach
 
-libdifflapack = library(
-  'difflapack',
-  sources: lapack_sources,
-  dependencies: lapack_link_deps,
-  install: true,
-)
-
-libdifflapack_dep = declare_dependency(
-  link_with: libdifflapack,
-  dependencies: lapack_link_deps,
-)
-
-if get_option('tests')
+if build_tests
   tscript = files('meson_lapack_tests.py')
   tr = run_command(py, tscript, check: true)
   test_lines = tr.stdout().strip().split('\n')
@@ -44,7 +31,7 @@ if get_option('tests')
       tname,
       srcs,
       link_language: 'fortran',
-      dependencies: lapack_link_deps,
+      dependencies: libdifflapack_src,
       install: false,
     )
     test(

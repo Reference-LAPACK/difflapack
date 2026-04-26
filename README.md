@@ -34,16 +34,13 @@ You need **pre-generated** sources (from step 1). The build compiles them and li
 **Configure and build from the project root:**
 
 ```bash
-# If LAPACK is in a custom location (e.g. LAPACK build dir), pass library search path
-meson setup builddir -Dlibblas=refblas -Dlibblas_path=/path/to/lapack/build
-
-# Or rely on system / environment (e.g. LIBRARY_PATH, or refblas in default path)
-meson setup builddir -Dlapackdir=/PATH/TO/LIBLAPACK/ 
-
+meson setup builddir -Dlibblas=refblas -Dlibblas=reflapack -Dlibblas_path=/path/to/blas/build -Dliblapack_path=/path/to/lapack/build
 meson compile -C builddir
 ```
 
-This produces `builddir/libdifflapack.a`. The Meson build uses `LAPACK/meson.build`, compiles everything in `LAPACK/src/`; it does **not** build the test executables (tests are built by the LAPACK Makefile in 2b if you use that).
+This produces `builddir/libdifflapack.a`.
+The Meson build uses `LAPACK/meson.build`, compiles everything in `LAPACK/src/`;
+it does **not** build the test executables (tests are built by the LAPACK Makefile in 2b if you use that).
 
 To also run the tests, use the LAPACK Makefile (2b) or run the test programs built there. To install the library:
 
