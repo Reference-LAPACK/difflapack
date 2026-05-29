@@ -29,13 +29,11 @@ SRC := src
 TEST := test
 COMMON_TEST_OBJ := $(BUILD)/precheck_common.o $(BUILD)/forward_setup_common.o $(BUILD)/ggev_reverse_test_common.o $(BUILD)/lapack_linear_test_helpers.o
 
-# First real target was $(BUILD) (mkdir only); without this, plain `make` would not build tests.
 .DEFAULT_GOAL := all
 
 $(BUILD):
 	mkdir -p $(BUILD)
 
-# Shared modules for test drivers (must build before drivers that `use` them)
 $(BUILD)/precheck_common.o: $(TEST)/precheck_common.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -J$(BUILD) -c -o $@ $<
 
@@ -48,11 +46,9 @@ $(BUILD)/ggev_reverse_test_common.o: $(TEST)/ggev_reverse_test_common.f90 | $(BU
 $(BUILD)/lapack_linear_test_helpers.o: $(TEST)/lapack_linear_test_helpers.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -J$(BUILD) -c -o $@ $<
 
-# Compile test drivers (scalar and *_dv share this pattern)
 $(BUILD)/test_%.o: $(TEST)/test_%.f90 $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -c -o $@ $<
 
-# Compile hand-coded derivatives
 $(BUILD)/%_d.o: $(SRC)/%_d.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -c -o $@ $<
 
@@ -64,7 +60,6 @@ $(BUILD)/%_b.o: $(SRC)/%_b.f90 | $(BUILD)
 
 $(BUILD)/%_bv.o: $(SRC)/%_bv.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -c -o $@ $<
-
 $(BUILD)/dsymm_eig_b_core.o: $(SRC)/dsymm_eig_b_core.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -c -o $@ $<
 
@@ -107,11 +102,11 @@ $(BUILD)/dsterf_d.o: $(SRC)/dsterf_d.f90 | $(BUILD)
 $(BUILD)/dsterf_dv.o: $(SRC)/dsterf_dv.f90 | $(BUILD)
 	$(FC) $(FFLAGS) -c -o $@ $<
 
-$(BUILD)/ssterf_d.o: $(SRC)/ssterf_d.f90 | $(BUILD)
-	$(FC) $(FFLAGS) -c -o $@ $<
+$(BUILD)/test_cgbsv_b: $(BUILD)/test_cgbsv_b.o $(BUILD)/cgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_b.o $(BUILD)/cgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/ssterf_dv.o: $(SRC)/ssterf_dv.f90 | $(BUILD)
-	$(FC) $(FFLAGS) -c -o $@ $<
+$(BUILD)/test_cgbsv_bv: $(BUILD)/test_cgbsv_bv.o $(BUILD)/cgbsv_bv.o $(BUILD)/cgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_bv.o $(BUILD)/cgbsv_bv.o $(BUILD)/cgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgbsv_d: $(BUILD)/test_cgbsv_d.o $(BUILD)/cgbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_d.o $(BUILD)/cgbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -119,11 +114,11 @@ $(BUILD)/test_cgbsv_d: $(BUILD)/test_cgbsv_d.o $(BUILD)/cgbsv_d.o $(COMMON_TEST_
 $(BUILD)/test_cgbsv_dv: $(BUILD)/test_cgbsv_dv.o $(BUILD)/cgbsv_d.o $(BUILD)/cgbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_dv.o $(BUILD)/cgbsv_d.o $(BUILD)/cgbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgbsvx_d: $(BUILD)/test_cgbsvx_d.o $(BUILD)/cgbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsvx_d.o $(BUILD)/cgbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgees_b: $(BUILD)/test_cgees_b.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_b.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgbsvx_dv: $(BUILD)/test_cgbsvx_dv.o $(BUILD)/cgbsvx_d.o $(BUILD)/cgbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsvx_dv.o $(BUILD)/cgbsvx_d.o $(BUILD)/cgbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgees_bv: $(BUILD)/test_cgees_bv.o $(BUILD)/cgees_bv.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_bv.o $(BUILD)/cgees_bv.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgees_d: $(BUILD)/test_cgees_d.o $(BUILD)/cgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_d.o $(BUILD)/cgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -131,23 +126,23 @@ $(BUILD)/test_cgees_d: $(BUILD)/test_cgees_d.o $(BUILD)/cgees_d.o $(COMMON_TEST_
 $(BUILD)/test_cgees_dv: $(BUILD)/test_cgees_dv.o $(BUILD)/cgees_d.o $(BUILD)/cgees_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_dv.o $(BUILD)/cgees_d.o $(BUILD)/cgees_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cgeesx_b: $(BUILD)/test_cgeesx_b.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_b.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgeesx_bv: $(BUILD)/test_cgeesx_bv.o $(BUILD)/cgeesx_bv.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_bv.o $(BUILD)/cgeesx_bv.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cgeesx_d: $(BUILD)/test_cgeesx_d.o $(BUILD)/cgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_d.o $(BUILD)/cgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgeesx_dv: $(BUILD)/test_cgeesx_dv.o $(BUILD)/cgeesx_d.o $(BUILD)/cgeesx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_dv.o $(BUILD)/cgeesx_d.o $(BUILD)/cgeesx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgeev_d: $(BUILD)/test_cgeev_d.o $(BUILD)/cgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeev_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgeev_d.o $(BUILD)/cgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgesdd_b: $(BUILD)/test_cgesdd_b.o $(BUILD)/cgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_b.o $(BUILD)/cgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgeev_dv: $(BUILD)/test_cgeev_dv.o $(BUILD)/cgeev_d.o $(BUILD)/cgeev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeev_dv.o $(BUILD)/cgeev_d.o $(BUILD)/cgeev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeevx_d: $(BUILD)/test_cgeevx_d.o $(BUILD)/cgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgeevx_d.o $(BUILD)/cgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeevx_dv: $(BUILD)/test_cgeevx_dv.o $(BUILD)/cgeevx_d.o $(BUILD)/cgeevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeevx_dv.o $(BUILD)/cgeevx_d.o $(BUILD)/cgeevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgesdd_bv: $(BUILD)/test_cgesdd_bv.o $(BUILD)/cgesdd_bv.o $(BUILD)/cgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_bv.o $(BUILD)/cgesdd_bv.o $(BUILD)/cgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgesdd_d: $(BUILD)/test_cgesdd_d.o $(BUILD)/cgesdd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_d.o $(BUILD)/cgesdd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -155,11 +150,23 @@ $(BUILD)/test_cgesdd_d: $(BUILD)/test_cgesdd_d.o $(BUILD)/cgesdd_d.o $(COMMON_TE
 $(BUILD)/test_cgesdd_dv: $(BUILD)/test_cgesdd_dv.o $(BUILD)/cgesdd_d.o $(BUILD)/cgesdd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_dv.o $(BUILD)/cgesdd_d.o $(BUILD)/cgesdd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cgesv_b: $(BUILD)/test_cgesv_b.o $(BUILD)/cgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_b.o $(BUILD)/cgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgesv_bv: $(BUILD)/test_cgesv_bv.o $(BUILD)/cgesv_bv.o $(BUILD)/cgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_bv.o $(BUILD)/cgesv_bv.o $(BUILD)/cgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cgesv_d: $(BUILD)/test_cgesv_d.o $(BUILD)/cgesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_d.o $(BUILD)/cgesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgesv_dv: $(BUILD)/test_cgesv_dv.o $(BUILD)/cgesv_d.o $(BUILD)/cgesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_dv.o $(BUILD)/cgesv_d.o $(BUILD)/cgesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgesvd_b: $(BUILD)/test_cgesvd_b.o $(BUILD)/cgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_b.o $(BUILD)/cgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgesvd_bv: $(BUILD)/test_cgesvd_bv.o $(BUILD)/cgesvd_bv.o $(BUILD)/cgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_bv.o $(BUILD)/cgesvd_bv.o $(BUILD)/cgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgesvd_d: $(BUILD)/test_cgesvd_d.o $(BUILD)/cgesvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_d.o $(BUILD)/cgesvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -167,11 +174,11 @@ $(BUILD)/test_cgesvd_d: $(BUILD)/test_cgesvd_d.o $(BUILD)/cgesvd_d.o $(COMMON_TE
 $(BUILD)/test_cgesvd_dv: $(BUILD)/test_cgesvd_dv.o $(BUILD)/cgesvd_d.o $(BUILD)/cgesvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_dv.o $(BUILD)/cgesvd_d.o $(BUILD)/cgesvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgesvx_d: $(BUILD)/test_cgesvx_d.o $(BUILD)/cgesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvx_d.o $(BUILD)/cgesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgetrf_b: $(BUILD)/test_cgetrf_b.o $(BUILD)/cgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_b.o $(BUILD)/cgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgesvx_dv: $(BUILD)/test_cgesvx_dv.o $(BUILD)/cgesvx_d.o $(BUILD)/cgesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvx_dv.o $(BUILD)/cgesvx_d.o $(BUILD)/cgesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgetrf_bv: $(BUILD)/test_cgetrf_bv.o $(BUILD)/cgetrf_bv.o $(BUILD)/cgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_bv.o $(BUILD)/cgetrf_bv.o $(BUILD)/cgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgetrf_d: $(BUILD)/test_cgetrf_d.o $(BUILD)/cgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_d.o $(BUILD)/cgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -179,11 +186,23 @@ $(BUILD)/test_cgetrf_d: $(BUILD)/test_cgetrf_d.o $(BUILD)/cgetrf_d.o $(COMMON_TE
 $(BUILD)/test_cgetrf_dv: $(BUILD)/test_cgetrf_dv.o $(BUILD)/cgetrf_d.o $(BUILD)/cgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_dv.o $(BUILD)/cgetrf_d.o $(BUILD)/cgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgetri_d: $(BUILD)/test_cgetri_d.o $(BUILD)/cgetri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_d.o $(BUILD)/cgetri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgetri_b: $(BUILD)/test_cgetri_b.o $(BUILD)/cgetri_b.o $(BUILD)/cgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_b.o $(BUILD)/cgetri_b.o $(BUILD)/cgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgetri_dv: $(BUILD)/test_cgetri_dv.o $(BUILD)/cgetri_d.o $(BUILD)/cgetri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_dv.o $(BUILD)/cgetri_d.o $(BUILD)/cgetri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgetri_bv: $(BUILD)/test_cgetri_bv.o $(BUILD)/cgetri_bv.o $(BUILD)/cgetri_b.o $(BUILD)/cgetrf_b.o $(BUILD)/cgetrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_bv.o $(BUILD)/cgetri_bv.o $(BUILD)/cgetri_b.o $(BUILD)/cgetrf_b.o $(BUILD)/cgetrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgetri_d: $(BUILD)/test_cgetri_d.o $(BUILD)/cgetri_d.o $(BUILD)/cgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_d.o $(BUILD)/cgetri_d.o $(BUILD)/cgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgetri_dv: $(BUILD)/test_cgetri_dv.o $(BUILD)/cgetri_d.o $(BUILD)/cgetri_dv.o $(BUILD)/cgetrf_d.o $(BUILD)/cgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_dv.o $(BUILD)/cgetri_d.o $(BUILD)/cgetri_dv.o $(BUILD)/cgetrf_d.o $(BUILD)/cgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgetrs_b: $(BUILD)/test_cgetrs_b.o $(BUILD)/cgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_b.o $(BUILD)/cgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgetrs_bv: $(BUILD)/test_cgetrs_bv.o $(BUILD)/cgetrs_bv.o $(BUILD)/cgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_bv.o $(BUILD)/cgetrs_bv.o $(BUILD)/cgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgetrs_d: $(BUILD)/test_cgetrs_d.o $(BUILD)/cgetrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_d.o $(BUILD)/cgetrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -191,23 +210,11 @@ $(BUILD)/test_cgetrs_d: $(BUILD)/test_cgetrs_d.o $(BUILD)/cgetrs_d.o $(COMMON_TE
 $(BUILD)/test_cgetrs_dv: $(BUILD)/test_cgetrs_dv.o $(BUILD)/cgetrs_d.o $(BUILD)/cgetrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_dv.o $(BUILD)/cgetrs_d.o $(BUILD)/cgetrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cggev_d: $(BUILD)/test_cggev_d.o $(BUILD)/cggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev_d $(COMMON_TEST_OBJ) $(BUILD)/test_cggev_d.o $(BUILD)/cggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgtsv_b: $(BUILD)/test_cgtsv_b.o $(BUILD)/cgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_b.o $(BUILD)/cgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cggev_dv: $(BUILD)/test_cggev_dv.o $(BUILD)/cggev_d.o $(BUILD)/cggev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cggev_dv.o $(BUILD)/cggev_d.o $(BUILD)/cggev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev3_d: $(BUILD)/test_cggev3_d.o $(BUILD)/cggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev3_d $(COMMON_TEST_OBJ) $(BUILD)/test_cggev3_d.o $(BUILD)/cggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev3_dv: $(BUILD)/test_cggev3_dv.o $(BUILD)/cggev3_d.o $(BUILD)/cggev3_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev3_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cggev3_dv.o $(BUILD)/cggev3_d.o $(BUILD)/cggev3_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggevx_d: $(BUILD)/test_cggevx_d.o $(BUILD)/cggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cggevx_d.o $(BUILD)/cggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggevx_dv: $(BUILD)/test_cggevx_dv.o $(BUILD)/cggevx_d.o $(BUILD)/cggevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cggevx_dv.o $(BUILD)/cggevx_d.o $(BUILD)/cggevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cgtsv_bv: $(BUILD)/test_cgtsv_bv.o $(BUILD)/cgtsv_bv.o $(BUILD)/cgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_bv.o $(BUILD)/cgtsv_bv.o $(BUILD)/cgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgtsv_d: $(BUILD)/test_cgtsv_d.o $(BUILD)/cgtsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_d.o $(BUILD)/cgtsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -215,29 +222,23 @@ $(BUILD)/test_cgtsv_d: $(BUILD)/test_cgtsv_d.o $(BUILD)/cgtsv_d.o $(COMMON_TEST_
 $(BUILD)/test_cgtsv_dv: $(BUILD)/test_cgtsv_dv.o $(BUILD)/cgtsv_d.o $(BUILD)/cgtsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_dv.o $(BUILD)/cgtsv_d.o $(BUILD)/cgtsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cgtsvx_b: $(BUILD)/test_cgtsvx_b.o $(BUILD)/cgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_b.o $(BUILD)/cgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cgtsvx_bv: $(BUILD)/test_cgtsvx_bv.o $(BUILD)/cgtsvx_bv.o $(BUILD)/cgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_bv.o $(BUILD)/cgtsvx_bv.o $(BUILD)/cgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cgtsvx_d: $(BUILD)/test_cgtsvx_d.o $(BUILD)/cgtsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_d.o $(BUILD)/cgtsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cgtsvx_dv: $(BUILD)/test_cgtsvx_dv.o $(BUILD)/cgtsvx_d.o $(BUILD)/cgtsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_dv.o $(BUILD)/cgtsvx_d.o $(BUILD)/cgtsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chbev_d: $(BUILD)/test_chbev_d.o $(BUILD)/chbev_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbev_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbev_d.o $(BUILD)/chbev_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chbgv_b: $(BUILD)/test_chbgv_b.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_b.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chbev_dv: $(BUILD)/test_chbev_dv.o $(BUILD)/chbev_d.o $(BUILD)/chbev_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbev_dv.o $(BUILD)/chbev_d.o $(BUILD)/chbev_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevd_d: $(BUILD)/test_chbevd_d.o $(BUILD)/chbevd_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbevd_d.o $(BUILD)/chbevd_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevd_dv: $(BUILD)/test_chbevd_dv.o $(BUILD)/chbevd_d.o $(BUILD)/chbevd_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbevd_dv.o $(BUILD)/chbevd_d.o $(BUILD)/chbevd_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevx_d: $(BUILD)/test_chbevx_d.o $(BUILD)/chbevx_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbevx_d.o $(BUILD)/chbevx_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevx_dv: $(BUILD)/test_chbevx_dv.o $(BUILD)/chbevx_d.o $(BUILD)/chbevx_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbevx_dv.o $(BUILD)/chbevx_d.o $(BUILD)/chbevx_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chbgv_bv: $(BUILD)/test_chbgv_bv.o $(BUILD)/chbgv_bv.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_bv.o $(BUILD)/chbgv_bv.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chbgv_d: $(BUILD)/test_chbgv_d.o $(BUILD)/chbgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_d.o $(BUILD)/chbgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -245,17 +246,11 @@ $(BUILD)/test_chbgv_d: $(BUILD)/test_chbgv_d.o $(BUILD)/chbgv_d.o $(COMMON_TEST_
 $(BUILD)/test_chbgv_dv: $(BUILD)/test_chbgv_dv.o $(BUILD)/chbgv_d.o $(BUILD)/chbgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_dv.o $(BUILD)/chbgv_d.o $(BUILD)/chbgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chbgvd_d: $(BUILD)/test_chbgvd_d.o $(BUILD)/chbgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvd_d.o $(BUILD)/chbgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cheev_b: $(BUILD)/test_cheev_b.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_b.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chbgvd_dv: $(BUILD)/test_chbgvd_dv.o $(BUILD)/chbgvd_d.o $(BUILD)/chbgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvd_dv.o $(BUILD)/chbgvd_d.o $(BUILD)/chbgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvx_d: $(BUILD)/test_chbgvx_d.o $(BUILD)/chbgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvx_d.o $(BUILD)/chbgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvx_dv: $(BUILD)/test_chbgvx_dv.o $(BUILD)/chbgvx_d.o $(BUILD)/chbgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvx_dv.o $(BUILD)/chbgvx_d.o $(BUILD)/chbgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_cheev_bv: $(BUILD)/test_cheev_bv.o $(BUILD)/cheev_bv.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_bv.o $(BUILD)/cheev_bv.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cheev_d: $(BUILD)/test_cheev_d.o $(BUILD)/cheev_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_d $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_d.o $(BUILD)/cheev_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -263,11 +258,23 @@ $(BUILD)/test_cheev_d: $(BUILD)/test_cheev_d.o $(BUILD)/cheev_d.o $(BUILD)/chada
 $(BUILD)/test_cheev_dv: $(BUILD)/test_cheev_dv.o $(BUILD)/cheev_d.o $(BUILD)/cheev_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_dv.o $(BUILD)/cheev_d.o $(BUILD)/cheev_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cheevd_b: $(BUILD)/test_cheevd_b.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_b.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cheevd_bv: $(BUILD)/test_cheevd_bv.o $(BUILD)/cheevd_bv.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_bv.o $(BUILD)/cheevd_bv.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cheevd_d: $(BUILD)/test_cheevd_d.o $(BUILD)/cheevd_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_d.o $(BUILD)/cheevd_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cheevd_dv: $(BUILD)/test_cheevd_dv.o $(BUILD)/cheevd_d.o $(BUILD)/cheevd_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_dv.o $(BUILD)/cheevd_d.o $(BUILD)/cheevd_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cheevr_b: $(BUILD)/test_cheevr_b.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_b.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cheevr_bv: $(BUILD)/test_cheevr_bv.o $(BUILD)/cheevr_bv.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_bv.o $(BUILD)/cheevr_bv.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cheevr_d: $(BUILD)/test_cheevr_d.o $(BUILD)/cheevr_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_d $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_d.o $(BUILD)/cheevr_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -275,11 +282,23 @@ $(BUILD)/test_cheevr_d: $(BUILD)/test_cheevr_d.o $(BUILD)/cheevr_d.o $(BUILD)/ch
 $(BUILD)/test_cheevr_dv: $(BUILD)/test_cheevr_dv.o $(BUILD)/cheevr_d.o $(BUILD)/cheevr_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_dv.o $(BUILD)/cheevr_d.o $(BUILD)/cheevr_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cheevx_b: $(BUILD)/test_cheevx_b.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_b.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cheevx_bv: $(BUILD)/test_cheevx_bv.o $(BUILD)/cheevx_bv.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_bv.o $(BUILD)/cheevx_bv.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cheevx_d: $(BUILD)/test_cheevx_d.o $(BUILD)/cheevx_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_d.o $(BUILD)/cheevx_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cheevx_dv: $(BUILD)/test_cheevx_dv.o $(BUILD)/cheevx_d.o $(BUILD)/cheevx_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_dv.o $(BUILD)/cheevx_d.o $(BUILD)/cheevx_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chegv_b: $(BUILD)/test_chegv_b.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_b.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chegv_bv: $(BUILD)/test_chegv_bv.o $(BUILD)/chegv_bv.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_bv.o $(BUILD)/chegv_bv.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chegv_d: $(BUILD)/test_chegv_d.o $(BUILD)/chegv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_d $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_d.o $(BUILD)/chegv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -287,11 +306,11 @@ $(BUILD)/test_chegv_d: $(BUILD)/test_chegv_d.o $(BUILD)/chegv_d.o $(COMMON_TEST_
 $(BUILD)/test_chegv_dv: $(BUILD)/test_chegv_dv.o $(BUILD)/chegv_d.o $(BUILD)/chegv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_dv.o $(BUILD)/chegv_d.o $(BUILD)/chegv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chegvd_d: $(BUILD)/test_chegvd_d.o $(BUILD)/chegvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_chegvd_d.o $(BUILD)/chegvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chegvx_b: $(BUILD)/test_chegvx_b.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_b.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chegvd_dv: $(BUILD)/test_chegvd_dv.o $(BUILD)/chegvd_d.o $(BUILD)/chegvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chegvd_dv.o $(BUILD)/chegvd_d.o $(BUILD)/chegvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chegvx_bv: $(BUILD)/test_chegvx_bv.o $(BUILD)/chegvx_bv.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_bv.o $(BUILD)/chegvx_bv.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chegvx_d: $(BUILD)/test_chegvx_d.o $(BUILD)/chegvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_d.o $(BUILD)/chegvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -299,11 +318,23 @@ $(BUILD)/test_chegvx_d: $(BUILD)/test_chegvx_d.o $(BUILD)/chegvx_d.o $(COMMON_TE
 $(BUILD)/test_chegvx_dv: $(BUILD)/test_chegvx_dv.o $(BUILD)/chegvx_d.o $(BUILD)/chegvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_dv.o $(BUILD)/chegvx_d.o $(BUILD)/chegvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_chesv_b: $(BUILD)/test_chesv_b.o $(BUILD)/chesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_b.o $(BUILD)/chesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chesv_bv: $(BUILD)/test_chesv_bv.o $(BUILD)/chesv_bv.o $(BUILD)/chesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_bv.o $(BUILD)/chesv_bv.o $(BUILD)/chesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_chesv_d: $(BUILD)/test_chesv_d.o $(BUILD)/chesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_d.o $(BUILD)/chesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chesv_dv: $(BUILD)/test_chesv_dv.o $(BUILD)/chesv_d.o $(BUILD)/chesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_dv.o $(BUILD)/chesv_d.o $(BUILD)/chesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chesvx_b: $(BUILD)/test_chesvx_b.o $(BUILD)/chesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_b.o $(BUILD)/chesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chesvx_bv: $(BUILD)/test_chesvx_bv.o $(BUILD)/chesvx_bv.o $(BUILD)/chesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_bv.o $(BUILD)/chesvx_bv.o $(BUILD)/chesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chesvx_d: $(BUILD)/test_chesvx_d.o $(BUILD)/chesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_d.o $(BUILD)/chesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -311,11 +342,23 @@ $(BUILD)/test_chesvx_d: $(BUILD)/test_chesvx_d.o $(BUILD)/chesvx_d.o $(COMMON_TE
 $(BUILD)/test_chesvx_dv: $(BUILD)/test_chesvx_dv.o $(BUILD)/chesvx_d.o $(BUILD)/chesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_dv.o $(BUILD)/chesvx_d.o $(BUILD)/chesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_chpev_b: $(BUILD)/test_chpev_b.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_b.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpev_bv: $(BUILD)/test_chpev_bv.o $(BUILD)/chpev_bv.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_bv.o $(BUILD)/chpev_bv.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_chpev_d: $(BUILD)/test_chpev_d.o $(BUILD)/chpev_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_d.o $(BUILD)/chpev_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpev_dv: $(BUILD)/test_chpev_dv.o $(BUILD)/chpev_d.o $(BUILD)/chpev_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_dv.o $(BUILD)/chpev_d.o $(BUILD)/chpev_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpevd_b: $(BUILD)/test_chpevd_b.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_b.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpevd_bv: $(BUILD)/test_chpevd_bv.o $(BUILD)/chpevd_bv.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_bv.o $(BUILD)/chpevd_bv.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpevd_d: $(BUILD)/test_chpevd_d.o $(BUILD)/chpevd_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_d.o $(BUILD)/chpevd_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -323,11 +366,23 @@ $(BUILD)/test_chpevd_d: $(BUILD)/test_chpevd_d.o $(BUILD)/chpevd_d.o $(BUILD)/ch
 $(BUILD)/test_chpevd_dv: $(BUILD)/test_chpevd_dv.o $(BUILD)/chpevd_d.o $(BUILD)/chpevd_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_dv.o $(BUILD)/chpevd_d.o $(BUILD)/chpevd_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_chpevx_b: $(BUILD)/test_chpevx_b.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_b.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpevx_bv: $(BUILD)/test_chpevx_bv.o $(BUILD)/chpevx_bv.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_bv.o $(BUILD)/chpevx_bv.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_chpevx_d: $(BUILD)/test_chpevx_d.o $(BUILD)/chpevx_d.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_d.o $(BUILD)/chpevx_d.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpevx_dv: $(BUILD)/test_chpevx_dv.o $(BUILD)/chpevx_d.o $(BUILD)/chpevx_dv.o $(BUILD)/chadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_dv.o $(BUILD)/chpevx_d.o $(BUILD)/chpevx_dv.o $(BUILD)/chadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpgv_b: $(BUILD)/test_chpgv_b.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_b.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpgv_bv: $(BUILD)/test_chpgv_bv.o $(BUILD)/chpgv_bv.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_bv.o $(BUILD)/chpgv_bv.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpgv_d: $(BUILD)/test_chpgv_d.o $(BUILD)/chpgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_d.o $(BUILD)/chpgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -335,17 +390,11 @@ $(BUILD)/test_chpgv_d: $(BUILD)/test_chpgv_d.o $(BUILD)/chpgv_d.o $(COMMON_TEST_
 $(BUILD)/test_chpgv_dv: $(BUILD)/test_chpgv_dv.o $(BUILD)/chpgv_d.o $(BUILD)/chpgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_dv.o $(BUILD)/chpgv_d.o $(BUILD)/chpgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chpgvd_d: $(BUILD)/test_chpgvd_d.o $(BUILD)/chpgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvd_d.o $(BUILD)/chpgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chpsv_b: $(BUILD)/test_chpsv_b.o $(BUILD)/chpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_b.o $(BUILD)/chpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_chpgvd_dv: $(BUILD)/test_chpgvd_dv.o $(BUILD)/chpgvd_d.o $(BUILD)/chpgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvd_dv.o $(BUILD)/chpgvd_d.o $(BUILD)/chpgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvx_d: $(BUILD)/test_chpgvx_d.o $(BUILD)/chpgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvx_d.o $(BUILD)/chpgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvx_dv: $(BUILD)/test_chpgvx_dv.o $(BUILD)/chpgvx_d.o $(BUILD)/chpgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvx_dv.o $(BUILD)/chpgvx_d.o $(BUILD)/chpgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_chpsv_bv: $(BUILD)/test_chpsv_bv.o $(BUILD)/chpsv_bv.o $(BUILD)/chpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_bv.o $(BUILD)/chpsv_bv.o $(BUILD)/chpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpsv_d: $(BUILD)/test_chpsv_d.o $(BUILD)/chpsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_d.o $(BUILD)/chpsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -353,11 +402,23 @@ $(BUILD)/test_chpsv_d: $(BUILD)/test_chpsv_d.o $(BUILD)/chpsv_d.o $(COMMON_TEST_
 $(BUILD)/test_chpsv_dv: $(BUILD)/test_chpsv_dv.o $(BUILD)/chpsv_d.o $(BUILD)/chpsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_dv.o $(BUILD)/chpsv_d.o $(BUILD)/chpsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_chpsvx_b: $(BUILD)/test_chpsvx_b.o $(BUILD)/chpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_b.o $(BUILD)/chpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_chpsvx_bv: $(BUILD)/test_chpsvx_bv.o $(BUILD)/chpsvx_bv.o $(BUILD)/chpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_bv.o $(BUILD)/chpsvx_bv.o $(BUILD)/chpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_chpsvx_d: $(BUILD)/test_chpsvx_d.o $(BUILD)/chpsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_d.o $(BUILD)/chpsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_chpsvx_dv: $(BUILD)/test_chpsvx_dv.o $(BUILD)/chpsvx_d.o $(BUILD)/chpsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_dv.o $(BUILD)/chpsvx_d.o $(BUILD)/chpsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpbsv_b: $(BUILD)/test_cpbsv_b.o $(BUILD)/cpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_b.o $(BUILD)/cpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpbsv_bv: $(BUILD)/test_cpbsv_bv.o $(BUILD)/cpbsv_bv.o $(BUILD)/cpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_bv.o $(BUILD)/cpbsv_bv.o $(BUILD)/cpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cpbsv_d: $(BUILD)/test_cpbsv_d.o $(BUILD)/cpbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_d.o $(BUILD)/cpbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -365,11 +426,23 @@ $(BUILD)/test_cpbsv_d: $(BUILD)/test_cpbsv_d.o $(BUILD)/cpbsv_d.o $(COMMON_TEST_
 $(BUILD)/test_cpbsv_dv: $(BUILD)/test_cpbsv_dv.o $(BUILD)/cpbsv_d.o $(BUILD)/cpbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_dv.o $(BUILD)/cpbsv_d.o $(BUILD)/cpbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cpbsvx_b: $(BUILD)/test_cpbsvx_b.o $(BUILD)/cpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_b.o $(BUILD)/cpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpbsvx_bv: $(BUILD)/test_cpbsvx_bv.o $(BUILD)/cpbsvx_bv.o $(BUILD)/cpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_bv.o $(BUILD)/cpbsvx_bv.o $(BUILD)/cpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cpbsvx_d: $(BUILD)/test_cpbsvx_d.o $(BUILD)/cpbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_d.o $(BUILD)/cpbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cpbsvx_dv: $(BUILD)/test_cpbsvx_dv.o $(BUILD)/cpbsvx_d.o $(BUILD)/cpbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_dv.o $(BUILD)/cpbsvx_d.o $(BUILD)/cpbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cposv_b: $(BUILD)/test_cposv_b.o $(BUILD)/cposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_b.o $(BUILD)/cposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cposv_bv: $(BUILD)/test_cposv_bv.o $(BUILD)/cposv_bv.o $(BUILD)/cposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_bv.o $(BUILD)/cposv_bv.o $(BUILD)/cposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cposv_d: $(BUILD)/test_cposv_d.o $(BUILD)/cposv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_d.o $(BUILD)/cposv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -377,11 +450,23 @@ $(BUILD)/test_cposv_d: $(BUILD)/test_cposv_d.o $(BUILD)/cposv_d.o $(COMMON_TEST_
 $(BUILD)/test_cposv_dv: $(BUILD)/test_cposv_dv.o $(BUILD)/cposv_d.o $(BUILD)/cposv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_dv.o $(BUILD)/cposv_d.o $(BUILD)/cposv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cposvx_b: $(BUILD)/test_cposvx_b.o $(BUILD)/cposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_b.o $(BUILD)/cposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cposvx_bv: $(BUILD)/test_cposvx_bv.o $(BUILD)/cposvx_bv.o $(BUILD)/cposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_bv.o $(BUILD)/cposvx_bv.o $(BUILD)/cposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cposvx_d: $(BUILD)/test_cposvx_d.o $(BUILD)/cposvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_d.o $(BUILD)/cposvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cposvx_dv: $(BUILD)/test_cposvx_dv.o $(BUILD)/cposvx_d.o $(BUILD)/cposvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_dv.o $(BUILD)/cposvx_d.o $(BUILD)/cposvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpotrf_b: $(BUILD)/test_cpotrf_b.o $(BUILD)/cpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_b.o $(BUILD)/cpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpotrf_bv: $(BUILD)/test_cpotrf_bv.o $(BUILD)/cpotrf_bv.o $(BUILD)/cpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_bv.o $(BUILD)/cpotrf_bv.o $(BUILD)/cpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cpotrf_d: $(BUILD)/test_cpotrf_d.o $(BUILD)/cpotrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_d.o $(BUILD)/cpotrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -389,11 +474,23 @@ $(BUILD)/test_cpotrf_d: $(BUILD)/test_cpotrf_d.o $(BUILD)/cpotrf_d.o $(COMMON_TE
 $(BUILD)/test_cpotrf_dv: $(BUILD)/test_cpotrf_dv.o $(BUILD)/cpotrf_d.o $(BUILD)/cpotrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_dv.o $(BUILD)/cpotrf_d.o $(BUILD)/cpotrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cpotri_b: $(BUILD)/test_cpotri_b.o $(BUILD)/cpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_b.o $(BUILD)/cpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpotri_bv: $(BUILD)/test_cpotri_bv.o $(BUILD)/cpotri_bv.o $(BUILD)/cpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_bv.o $(BUILD)/cpotri_bv.o $(BUILD)/cpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cpotri_d: $(BUILD)/test_cpotri_d.o $(BUILD)/cpotri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_d $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_d.o $(BUILD)/cpotri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cpotri_dv: $(BUILD)/test_cpotri_dv.o $(BUILD)/cpotri_d.o $(BUILD)/cpotri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_dv.o $(BUILD)/cpotri_d.o $(BUILD)/cpotri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpotrs_b: $(BUILD)/test_cpotrs_b.o $(BUILD)/cpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_b.o $(BUILD)/cpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cpotrs_bv: $(BUILD)/test_cpotrs_bv.o $(BUILD)/cpotrs_bv.o $(BUILD)/cpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_bv.o $(BUILD)/cpotrs_bv.o $(BUILD)/cpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cpotrs_d: $(BUILD)/test_cpotrs_d.o $(BUILD)/cpotrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_d.o $(BUILD)/cpotrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -401,11 +498,23 @@ $(BUILD)/test_cpotrs_d: $(BUILD)/test_cpotrs_d.o $(BUILD)/cpotrs_d.o $(COMMON_TE
 $(BUILD)/test_cpotrs_dv: $(BUILD)/test_cpotrs_dv.o $(BUILD)/cpotrs_d.o $(BUILD)/cpotrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_dv.o $(BUILD)/cpotrs_d.o $(BUILD)/cpotrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cppsv_b: $(BUILD)/test_cppsv_b.o $(BUILD)/cppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_b.o $(BUILD)/cppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cppsv_bv: $(BUILD)/test_cppsv_bv.o $(BUILD)/cppsv_bv.o $(BUILD)/cppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_bv.o $(BUILD)/cppsv_bv.o $(BUILD)/cppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cppsv_d: $(BUILD)/test_cppsv_d.o $(BUILD)/cppsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_d.o $(BUILD)/cppsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cppsv_dv: $(BUILD)/test_cppsv_dv.o $(BUILD)/cppsv_d.o $(BUILD)/cppsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_dv.o $(BUILD)/cppsv_d.o $(BUILD)/cppsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cppsvx_b: $(BUILD)/test_cppsvx_b.o $(BUILD)/cppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_b.o $(BUILD)/cppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cppsvx_bv: $(BUILD)/test_cppsvx_bv.o $(BUILD)/cppsvx_bv.o $(BUILD)/cppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_bv.o $(BUILD)/cppsvx_bv.o $(BUILD)/cppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cppsvx_d: $(BUILD)/test_cppsvx_d.o $(BUILD)/cppsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_d.o $(BUILD)/cppsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -413,11 +522,23 @@ $(BUILD)/test_cppsvx_d: $(BUILD)/test_cppsvx_d.o $(BUILD)/cppsvx_d.o $(COMMON_TE
 $(BUILD)/test_cppsvx_dv: $(BUILD)/test_cppsvx_dv.o $(BUILD)/cppsvx_d.o $(BUILD)/cppsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_dv.o $(BUILD)/cppsvx_d.o $(BUILD)/cppsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cptsv_b: $(BUILD)/test_cptsv_b.o $(BUILD)/cptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_b.o $(BUILD)/cptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cptsv_bv: $(BUILD)/test_cptsv_bv.o $(BUILD)/cptsv_bv.o $(BUILD)/cptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_bv.o $(BUILD)/cptsv_bv.o $(BUILD)/cptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cptsv_d: $(BUILD)/test_cptsv_d.o $(BUILD)/cptsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_d.o $(BUILD)/cptsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cptsv_dv: $(BUILD)/test_cptsv_dv.o $(BUILD)/cptsv_d.o $(BUILD)/cptsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_dv.o $(BUILD)/cptsv_d.o $(BUILD)/cptsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cptsvx_b: $(BUILD)/test_cptsvx_b.o $(BUILD)/cptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_b.o $(BUILD)/cptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cptsvx_bv: $(BUILD)/test_cptsvx_bv.o $(BUILD)/cptsvx_bv.o $(BUILD)/cptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_bv.o $(BUILD)/cptsvx_bv.o $(BUILD)/cptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cptsvx_d: $(BUILD)/test_cptsvx_d.o $(BUILD)/cptsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_d.o $(BUILD)/cptsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -425,11 +546,23 @@ $(BUILD)/test_cptsvx_d: $(BUILD)/test_cptsvx_d.o $(BUILD)/cptsvx_d.o $(COMMON_TE
 $(BUILD)/test_cptsvx_dv: $(BUILD)/test_cptsvx_dv.o $(BUILD)/cptsvx_d.o $(BUILD)/cptsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_dv.o $(BUILD)/cptsvx_d.o $(BUILD)/cptsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_cspsv_b: $(BUILD)/test_cspsv_b.o $(BUILD)/cspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_b.o $(BUILD)/cspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cspsv_bv: $(BUILD)/test_cspsv_bv.o $(BUILD)/cspsv_bv.o $(BUILD)/cspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_bv.o $(BUILD)/cspsv_bv.o $(BUILD)/cspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_cspsv_d: $(BUILD)/test_cspsv_d.o $(BUILD)/cspsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_d.o $(BUILD)/cspsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cspsv_dv: $(BUILD)/test_cspsv_dv.o $(BUILD)/cspsv_d.o $(BUILD)/cspsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_dv.o $(BUILD)/cspsv_d.o $(BUILD)/cspsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cspsvx_b: $(BUILD)/test_cspsvx_b.o $(BUILD)/cspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_b.o $(BUILD)/cspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_cspsvx_bv: $(BUILD)/test_cspsvx_bv.o $(BUILD)/cspsvx_bv.o $(BUILD)/cspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_bv.o $(BUILD)/cspsvx_bv.o $(BUILD)/cspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_cspsvx_d: $(BUILD)/test_cspsvx_d.o $(BUILD)/cspsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_d.o $(BUILD)/cspsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -437,11 +570,23 @@ $(BUILD)/test_cspsvx_d: $(BUILD)/test_cspsvx_d.o $(BUILD)/cspsvx_d.o $(COMMON_TE
 $(BUILD)/test_cspsvx_dv: $(BUILD)/test_cspsvx_dv.o $(BUILD)/cspsvx_d.o $(BUILD)/cspsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_dv.o $(BUILD)/cspsvx_d.o $(BUILD)/cspsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_csysv_b: $(BUILD)/test_csysv_b.o $(BUILD)/csysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_b.o $(BUILD)/csysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_csysv_bv: $(BUILD)/test_csysv_bv.o $(BUILD)/csysv_bv.o $(BUILD)/csysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_bv.o $(BUILD)/csysv_bv.o $(BUILD)/csysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_csysv_d: $(BUILD)/test_csysv_d.o $(BUILD)/csysv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_d $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_d.o $(BUILD)/csysv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_csysv_dv: $(BUILD)/test_csysv_dv.o $(BUILD)/csysv_d.o $(BUILD)/csysv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_dv.o $(BUILD)/csysv_d.o $(BUILD)/csysv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_csysvx_b: $(BUILD)/test_csysvx_b.o $(BUILD)/csysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_b.o $(BUILD)/csysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_csysvx_bv: $(BUILD)/test_csysvx_bv.o $(BUILD)/csysvx_bv.o $(BUILD)/csysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_bv.o $(BUILD)/csysvx_bv.o $(BUILD)/csysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_csysvx_d: $(BUILD)/test_csysvx_d.o $(BUILD)/csysvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_d.o $(BUILD)/csysvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -449,11 +594,11 @@ $(BUILD)/test_csysvx_d: $(BUILD)/test_csysvx_d.o $(BUILD)/csysvx_d.o $(COMMON_TE
 $(BUILD)/test_csysvx_dv: $(BUILD)/test_csysvx_dv.o $(BUILD)/csysvx_d.o $(BUILD)/csysvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_dv.o $(BUILD)/csysvx_d.o $(BUILD)/csysvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ctrtrs_d: $(BUILD)/test_ctrtrs_d.o $(BUILD)/ctrtrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ctrtrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_ctrtrs_d.o $(BUILD)/ctrtrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgbsv_b: $(BUILD)/test_dgbsv_b.o $(BUILD)/dgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_b.o $(BUILD)/dgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ctrtrs_dv: $(BUILD)/test_ctrtrs_dv.o $(BUILD)/ctrtrs_d.o $(BUILD)/ctrtrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ctrtrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ctrtrs_dv.o $(BUILD)/ctrtrs_d.o $(BUILD)/ctrtrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgbsv_bv: $(BUILD)/test_dgbsv_bv.o $(BUILD)/dgbsv_bv.o $(BUILD)/dgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_bv.o $(BUILD)/dgbsv_bv.o $(BUILD)/dgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgbsv_d: $(BUILD)/test_dgbsv_d.o $(BUILD)/dgbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_d.o $(BUILD)/dgbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -461,23 +606,23 @@ $(BUILD)/test_dgbsv_d: $(BUILD)/test_dgbsv_d.o $(BUILD)/dgbsv_d.o $(COMMON_TEST_
 $(BUILD)/test_dgbsv_dv: $(BUILD)/test_dgbsv_dv.o $(BUILD)/dgbsv_d.o $(BUILD)/dgbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_dv.o $(BUILD)/dgbsv_d.o $(BUILD)/dgbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgbsvx_b: $(BUILD)/test_dgbsvx_b.o $(BUILD)/dgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_b.o $(BUILD)/dgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgbsvx_bv: $(BUILD)/test_dgbsvx_bv.o $(BUILD)/dgbsvx_bv.o $(BUILD)/dgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_bv.o $(BUILD)/dgbsvx_bv.o $(BUILD)/dgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgbsvx_d: $(BUILD)/test_dgbsvx_d.o $(BUILD)/dgbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_d.o $(BUILD)/dgbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgbsvx_dv: $(BUILD)/test_dgbsvx_dv.o $(BUILD)/dgbsvx_d.o $(BUILD)/dgbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_dv.o $(BUILD)/dgbsvx_d.o $(BUILD)/dgbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dgees_d: $(BUILD)/test_dgees_d.o $(BUILD)/dgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgees_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgees_d.o $(BUILD)/dgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgeev_b: $(BUILD)/test_dgeev_b.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_b.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dgees_dv: $(BUILD)/test_dgees_dv.o $(BUILD)/dgees_d.o $(BUILD)/dgees_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgees_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgees_dv.o $(BUILD)/dgees_d.o $(BUILD)/dgees_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeesx_d: $(BUILD)/test_dgeesx_d.o $(BUILD)/dgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeesx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgeesx_d.o $(BUILD)/dgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeesx_dv: $(BUILD)/test_dgeesx_dv.o $(BUILD)/dgeesx_d.o $(BUILD)/dgeesx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeesx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeesx_dv.o $(BUILD)/dgeesx_d.o $(BUILD)/dgeesx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgeev_bv: $(BUILD)/test_dgeev_bv.o $(BUILD)/dgeev_bv.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_bv.o $(BUILD)/dgeev_bv.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgeev_d: $(BUILD)/test_dgeev_d.o $(BUILD)/dgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_d.o $(BUILD)/dgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -485,11 +630,23 @@ $(BUILD)/test_dgeev_d: $(BUILD)/test_dgeev_d.o $(BUILD)/dgeev_d.o $(COMMON_TEST_
 $(BUILD)/test_dgeev_dv: $(BUILD)/test_dgeev_dv.o $(BUILD)/dgeev_d.o $(BUILD)/dgeev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_dv.o $(BUILD)/dgeev_d.o $(BUILD)/dgeev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgeevx_b: $(BUILD)/test_dgeevx_b.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_b.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgeevx_bv: $(BUILD)/test_dgeevx_bv.o $(BUILD)/dgeevx_bv.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_bv.o $(BUILD)/dgeevx_bv.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgeevx_d: $(BUILD)/test_dgeevx_d.o $(BUILD)/dgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_d.o $(BUILD)/dgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgeevx_dv: $(BUILD)/test_dgeevx_dv.o $(BUILD)/dgeevx_d.o $(BUILD)/dgeevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_dv.o $(BUILD)/dgeevx_d.o $(BUILD)/dgeevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesdd_b: $(BUILD)/test_dgesdd_b.o $(BUILD)/dgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_b.o $(BUILD)/dgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesdd_bv: $(BUILD)/test_dgesdd_bv.o $(BUILD)/dgesdd_bv.o $(BUILD)/dgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_bv.o $(BUILD)/dgesdd_bv.o $(BUILD)/dgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgesdd_d: $(BUILD)/test_dgesdd_d.o $(BUILD)/dgesdd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_d.o $(BUILD)/dgesdd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -497,11 +654,23 @@ $(BUILD)/test_dgesdd_d: $(BUILD)/test_dgesdd_d.o $(BUILD)/dgesdd_d.o $(COMMON_TE
 $(BUILD)/test_dgesdd_dv: $(BUILD)/test_dgesdd_dv.o $(BUILD)/dgesdd_d.o $(BUILD)/dgesdd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_dv.o $(BUILD)/dgesdd_d.o $(BUILD)/dgesdd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgesv_b: $(BUILD)/test_dgesv_b.o $(BUILD)/dgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_b.o $(BUILD)/dgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesv_bv: $(BUILD)/test_dgesv_bv.o $(BUILD)/dgesv_bv.o $(BUILD)/dgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_bv.o $(BUILD)/dgesv_bv.o $(BUILD)/dgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgesv_d: $(BUILD)/test_dgesv_d.o $(BUILD)/dgesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_d.o $(BUILD)/dgesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgesv_dv: $(BUILD)/test_dgesv_dv.o $(BUILD)/dgesv_d.o $(BUILD)/dgesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_dv.o $(BUILD)/dgesv_d.o $(BUILD)/dgesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesvd_b: $(BUILD)/test_dgesvd_b.o $(BUILD)/dgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_b.o $(BUILD)/dgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesvd_bv: $(BUILD)/test_dgesvd_bv.o $(BUILD)/dgesvd_bv.o $(BUILD)/dgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_bv.o $(BUILD)/dgesvd_bv.o $(BUILD)/dgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgesvd_d: $(BUILD)/test_dgesvd_d.o $(BUILD)/dgesvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_d.o $(BUILD)/dgesvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -509,11 +678,23 @@ $(BUILD)/test_dgesvd_d: $(BUILD)/test_dgesvd_d.o $(BUILD)/dgesvd_d.o $(COMMON_TE
 $(BUILD)/test_dgesvd_dv: $(BUILD)/test_dgesvd_dv.o $(BUILD)/dgesvd_d.o $(BUILD)/dgesvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_dv.o $(BUILD)/dgesvd_d.o $(BUILD)/dgesvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgesvx_b: $(BUILD)/test_dgesvx_b.o $(BUILD)/dgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_b.o $(BUILD)/dgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgesvx_bv: $(BUILD)/test_dgesvx_bv.o $(BUILD)/dgesvx_bv.o $(BUILD)/dgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_bv.o $(BUILD)/dgesvx_bv.o $(BUILD)/dgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgesvx_d: $(BUILD)/test_dgesvx_d.o $(BUILD)/dgesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_d.o $(BUILD)/dgesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgesvx_dv: $(BUILD)/test_dgesvx_dv.o $(BUILD)/dgesvx_d.o $(BUILD)/dgesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_dv.o $(BUILD)/dgesvx_d.o $(BUILD)/dgesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgetrf_b: $(BUILD)/test_dgetrf_b.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_b.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgetrf_bv: $(BUILD)/test_dgetrf_bv.o $(BUILD)/dgetrf_bv.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_bv.o $(BUILD)/dgetrf_bv.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgetrf_d: $(BUILD)/test_dgetrf_d.o $(BUILD)/dgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_d.o $(BUILD)/dgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -521,11 +702,23 @@ $(BUILD)/test_dgetrf_d: $(BUILD)/test_dgetrf_d.o $(BUILD)/dgetrf_d.o $(COMMON_TE
 $(BUILD)/test_dgetrf_dv: $(BUILD)/test_dgetrf_dv.o $(BUILD)/dgetrf_d.o $(BUILD)/dgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_dv.o $(BUILD)/dgetrf_d.o $(BUILD)/dgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgetri_b: $(BUILD)/test_dgetri_b.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_b.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgetri_bv: $(BUILD)/test_dgetri_bv.o $(BUILD)/dgetri_bv.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(BUILD)/dgetrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_bv.o $(BUILD)/dgetri_bv.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(BUILD)/dgetrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgetri_d: $(BUILD)/test_dgetri_d.o $(BUILD)/dgetri_d.o $(BUILD)/dgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_d.o $(BUILD)/dgetri_d.o $(BUILD)/dgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgetri_dv: $(BUILD)/test_dgetri_dv.o $(BUILD)/dgetri_d.o $(BUILD)/dgetri_dv.o $(BUILD)/dgetrf_d.o $(BUILD)/dgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_dv.o $(BUILD)/dgetri_d.o $(BUILD)/dgetri_dv.o $(BUILD)/dgetrf_d.o $(BUILD)/dgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgetrs_b: $(BUILD)/test_dgetrs_b.o $(BUILD)/dgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_b.o $(BUILD)/dgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgetrs_bv: $(BUILD)/test_dgetrs_bv.o $(BUILD)/dgetrs_bv.o $(BUILD)/dgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_bv.o $(BUILD)/dgetrs_bv.o $(BUILD)/dgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgetrs_d: $(BUILD)/test_dgetrs_d.o $(BUILD)/dgetrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_d.o $(BUILD)/dgetrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -533,23 +726,11 @@ $(BUILD)/test_dgetrs_d: $(BUILD)/test_dgetrs_d.o $(BUILD)/dgetrs_d.o $(COMMON_TE
 $(BUILD)/test_dgetrs_dv: $(BUILD)/test_dgetrs_dv.o $(BUILD)/dgetrs_d.o $(BUILD)/dgetrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_dv.o $(BUILD)/dgetrs_d.o $(BUILD)/dgetrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dggev_d: $(BUILD)/test_dggev_d.o $(BUILD)/dggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dggev_d.o $(BUILD)/dggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgtsv_b: $(BUILD)/test_dgtsv_b.o $(BUILD)/dgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_b.o $(BUILD)/dgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dggev_dv: $(BUILD)/test_dggev_dv.o $(BUILD)/dggev_d.o $(BUILD)/dggev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dggev_dv.o $(BUILD)/dggev_d.o $(BUILD)/dggev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev3_d: $(BUILD)/test_dggev3_d.o $(BUILD)/dggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev3_d $(COMMON_TEST_OBJ) $(BUILD)/test_dggev3_d.o $(BUILD)/dggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev3_dv: $(BUILD)/test_dggev3_dv.o $(BUILD)/dggev3_d.o $(BUILD)/dggev3_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev3_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dggev3_dv.o $(BUILD)/dggev3_d.o $(BUILD)/dggev3_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggevx_d: $(BUILD)/test_dggevx_d.o $(BUILD)/dggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dggevx_d.o $(BUILD)/dggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggevx_dv: $(BUILD)/test_dggevx_dv.o $(BUILD)/dggevx_d.o $(BUILD)/dggevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dggevx_dv.o $(BUILD)/dggevx_d.o $(BUILD)/dggevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dgtsv_bv: $(BUILD)/test_dgtsv_bv.o $(BUILD)/dgtsv_bv.o $(BUILD)/dgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_bv.o $(BUILD)/dgtsv_bv.o $(BUILD)/dgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgtsv_d: $(BUILD)/test_dgtsv_d.o $(BUILD)/dgtsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_d.o $(BUILD)/dgtsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -557,11 +738,23 @@ $(BUILD)/test_dgtsv_d: $(BUILD)/test_dgtsv_d.o $(BUILD)/dgtsv_d.o $(COMMON_TEST_
 $(BUILD)/test_dgtsv_dv: $(BUILD)/test_dgtsv_dv.o $(BUILD)/dgtsv_d.o $(BUILD)/dgtsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_dv.o $(BUILD)/dgtsv_d.o $(BUILD)/dgtsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dgtsvx_b: $(BUILD)/test_dgtsvx_b.o $(BUILD)/dgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_b.o $(BUILD)/dgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dgtsvx_bv: $(BUILD)/test_dgtsvx_bv.o $(BUILD)/dgtsvx_bv.o $(BUILD)/dgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_bv.o $(BUILD)/dgtsvx_bv.o $(BUILD)/dgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dgtsvx_d: $(BUILD)/test_dgtsvx_d.o $(BUILD)/dgtsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_d.o $(BUILD)/dgtsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dgtsvx_dv: $(BUILD)/test_dgtsvx_dv.o $(BUILD)/dgtsvx_d.o $(BUILD)/dgtsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_dv.o $(BUILD)/dgtsvx_d.o $(BUILD)/dgtsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpbsv_b: $(BUILD)/test_dpbsv_b.o $(BUILD)/dpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_b.o $(BUILD)/dpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpbsv_bv: $(BUILD)/test_dpbsv_bv.o $(BUILD)/dpbsv_bv.o $(BUILD)/dpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_bv.o $(BUILD)/dpbsv_bv.o $(BUILD)/dpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpbsv_d: $(BUILD)/test_dpbsv_d.o $(BUILD)/dpbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_d.o $(BUILD)/dpbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -569,11 +762,23 @@ $(BUILD)/test_dpbsv_d: $(BUILD)/test_dpbsv_d.o $(BUILD)/dpbsv_d.o $(COMMON_TEST_
 $(BUILD)/test_dpbsv_dv: $(BUILD)/test_dpbsv_dv.o $(BUILD)/dpbsv_d.o $(BUILD)/dpbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_dv.o $(BUILD)/dpbsv_d.o $(BUILD)/dpbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dpbsvx_b: $(BUILD)/test_dpbsvx_b.o $(BUILD)/dpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_b.o $(BUILD)/dpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpbsvx_bv: $(BUILD)/test_dpbsvx_bv.o $(BUILD)/dpbsvx_bv.o $(BUILD)/dpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_bv.o $(BUILD)/dpbsvx_bv.o $(BUILD)/dpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dpbsvx_d: $(BUILD)/test_dpbsvx_d.o $(BUILD)/dpbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_d.o $(BUILD)/dpbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpbsvx_dv: $(BUILD)/test_dpbsvx_dv.o $(BUILD)/dpbsvx_d.o $(BUILD)/dpbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_dv.o $(BUILD)/dpbsvx_d.o $(BUILD)/dpbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dposv_b: $(BUILD)/test_dposv_b.o $(BUILD)/dposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_b.o $(BUILD)/dposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dposv_bv: $(BUILD)/test_dposv_bv.o $(BUILD)/dposv_bv.o $(BUILD)/dposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_bv.o $(BUILD)/dposv_bv.o $(BUILD)/dposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dposv_d: $(BUILD)/test_dposv_d.o $(BUILD)/dposv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_d.o $(BUILD)/dposv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -581,11 +786,23 @@ $(BUILD)/test_dposv_d: $(BUILD)/test_dposv_d.o $(BUILD)/dposv_d.o $(COMMON_TEST_
 $(BUILD)/test_dposv_dv: $(BUILD)/test_dposv_dv.o $(BUILD)/dposv_d.o $(BUILD)/dposv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_dv.o $(BUILD)/dposv_d.o $(BUILD)/dposv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dposvx_b: $(BUILD)/test_dposvx_b.o $(BUILD)/dposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_b.o $(BUILD)/dposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dposvx_bv: $(BUILD)/test_dposvx_bv.o $(BUILD)/dposvx_bv.o $(BUILD)/dposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_bv.o $(BUILD)/dposvx_bv.o $(BUILD)/dposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dposvx_d: $(BUILD)/test_dposvx_d.o $(BUILD)/dposvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_d.o $(BUILD)/dposvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dposvx_dv: $(BUILD)/test_dposvx_dv.o $(BUILD)/dposvx_d.o $(BUILD)/dposvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_dv.o $(BUILD)/dposvx_d.o $(BUILD)/dposvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpotrf_b: $(BUILD)/test_dpotrf_b.o $(BUILD)/dpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_b.o $(BUILD)/dpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpotrf_bv: $(BUILD)/test_dpotrf_bv.o $(BUILD)/dpotrf_bv.o $(BUILD)/dpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_bv.o $(BUILD)/dpotrf_bv.o $(BUILD)/dpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpotrf_d: $(BUILD)/test_dpotrf_d.o $(BUILD)/dpotrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_d.o $(BUILD)/dpotrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -593,11 +810,23 @@ $(BUILD)/test_dpotrf_d: $(BUILD)/test_dpotrf_d.o $(BUILD)/dpotrf_d.o $(COMMON_TE
 $(BUILD)/test_dpotrf_dv: $(BUILD)/test_dpotrf_dv.o $(BUILD)/dpotrf_d.o $(BUILD)/dpotrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_dv.o $(BUILD)/dpotrf_d.o $(BUILD)/dpotrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dpotri_b: $(BUILD)/test_dpotri_b.o $(BUILD)/dpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_b.o $(BUILD)/dpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpotri_bv: $(BUILD)/test_dpotri_bv.o $(BUILD)/dpotri_bv.o $(BUILD)/dpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_bv.o $(BUILD)/dpotri_bv.o $(BUILD)/dpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dpotri_d: $(BUILD)/test_dpotri_d.o $(BUILD)/dpotri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_d.o $(BUILD)/dpotri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpotri_dv: $(BUILD)/test_dpotri_dv.o $(BUILD)/dpotri_d.o $(BUILD)/dpotri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_dv.o $(BUILD)/dpotri_d.o $(BUILD)/dpotri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpotrs_b: $(BUILD)/test_dpotrs_b.o $(BUILD)/dpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_b.o $(BUILD)/dpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpotrs_bv: $(BUILD)/test_dpotrs_bv.o $(BUILD)/dpotrs_bv.o $(BUILD)/dpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_bv.o $(BUILD)/dpotrs_bv.o $(BUILD)/dpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpotrs_d: $(BUILD)/test_dpotrs_d.o $(BUILD)/dpotrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_d.o $(BUILD)/dpotrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -605,11 +834,23 @@ $(BUILD)/test_dpotrs_d: $(BUILD)/test_dpotrs_d.o $(BUILD)/dpotrs_d.o $(COMMON_TE
 $(BUILD)/test_dpotrs_dv: $(BUILD)/test_dpotrs_dv.o $(BUILD)/dpotrs_d.o $(BUILD)/dpotrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_dv.o $(BUILD)/dpotrs_d.o $(BUILD)/dpotrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dppsv_b: $(BUILD)/test_dppsv_b.o $(BUILD)/dppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_b.o $(BUILD)/dppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dppsv_bv: $(BUILD)/test_dppsv_bv.o $(BUILD)/dppsv_bv.o $(BUILD)/dppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_bv.o $(BUILD)/dppsv_bv.o $(BUILD)/dppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dppsv_d: $(BUILD)/test_dppsv_d.o $(BUILD)/dppsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_d.o $(BUILD)/dppsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dppsv_dv: $(BUILD)/test_dppsv_dv.o $(BUILD)/dppsv_d.o $(BUILD)/dppsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_dv.o $(BUILD)/dppsv_d.o $(BUILD)/dppsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dppsvx_b: $(BUILD)/test_dppsvx_b.o $(BUILD)/dppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_b.o $(BUILD)/dppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dppsvx_bv: $(BUILD)/test_dppsvx_bv.o $(BUILD)/dppsvx_bv.o $(BUILD)/dppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_bv.o $(BUILD)/dppsvx_bv.o $(BUILD)/dppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dppsvx_d: $(BUILD)/test_dppsvx_d.o $(BUILD)/dppsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_d.o $(BUILD)/dppsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -617,11 +858,23 @@ $(BUILD)/test_dppsvx_d: $(BUILD)/test_dppsvx_d.o $(BUILD)/dppsvx_d.o $(COMMON_TE
 $(BUILD)/test_dppsvx_dv: $(BUILD)/test_dppsvx_dv.o $(BUILD)/dppsvx_d.o $(BUILD)/dppsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_dv.o $(BUILD)/dppsvx_d.o $(BUILD)/dppsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dpteqr_b: $(BUILD)/test_dpteqr_b.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_b.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dpteqr_bv: $(BUILD)/test_dpteqr_bv.o $(BUILD)/dpteqr_bv.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_bv.o $(BUILD)/dpteqr_bv.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dpteqr_d: $(BUILD)/test_dpteqr_d.o $(BUILD)/dpteqr_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_d $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_d.o $(BUILD)/dpteqr_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dpteqr_dv: $(BUILD)/test_dpteqr_dv.o $(BUILD)/dpteqr_d.o $(BUILD)/dpteqr_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_dv.o $(BUILD)/dpteqr_d.o $(BUILD)/dpteqr_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dptsv_b: $(BUILD)/test_dptsv_b.o $(BUILD)/dptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_b.o $(BUILD)/dptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dptsv_bv: $(BUILD)/test_dptsv_bv.o $(BUILD)/dptsv_bv.o $(BUILD)/dptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_bv.o $(BUILD)/dptsv_bv.o $(BUILD)/dptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dptsv_d: $(BUILD)/test_dptsv_d.o $(BUILD)/dptsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_d.o $(BUILD)/dptsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -629,11 +882,23 @@ $(BUILD)/test_dptsv_d: $(BUILD)/test_dptsv_d.o $(BUILD)/dptsv_d.o $(COMMON_TEST_
 $(BUILD)/test_dptsv_dv: $(BUILD)/test_dptsv_dv.o $(BUILD)/dptsv_d.o $(BUILD)/dptsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_dv.o $(BUILD)/dptsv_d.o $(BUILD)/dptsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dptsvx_b: $(BUILD)/test_dptsvx_b.o $(BUILD)/dptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_b.o $(BUILD)/dptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dptsvx_bv: $(BUILD)/test_dptsvx_bv.o $(BUILD)/dptsvx_bv.o $(BUILD)/dptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_bv.o $(BUILD)/dptsvx_bv.o $(BUILD)/dptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dptsvx_d: $(BUILD)/test_dptsvx_d.o $(BUILD)/dptsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_d.o $(BUILD)/dptsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dptsvx_dv: $(BUILD)/test_dptsvx_dv.o $(BUILD)/dptsvx_d.o $(BUILD)/dptsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_dv.o $(BUILD)/dptsvx_d.o $(BUILD)/dptsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbev_b: $(BUILD)/test_dsbev_b.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_b.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbev_bv: $(BUILD)/test_dsbev_bv.o $(BUILD)/dsbev_bv.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_bv.o $(BUILD)/dsbev_bv.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsbev_d: $(BUILD)/test_dsbev_d.o $(BUILD)/dsbev_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_d.o $(BUILD)/dsbev_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -641,11 +906,23 @@ $(BUILD)/test_dsbev_d: $(BUILD)/test_dsbev_d.o $(BUILD)/dsbev_d.o $(BUILD)/hadam
 $(BUILD)/test_dsbev_dv: $(BUILD)/test_dsbev_dv.o $(BUILD)/dsbev_d.o $(BUILD)/dsbev_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_dv.o $(BUILD)/dsbev_d.o $(BUILD)/dsbev_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsbevd_b: $(BUILD)/test_dsbevd_b.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_b.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbevd_bv: $(BUILD)/test_dsbevd_bv.o $(BUILD)/dsbevd_bv.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_bv.o $(BUILD)/dsbevd_bv.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsbevd_d: $(BUILD)/test_dsbevd_d.o $(BUILD)/dsbevd_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_d.o $(BUILD)/dsbevd_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsbevd_dv: $(BUILD)/test_dsbevd_dv.o $(BUILD)/dsbevd_d.o $(BUILD)/dsbevd_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_dv.o $(BUILD)/dsbevd_d.o $(BUILD)/dsbevd_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbevx_b: $(BUILD)/test_dsbevx_b.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_b.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbevx_bv: $(BUILD)/test_dsbevx_bv.o $(BUILD)/dsbevx_bv.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_bv.o $(BUILD)/dsbevx_bv.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsbevx_d: $(BUILD)/test_dsbevx_d.o $(BUILD)/dsbevx_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_d.o $(BUILD)/dsbevx_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -653,11 +930,23 @@ $(BUILD)/test_dsbevx_d: $(BUILD)/test_dsbevx_d.o $(BUILD)/dsbevx_d.o $(BUILD)/ha
 $(BUILD)/test_dsbevx_dv: $(BUILD)/test_dsbevx_dv.o $(BUILD)/dsbevx_d.o $(BUILD)/dsbevx_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_dv.o $(BUILD)/dsbevx_d.o $(BUILD)/dsbevx_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsbgv_b: $(BUILD)/test_dsbgv_b.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_b.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbgv_bv: $(BUILD)/test_dsbgv_bv.o $(BUILD)/dsbgv_bv.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_bv.o $(BUILD)/dsbgv_bv.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsbgv_d: $(BUILD)/test_dsbgv_d.o $(BUILD)/dsbgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_d.o $(BUILD)/dsbgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsbgv_dv: $(BUILD)/test_dsbgv_dv.o $(BUILD)/dsbgv_d.o $(BUILD)/dsbgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_dv.o $(BUILD)/dsbgv_d.o $(BUILD)/dsbgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbgvd_b: $(BUILD)/test_dsbgvd_b.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_b.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsbgvd_bv: $(BUILD)/test_dsbgvd_bv.o $(BUILD)/dsbgvd_bv.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_bv.o $(BUILD)/dsbgvd_bv.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsbgvd_d: $(BUILD)/test_dsbgvd_d.o $(BUILD)/dsbgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_d.o $(BUILD)/dsbgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -665,11 +954,11 @@ $(BUILD)/test_dsbgvd_d: $(BUILD)/test_dsbgvd_d.o $(BUILD)/dsbgvd_d.o $(COMMON_TE
 $(BUILD)/test_dsbgvd_dv: $(BUILD)/test_dsbgvd_dv.o $(BUILD)/dsbgvd_d.o $(BUILD)/dsbgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_dv.o $(BUILD)/dsbgvd_d.o $(BUILD)/dsbgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsbgvx_d: $(BUILD)/test_dsbgvx_d.o $(BUILD)/dsbgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvx_d.o $(BUILD)/dsbgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dspev_b: $(BUILD)/test_dspev_b.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_b.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dsbgvx_dv: $(BUILD)/test_dsbgvx_dv.o $(BUILD)/dsbgvx_d.o $(BUILD)/dsbgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvx_dv.o $(BUILD)/dsbgvx_d.o $(BUILD)/dsbgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dspev_bv: $(BUILD)/test_dspev_bv.o $(BUILD)/dspev_bv.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_bv.o $(BUILD)/dspev_bv.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspev_d: $(BUILD)/test_dspev_d.o $(BUILD)/dspev_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_d.o $(BUILD)/dspev_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -677,17 +966,23 @@ $(BUILD)/test_dspev_d: $(BUILD)/test_dspev_d.o $(BUILD)/dspev_d.o $(BUILD)/hadam
 $(BUILD)/test_dspev_dv: $(BUILD)/test_dspev_dv.o $(BUILD)/dspev_d.o $(BUILD)/dspev_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_dv.o $(BUILD)/dspev_d.o $(BUILD)/dspev_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dspevd_b: $(BUILD)/test_dspevd_b.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_b.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspevd_bv: $(BUILD)/test_dspevd_bv.o $(BUILD)/dspevd_bv.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_bv.o $(BUILD)/dspevd_bv.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dspevd_d: $(BUILD)/test_dspevd_d.o $(BUILD)/dspevd_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_d.o $(BUILD)/dspevd_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspevd_dv: $(BUILD)/test_dspevd_dv.o $(BUILD)/dspevd_d.o $(BUILD)/dspevd_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_dv.o $(BUILD)/dspevd_d.o $(BUILD)/dspevd_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dspevx_d: $(BUILD)/test_dspevx_d.o $(BUILD)/dspevx_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspevx_d.o $(BUILD)/dspevx_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dspgv_b: $(BUILD)/test_dspgv_b.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_b.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_dspevx_dv: $(BUILD)/test_dspevx_dv.o $(BUILD)/dspevx_d.o $(BUILD)/dspevx_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspevx_dv.o $(BUILD)/dspevx_d.o $(BUILD)/dspevx_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_dspgv_bv: $(BUILD)/test_dspgv_bv.o $(BUILD)/dspgv_bv.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_bv.o $(BUILD)/dspgv_bv.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspgv_d: $(BUILD)/test_dspgv_d.o $(BUILD)/dspgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_d.o $(BUILD)/dspgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -695,11 +990,23 @@ $(BUILD)/test_dspgv_d: $(BUILD)/test_dspgv_d.o $(BUILD)/dspgv_d.o $(COMMON_TEST_
 $(BUILD)/test_dspgv_dv: $(BUILD)/test_dspgv_dv.o $(BUILD)/dspgv_d.o $(BUILD)/dspgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_dv.o $(BUILD)/dspgv_d.o $(BUILD)/dspgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dspgvd_b: $(BUILD)/test_dspgvd_b.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_b.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspgvd_bv: $(BUILD)/test_dspgvd_bv.o $(BUILD)/dspgvd_bv.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_bv.o $(BUILD)/dspgvd_bv.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dspgvd_d: $(BUILD)/test_dspgvd_d.o $(BUILD)/dspgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_d.o $(BUILD)/dspgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspgvd_dv: $(BUILD)/test_dspgvd_dv.o $(BUILD)/dspgvd_d.o $(BUILD)/dspgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_dv.o $(BUILD)/dspgvd_d.o $(BUILD)/dspgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspgvx_b: $(BUILD)/test_dspgvx_b.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_b.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspgvx_bv: $(BUILD)/test_dspgvx_bv.o $(BUILD)/dspgvx_bv.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_bv.o $(BUILD)/dspgvx_bv.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspgvx_d: $(BUILD)/test_dspgvx_d.o $(BUILD)/dspgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_d.o $(BUILD)/dspgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -707,11 +1014,23 @@ $(BUILD)/test_dspgvx_d: $(BUILD)/test_dspgvx_d.o $(BUILD)/dspgvx_d.o $(COMMON_TE
 $(BUILD)/test_dspgvx_dv: $(BUILD)/test_dspgvx_dv.o $(BUILD)/dspgvx_d.o $(BUILD)/dspgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_dv.o $(BUILD)/dspgvx_d.o $(BUILD)/dspgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dspsv_b: $(BUILD)/test_dspsv_b.o $(BUILD)/dspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_b.o $(BUILD)/dspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspsv_bv: $(BUILD)/test_dspsv_bv.o $(BUILD)/dspsv_bv.o $(BUILD)/dspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_bv.o $(BUILD)/dspsv_bv.o $(BUILD)/dspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dspsv_d: $(BUILD)/test_dspsv_d.o $(BUILD)/dspsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_d.o $(BUILD)/dspsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspsv_dv: $(BUILD)/test_dspsv_dv.o $(BUILD)/dspsv_d.o $(BUILD)/dspsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_dv.o $(BUILD)/dspsv_d.o $(BUILD)/dspsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspsvx_b: $(BUILD)/test_dspsvx_b.o $(BUILD)/dspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_b.o $(BUILD)/dspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dspsvx_bv: $(BUILD)/test_dspsvx_bv.o $(BUILD)/dspsvx_bv.o $(BUILD)/dspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_bv.o $(BUILD)/dspsvx_bv.o $(BUILD)/dspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dspsvx_d: $(BUILD)/test_dspsvx_d.o $(BUILD)/dspsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_d.o $(BUILD)/dspsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -719,11 +1038,23 @@ $(BUILD)/test_dspsvx_d: $(BUILD)/test_dspsvx_d.o $(BUILD)/dspsvx_d.o $(COMMON_TE
 $(BUILD)/test_dspsvx_dv: $(BUILD)/test_dspsvx_dv.o $(BUILD)/dspsvx_d.o $(BUILD)/dspsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_dv.o $(BUILD)/dspsvx_d.o $(BUILD)/dspsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dstebz_b: $(BUILD)/test_dstebz_b.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_b.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstebz_bv: $(BUILD)/test_dstebz_bv.o $(BUILD)/dstebz_bv.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_bv.o $(BUILD)/dstebz_bv.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dstebz_d: $(BUILD)/test_dstebz_d.o $(BUILD)/dstebz_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_d.o $(BUILD)/dstebz_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstebz_dv: $(BUILD)/test_dstebz_dv.o $(BUILD)/dstebz_d.o $(BUILD)/dstebz_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_dv.o $(BUILD)/dstebz_d.o $(BUILD)/dstebz_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstedc_b: $(BUILD)/test_dstedc_b.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_b.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstedc_bv: $(BUILD)/test_dstedc_bv.o $(BUILD)/dstedc_bv.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_bv.o $(BUILD)/dstedc_bv.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstedc_d: $(BUILD)/test_dstedc_d.o $(BUILD)/dstedc_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_d.o $(BUILD)/dstedc_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -731,11 +1062,23 @@ $(BUILD)/test_dstedc_d: $(BUILD)/test_dstedc_d.o $(BUILD)/dstedc_d.o $(BUILD)/ha
 $(BUILD)/test_dstedc_dv: $(BUILD)/test_dstedc_dv.o $(BUILD)/dstedc_d.o $(BUILD)/dstedc_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_dv.o $(BUILD)/dstedc_d.o $(BUILD)/dstedc_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dstegr_b: $(BUILD)/test_dstegr_b.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_b.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstegr_bv: $(BUILD)/test_dstegr_bv.o $(BUILD)/dstegr_bv.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_bv.o $(BUILD)/dstegr_bv.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dstegr_d: $(BUILD)/test_dstegr_d.o $(BUILD)/dstegr_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_d.o $(BUILD)/dstegr_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstegr_dv: $(BUILD)/test_dstegr_dv.o $(BUILD)/dstegr_d.o $(BUILD)/dstegr_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_dv.o $(BUILD)/dstegr_d.o $(BUILD)/dstegr_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstein_b: $(BUILD)/test_dstein_b.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_b.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstein_bv: $(BUILD)/test_dstein_bv.o $(BUILD)/dstein_bv.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_bv.o $(BUILD)/dstein_bv.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstein_d: $(BUILD)/test_dstein_d.o $(BUILD)/dstein_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_d.o $(BUILD)/dstein_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -744,11 +1087,23 @@ $(BUILD)/test_dstein_d: $(BUILD)/test_dstein_d.o $(BUILD)/dstein_d.o $(BUILD)/ha
 $(BUILD)/test_dstein_dv: $(BUILD)/test_dstein_dv.o $(BUILD)/dstein_d.o $(BUILD)/dstein_dv.o $(BUILD)/dsterf_d.o $(BUILD)/dsterf_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_dv.o $(BUILD)/dstein_d.o $(BUILD)/dstein_dv.o $(BUILD)/dsterf_d.o $(BUILD)/dsterf_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dstemr_b: $(BUILD)/test_dstemr_b.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_b.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstemr_bv: $(BUILD)/test_dstemr_bv.o $(BUILD)/dstemr_bv.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_bv.o $(BUILD)/dstemr_bv.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dstemr_d: $(BUILD)/test_dstemr_d.o $(BUILD)/dstemr_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_d.o $(BUILD)/dstemr_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstemr_dv: $(BUILD)/test_dstemr_dv.o $(BUILD)/dstemr_d.o $(BUILD)/dstemr_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_dv.o $(BUILD)/dstemr_d.o $(BUILD)/dstemr_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsteqr_b: $(BUILD)/test_dsteqr_b.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_b.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsteqr_bv: $(BUILD)/test_dsteqr_bv.o $(BUILD)/dsteqr_bv.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_bv.o $(BUILD)/dsteqr_bv.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsteqr_d: $(BUILD)/test_dsteqr_d.o $(BUILD)/dsteqr_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_d.o $(BUILD)/dsteqr_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -756,11 +1111,23 @@ $(BUILD)/test_dsteqr_d: $(BUILD)/test_dsteqr_d.o $(BUILD)/dsteqr_d.o $(BUILD)/ha
 $(BUILD)/test_dsteqr_dv: $(BUILD)/test_dsteqr_dv.o $(BUILD)/dsteqr_d.o $(BUILD)/dsteqr_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_dv.o $(BUILD)/dsteqr_d.o $(BUILD)/dsteqr_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsterf_b: $(BUILD)/test_dsterf_b.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_b.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsterf_bv: $(BUILD)/test_dsterf_bv.o $(BUILD)/dsterf_bv.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_bv.o $(BUILD)/dsterf_bv.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsterf_d: $(BUILD)/test_dsterf_d.o $(BUILD)/dsterf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_d.o $(BUILD)/dsterf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsterf_dv: $(BUILD)/test_dsterf_dv.o $(BUILD)/dsterf_d.o $(BUILD)/dsterf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_dv.o $(BUILD)/dsterf_d.o $(BUILD)/dsterf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstev_b: $(BUILD)/test_dstev_b.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_b.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstev_bv: $(BUILD)/test_dstev_bv.o $(BUILD)/dstev_bv.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_bv.o $(BUILD)/dstev_bv.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstev_d: $(BUILD)/test_dstev_d.o $(BUILD)/dstev_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_d.o $(BUILD)/dstev_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -768,11 +1135,23 @@ $(BUILD)/test_dstev_d: $(BUILD)/test_dstev_d.o $(BUILD)/dstev_d.o $(BUILD)/hadam
 $(BUILD)/test_dstev_dv: $(BUILD)/test_dstev_dv.o $(BUILD)/dstev_d.o $(BUILD)/dstev_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_dv.o $(BUILD)/dstev_d.o $(BUILD)/dstev_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dstevd_b: $(BUILD)/test_dstevd_b.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_b.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstevd_bv: $(BUILD)/test_dstevd_bv.o $(BUILD)/dstevd_bv.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_bv.o $(BUILD)/dstevd_bv.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dstevd_d: $(BUILD)/test_dstevd_d.o $(BUILD)/dstevd_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_d.o $(BUILD)/dstevd_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstevd_dv: $(BUILD)/test_dstevd_dv.o $(BUILD)/dstevd_d.o $(BUILD)/dstevd_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_dv.o $(BUILD)/dstevd_d.o $(BUILD)/dstevd_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstevx_b: $(BUILD)/test_dstevx_b.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_b.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dstevx_bv: $(BUILD)/test_dstevx_bv.o $(BUILD)/dstevx_bv.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_bv.o $(BUILD)/dstevx_bv.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dstevx_d: $(BUILD)/test_dstevx_d.o $(BUILD)/dstevx_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_d.o $(BUILD)/dstevx_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -780,11 +1159,23 @@ $(BUILD)/test_dstevx_d: $(BUILD)/test_dstevx_d.o $(BUILD)/dstevx_d.o $(BUILD)/ha
 $(BUILD)/test_dstevx_dv: $(BUILD)/test_dstevx_dv.o $(BUILD)/dstevx_d.o $(BUILD)/dstevx_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_dv.o $(BUILD)/dstevx_d.o $(BUILD)/dstevx_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsyev_b: $(BUILD)/test_dsyev_b.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_b.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyev_bv: $(BUILD)/test_dsyev_bv.o $(BUILD)/dsyev_bv.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_bv.o $(BUILD)/dsyev_bv.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsyev_d: $(BUILD)/test_dsyev_d.o $(BUILD)/dsyev_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_d.o $(BUILD)/dsyev_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsyev_dv: $(BUILD)/test_dsyev_dv.o $(BUILD)/dsyev_d.o $(BUILD)/dsyev_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_dv.o $(BUILD)/dsyev_d.o $(BUILD)/dsyev_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyevd_b: $(BUILD)/test_dsyevd_b.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_b.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyevd_bv: $(BUILD)/test_dsyevd_bv.o $(BUILD)/dsyevd_bv.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_bv.o $(BUILD)/dsyevd_bv.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsyevd_d: $(BUILD)/test_dsyevd_d.o $(BUILD)/dsyevd_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_d.o $(BUILD)/dsyevd_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -792,11 +1183,23 @@ $(BUILD)/test_dsyevd_d: $(BUILD)/test_dsyevd_d.o $(BUILD)/dsyevd_d.o $(BUILD)/ha
 $(BUILD)/test_dsyevd_dv: $(BUILD)/test_dsyevd_dv.o $(BUILD)/dsyevd_d.o $(BUILD)/dsyevd_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_dv.o $(BUILD)/dsyevd_d.o $(BUILD)/dsyevd_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsyevr_b: $(BUILD)/test_dsyevr_b.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_b.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyevr_bv: $(BUILD)/test_dsyevr_bv.o $(BUILD)/dsyevr_bv.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_bv.o $(BUILD)/dsyevr_bv.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsyevr_d: $(BUILD)/test_dsyevr_d.o $(BUILD)/dsyevr_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_d.o $(BUILD)/dsyevr_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsyevr_dv: $(BUILD)/test_dsyevr_dv.o $(BUILD)/dsyevr_d.o $(BUILD)/dsyevr_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_dv.o $(BUILD)/dsyevr_d.o $(BUILD)/dsyevr_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyevx_b: $(BUILD)/test_dsyevx_b.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_b.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsyevx_bv: $(BUILD)/test_dsyevx_bv.o $(BUILD)/dsyevx_bv.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_bv.o $(BUILD)/dsyevx_bv.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsyevx_d: $(BUILD)/test_dsyevx_d.o $(BUILD)/dsyevx_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_d.o $(BUILD)/dsyevx_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -804,11 +1207,23 @@ $(BUILD)/test_dsyevx_d: $(BUILD)/test_dsyevx_d.o $(BUILD)/dsyevx_d.o $(BUILD)/ha
 $(BUILD)/test_dsyevx_dv: $(BUILD)/test_dsyevx_dv.o $(BUILD)/dsyevx_d.o $(BUILD)/dsyevx_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_dv.o $(BUILD)/dsyevx_d.o $(BUILD)/dsyevx_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsygv_b: $(BUILD)/test_dsygv_b.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_b.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsygv_bv: $(BUILD)/test_dsygv_bv.o $(BUILD)/dsygv_bv.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_bv.o $(BUILD)/dsygv_bv.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsygv_d: $(BUILD)/test_dsygv_d.o $(BUILD)/dsygv_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_d.o $(BUILD)/dsygv_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsygv_dv: $(BUILD)/test_dsygv_dv.o $(BUILD)/dsygv_d.o $(BUILD)/dsygv_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_dv.o $(BUILD)/dsygv_d.o $(BUILD)/dsygv_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsygvd_b: $(BUILD)/test_dsygvd_b.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_b.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsygvd_bv: $(BUILD)/test_dsygvd_bv.o $(BUILD)/dsygvd_bv.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_bv.o $(BUILD)/dsygvd_bv.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsygvd_d: $(BUILD)/test_dsygvd_d.o $(BUILD)/dsygvd_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_d.o $(BUILD)/dsygvd_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -816,11 +1231,23 @@ $(BUILD)/test_dsygvd_d: $(BUILD)/test_dsygvd_d.o $(BUILD)/dsygvd_d.o $(BUILD)/ha
 $(BUILD)/test_dsygvd_dv: $(BUILD)/test_dsygvd_dv.o $(BUILD)/dsygvd_d.o $(BUILD)/dsygvd_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_dv.o $(BUILD)/dsygvd_d.o $(BUILD)/dsygvd_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsygvx_b: $(BUILD)/test_dsygvx_b.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_b.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsygvx_bv: $(BUILD)/test_dsygvx_bv.o $(BUILD)/dsygvx_bv.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_bv.o $(BUILD)/dsygvx_bv.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsygvx_d: $(BUILD)/test_dsygvx_d.o $(BUILD)/dsygvx_d.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_d.o $(BUILD)/dsygvx_d.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsygvx_dv: $(BUILD)/test_dsygvx_dv.o $(BUILD)/dsygvx_d.o $(BUILD)/dsygvx_dv.o $(BUILD)/hadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_dv.o $(BUILD)/dsygvx_d.o $(BUILD)/dsygvx_dv.o $(BUILD)/hadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsysv_b: $(BUILD)/test_dsysv_b.o $(BUILD)/dsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_b.o $(BUILD)/dsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsysv_bv: $(BUILD)/test_dsysv_bv.o $(BUILD)/dsysv_bv.o $(BUILD)/dsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_bv.o $(BUILD)/dsysv_bv.o $(BUILD)/dsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsysv_d: $(BUILD)/test_dsysv_d.o $(BUILD)/dsysv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_d.o $(BUILD)/dsysv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -828,11 +1255,23 @@ $(BUILD)/test_dsysv_d: $(BUILD)/test_dsysv_d.o $(BUILD)/dsysv_d.o $(COMMON_TEST_
 $(BUILD)/test_dsysv_dv: $(BUILD)/test_dsysv_dv.o $(BUILD)/dsysv_d.o $(BUILD)/dsysv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_dv.o $(BUILD)/dsysv_d.o $(BUILD)/dsysv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsysvx_b: $(BUILD)/test_dsysvx_b.o $(BUILD)/dsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_b.o $(BUILD)/dsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsysvx_bv: $(BUILD)/test_dsysvx_bv.o $(BUILD)/dsysvx_bv.o $(BUILD)/dsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_bv.o $(BUILD)/dsysvx_bv.o $(BUILD)/dsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsysvx_d: $(BUILD)/test_dsysvx_d.o $(BUILD)/dsysvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_d.o $(BUILD)/dsysvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsysvx_dv: $(BUILD)/test_dsysvx_dv.o $(BUILD)/dsysvx_d.o $(BUILD)/dsysvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_dv.o $(BUILD)/dsysvx_d.o $(BUILD)/dsysvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsytrf_b: $(BUILD)/test_dsytrf_b.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_b.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsytrf_bv: $(BUILD)/test_dsytrf_bv.o $(BUILD)/dsytrf_bv.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_bv.o $(BUILD)/dsytrf_bv.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsytrf_d: $(BUILD)/test_dsytrf_d.o $(BUILD)/dsytrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_d.o $(BUILD)/dsytrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -840,11 +1279,23 @@ $(BUILD)/test_dsytrf_d: $(BUILD)/test_dsytrf_d.o $(BUILD)/dsytrf_d.o $(COMMON_TE
 $(BUILD)/test_dsytrf_dv: $(BUILD)/test_dsytrf_dv.o $(BUILD)/dsytrf_d.o $(BUILD)/dsytrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_dv.o $(BUILD)/dsytrf_d.o $(BUILD)/dsytrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_dsytri_b: $(BUILD)/test_dsytri_b.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_b.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dsytri_bv: $(BUILD)/test_dsytri_bv.o $(BUILD)/dsytri_bv.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(BUILD)/dsytrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_bv.o $(BUILD)/dsytri_bv.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(BUILD)/dsytrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_dsytri_d: $(BUILD)/test_dsytri_d.o $(BUILD)/dsytri_d.o $(BUILD)/dsytrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_d $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_d.o $(BUILD)/dsytri_d.o $(BUILD)/dsytrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dsytri_dv: $(BUILD)/test_dsytri_dv.o $(BUILD)/dsytri_d.o $(BUILD)/dsytri_dv.o $(BUILD)/dsytrf_d.o $(BUILD)/dsytrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_dv.o $(BUILD)/dsytri_d.o $(BUILD)/dsytri_dv.o $(BUILD)/dsytrf_d.o $(BUILD)/dsytrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dtrtrs_b: $(BUILD)/test_dtrtrs_b.o $(BUILD)/dtrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_b.o $(BUILD)/dtrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_dtrtrs_bv: $(BUILD)/test_dtrtrs_bv.o $(BUILD)/dtrtrs_bv.o $(BUILD)/dtrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_bv.o $(BUILD)/dtrtrs_bv.o $(BUILD)/dtrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_dtrtrs_d: $(BUILD)/test_dtrtrs_d.o $(BUILD)/dtrtrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_d.o $(BUILD)/dtrtrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -852,11 +1303,23 @@ $(BUILD)/test_dtrtrs_d: $(BUILD)/test_dtrtrs_d.o $(BUILD)/dtrtrs_d.o $(COMMON_TE
 $(BUILD)/test_dtrtrs_dv: $(BUILD)/test_dtrtrs_dv.o $(BUILD)/dtrtrs_d.o $(BUILD)/dtrtrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_dv.o $(BUILD)/dtrtrs_d.o $(BUILD)/dtrtrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sgbsv_b: $(BUILD)/test_sgbsv_b.o $(BUILD)/sgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_b.o $(BUILD)/sgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgbsv_bv: $(BUILD)/test_sgbsv_bv.o $(BUILD)/sgbsv_bv.o $(BUILD)/sgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_bv.o $(BUILD)/sgbsv_bv.o $(BUILD)/sgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sgbsv_d: $(BUILD)/test_sgbsv_d.o $(BUILD)/sgbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_d.o $(BUILD)/sgbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgbsv_dv: $(BUILD)/test_sgbsv_dv.o $(BUILD)/sgbsv_d.o $(BUILD)/sgbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_dv.o $(BUILD)/sgbsv_d.o $(BUILD)/sgbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgbsvx_b: $(BUILD)/test_sgbsvx_b.o $(BUILD)/sgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_b.o $(BUILD)/sgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgbsvx_bv: $(BUILD)/test_sgbsvx_bv.o $(BUILD)/sgbsvx_bv.o $(BUILD)/sgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_bv.o $(BUILD)/sgbsvx_bv.o $(BUILD)/sgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgbsvx_d: $(BUILD)/test_sgbsvx_d.o $(BUILD)/sgbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_d.o $(BUILD)/sgbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -864,29 +1327,11 @@ $(BUILD)/test_sgbsvx_d: $(BUILD)/test_sgbsvx_d.o $(BUILD)/sgbsvx_d.o $(COMMON_TE
 $(BUILD)/test_sgbsvx_dv: $(BUILD)/test_sgbsvx_dv.o $(BUILD)/sgbsvx_d.o $(BUILD)/sgbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_dv.o $(BUILD)/sgbsvx_d.o $(BUILD)/sgbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sgees_d: $(BUILD)/test_sgees_d.o $(BUILD)/sgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgees_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgees_d.o $(BUILD)/sgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgesdd_b: $(BUILD)/test_sgesdd_b.o $(BUILD)/sgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_b.o $(BUILD)/sgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sgees_dv: $(BUILD)/test_sgees_dv.o $(BUILD)/sgees_d.o $(BUILD)/sgees_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgees_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgees_dv.o $(BUILD)/sgees_d.o $(BUILD)/sgees_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeesx_d: $(BUILD)/test_sgeesx_d.o $(BUILD)/sgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeesx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgeesx_d.o $(BUILD)/sgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeesx_dv: $(BUILD)/test_sgeesx_dv.o $(BUILD)/sgeesx_d.o $(BUILD)/sgeesx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeesx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeesx_dv.o $(BUILD)/sgeesx_d.o $(BUILD)/sgeesx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeev_d: $(BUILD)/test_sgeev_d.o $(BUILD)/sgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeev_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgeev_d.o $(BUILD)/sgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeev_dv: $(BUILD)/test_sgeev_dv.o $(BUILD)/sgeev_d.o $(BUILD)/sgeev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeev_dv.o $(BUILD)/sgeev_d.o $(BUILD)/sgeev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeevx_d: $(BUILD)/test_sgeevx_d.o $(BUILD)/sgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgeevx_d.o $(BUILD)/sgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeevx_dv: $(BUILD)/test_sgeevx_dv.o $(BUILD)/sgeevx_d.o $(BUILD)/sgeevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeevx_dv.o $(BUILD)/sgeevx_d.o $(BUILD)/sgeevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgesdd_bv: $(BUILD)/test_sgesdd_bv.o $(BUILD)/sgesdd_bv.o $(BUILD)/sgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_bv.o $(BUILD)/sgesdd_bv.o $(BUILD)/sgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgesdd_d: $(BUILD)/test_sgesdd_d.o $(BUILD)/sgesdd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_d.o $(BUILD)/sgesdd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -894,11 +1339,23 @@ $(BUILD)/test_sgesdd_d: $(BUILD)/test_sgesdd_d.o $(BUILD)/sgesdd_d.o $(COMMON_TE
 $(BUILD)/test_sgesdd_dv: $(BUILD)/test_sgesdd_dv.o $(BUILD)/sgesdd_d.o $(BUILD)/sgesdd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_dv.o $(BUILD)/sgesdd_d.o $(BUILD)/sgesdd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sgesv_b: $(BUILD)/test_sgesv_b.o $(BUILD)/sgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_b.o $(BUILD)/sgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgesv_bv: $(BUILD)/test_sgesv_bv.o $(BUILD)/sgesv_bv.o $(BUILD)/sgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_bv.o $(BUILD)/sgesv_bv.o $(BUILD)/sgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sgesv_d: $(BUILD)/test_sgesv_d.o $(BUILD)/sgesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_d.o $(BUILD)/sgesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgesv_dv: $(BUILD)/test_sgesv_dv.o $(BUILD)/sgesv_d.o $(BUILD)/sgesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_dv.o $(BUILD)/sgesv_d.o $(BUILD)/sgesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgesvd_b: $(BUILD)/test_sgesvd_b.o $(BUILD)/sgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_b.o $(BUILD)/sgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgesvd_bv: $(BUILD)/test_sgesvd_bv.o $(BUILD)/sgesvd_bv.o $(BUILD)/sgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_bv.o $(BUILD)/sgesvd_bv.o $(BUILD)/sgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgesvd_d: $(BUILD)/test_sgesvd_d.o $(BUILD)/sgesvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_d.o $(BUILD)/sgesvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -906,11 +1363,23 @@ $(BUILD)/test_sgesvd_d: $(BUILD)/test_sgesvd_d.o $(BUILD)/sgesvd_d.o $(COMMON_TE
 $(BUILD)/test_sgesvd_dv: $(BUILD)/test_sgesvd_dv.o $(BUILD)/sgesvd_d.o $(BUILD)/sgesvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_dv.o $(BUILD)/sgesvd_d.o $(BUILD)/sgesvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sgesvx_b: $(BUILD)/test_sgesvx_b.o $(BUILD)/sgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_b.o $(BUILD)/sgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgesvx_bv: $(BUILD)/test_sgesvx_bv.o $(BUILD)/sgesvx_bv.o $(BUILD)/sgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_bv.o $(BUILD)/sgesvx_bv.o $(BUILD)/sgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sgesvx_d: $(BUILD)/test_sgesvx_d.o $(BUILD)/sgesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_d.o $(BUILD)/sgesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgesvx_dv: $(BUILD)/test_sgesvx_dv.o $(BUILD)/sgesvx_d.o $(BUILD)/sgesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_dv.o $(BUILD)/sgesvx_d.o $(BUILD)/sgesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetrf_b: $(BUILD)/test_sgetrf_b.o $(BUILD)/sgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_b.o $(BUILD)/sgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetrf_bv: $(BUILD)/test_sgetrf_bv.o $(BUILD)/sgetrf_bv.o $(BUILD)/sgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_bv.o $(BUILD)/sgetrf_bv.o $(BUILD)/sgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgetrf_d: $(BUILD)/test_sgetrf_d.o $(BUILD)/sgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_d.o $(BUILD)/sgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -918,11 +1387,23 @@ $(BUILD)/test_sgetrf_d: $(BUILD)/test_sgetrf_d.o $(BUILD)/sgetrf_d.o $(COMMON_TE
 $(BUILD)/test_sgetrf_dv: $(BUILD)/test_sgetrf_dv.o $(BUILD)/sgetrf_d.o $(BUILD)/sgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_dv.o $(BUILD)/sgetrf_d.o $(BUILD)/sgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sgetri_d: $(BUILD)/test_sgetri_d.o $(BUILD)/sgetri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_d.o $(BUILD)/sgetri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgetri_b: $(BUILD)/test_sgetri_b.o $(BUILD)/sgetri_b.o $(BUILD)/sgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_b.o $(BUILD)/sgetri_b.o $(BUILD)/sgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sgetri_dv: $(BUILD)/test_sgetri_dv.o $(BUILD)/sgetri_d.o $(BUILD)/sgetri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_dv.o $(BUILD)/sgetri_d.o $(BUILD)/sgetri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgetri_bv: $(BUILD)/test_sgetri_bv.o $(BUILD)/sgetri_bv.o $(BUILD)/sgetri_b.o $(BUILD)/sgetrf_b.o $(BUILD)/sgetrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_bv.o $(BUILD)/sgetri_bv.o $(BUILD)/sgetri_b.o $(BUILD)/sgetrf_b.o $(BUILD)/sgetrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetri_d: $(BUILD)/test_sgetri_d.o $(BUILD)/sgetri_d.o $(BUILD)/sgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_d.o $(BUILD)/sgetri_d.o $(BUILD)/sgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetri_dv: $(BUILD)/test_sgetri_dv.o $(BUILD)/sgetri_d.o $(BUILD)/sgetri_dv.o $(BUILD)/sgetrf_d.o $(BUILD)/sgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_dv.o $(BUILD)/sgetri_d.o $(BUILD)/sgetri_dv.o $(BUILD)/sgetrf_d.o $(BUILD)/sgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetrs_b: $(BUILD)/test_sgetrs_b.o $(BUILD)/sgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_b.o $(BUILD)/sgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgetrs_bv: $(BUILD)/test_sgetrs_bv.o $(BUILD)/sgetrs_bv.o $(BUILD)/sgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_bv.o $(BUILD)/sgetrs_bv.o $(BUILD)/sgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgetrs_d: $(BUILD)/test_sgetrs_d.o $(BUILD)/sgetrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_d.o $(BUILD)/sgetrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -930,23 +1411,11 @@ $(BUILD)/test_sgetrs_d: $(BUILD)/test_sgetrs_d.o $(BUILD)/sgetrs_d.o $(COMMON_TE
 $(BUILD)/test_sgetrs_dv: $(BUILD)/test_sgetrs_dv.o $(BUILD)/sgetrs_d.o $(BUILD)/sgetrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_dv.o $(BUILD)/sgetrs_d.o $(BUILD)/sgetrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sggev_d: $(BUILD)/test_sggev_d.o $(BUILD)/sggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev_d $(COMMON_TEST_OBJ) $(BUILD)/test_sggev_d.o $(BUILD)/sggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgtsv_b: $(BUILD)/test_sgtsv_b.o $(BUILD)/sgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_b.o $(BUILD)/sgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sggev_dv: $(BUILD)/test_sggev_dv.o $(BUILD)/sggev_d.o $(BUILD)/sggev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sggev_dv.o $(BUILD)/sggev_d.o $(BUILD)/sggev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev3_d: $(BUILD)/test_sggev3_d.o $(BUILD)/sggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev3_d $(COMMON_TEST_OBJ) $(BUILD)/test_sggev3_d.o $(BUILD)/sggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev3_dv: $(BUILD)/test_sggev3_dv.o $(BUILD)/sggev3_d.o $(BUILD)/sggev3_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev3_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sggev3_dv.o $(BUILD)/sggev3_d.o $(BUILD)/sggev3_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggevx_d: $(BUILD)/test_sggevx_d.o $(BUILD)/sggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sggevx_d.o $(BUILD)/sggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggevx_dv: $(BUILD)/test_sggevx_dv.o $(BUILD)/sggevx_d.o $(BUILD)/sggevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sggevx_dv.o $(BUILD)/sggevx_d.o $(BUILD)/sggevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sgtsv_bv: $(BUILD)/test_sgtsv_bv.o $(BUILD)/sgtsv_bv.o $(BUILD)/sgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_bv.o $(BUILD)/sgtsv_bv.o $(BUILD)/sgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgtsv_d: $(BUILD)/test_sgtsv_d.o $(BUILD)/sgtsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_d.o $(BUILD)/sgtsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -954,11 +1423,23 @@ $(BUILD)/test_sgtsv_d: $(BUILD)/test_sgtsv_d.o $(BUILD)/sgtsv_d.o $(COMMON_TEST_
 $(BUILD)/test_sgtsv_dv: $(BUILD)/test_sgtsv_dv.o $(BUILD)/sgtsv_d.o $(BUILD)/sgtsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_dv.o $(BUILD)/sgtsv_d.o $(BUILD)/sgtsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sgtsvx_b: $(BUILD)/test_sgtsvx_b.o $(BUILD)/sgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_b.o $(BUILD)/sgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sgtsvx_bv: $(BUILD)/test_sgtsvx_bv.o $(BUILD)/sgtsvx_bv.o $(BUILD)/sgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_bv.o $(BUILD)/sgtsvx_bv.o $(BUILD)/sgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sgtsvx_d: $(BUILD)/test_sgtsvx_d.o $(BUILD)/sgtsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_d.o $(BUILD)/sgtsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sgtsvx_dv: $(BUILD)/test_sgtsvx_dv.o $(BUILD)/sgtsvx_d.o $(BUILD)/sgtsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_dv.o $(BUILD)/sgtsvx_d.o $(BUILD)/sgtsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spbsv_b: $(BUILD)/test_spbsv_b.o $(BUILD)/spbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_b.o $(BUILD)/spbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spbsv_bv: $(BUILD)/test_spbsv_bv.o $(BUILD)/spbsv_bv.o $(BUILD)/spbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_bv.o $(BUILD)/spbsv_bv.o $(BUILD)/spbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spbsv_d: $(BUILD)/test_spbsv_d.o $(BUILD)/spbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_d.o $(BUILD)/spbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -966,11 +1447,23 @@ $(BUILD)/test_spbsv_d: $(BUILD)/test_spbsv_d.o $(BUILD)/spbsv_d.o $(COMMON_TEST_
 $(BUILD)/test_spbsv_dv: $(BUILD)/test_spbsv_dv.o $(BUILD)/spbsv_d.o $(BUILD)/spbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_dv.o $(BUILD)/spbsv_d.o $(BUILD)/spbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_spbsvx_b: $(BUILD)/test_spbsvx_b.o $(BUILD)/spbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_b.o $(BUILD)/spbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spbsvx_bv: $(BUILD)/test_spbsvx_bv.o $(BUILD)/spbsvx_bv.o $(BUILD)/spbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_bv.o $(BUILD)/spbsvx_bv.o $(BUILD)/spbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_spbsvx_d: $(BUILD)/test_spbsvx_d.o $(BUILD)/spbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_d.o $(BUILD)/spbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spbsvx_dv: $(BUILD)/test_spbsvx_dv.o $(BUILD)/spbsvx_d.o $(BUILD)/spbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_dv.o $(BUILD)/spbsvx_d.o $(BUILD)/spbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sposv_b: $(BUILD)/test_sposv_b.o $(BUILD)/sposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_b.o $(BUILD)/sposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sposv_bv: $(BUILD)/test_sposv_bv.o $(BUILD)/sposv_bv.o $(BUILD)/sposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_bv.o $(BUILD)/sposv_bv.o $(BUILD)/sposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sposv_d: $(BUILD)/test_sposv_d.o $(BUILD)/sposv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_d.o $(BUILD)/sposv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -978,11 +1471,23 @@ $(BUILD)/test_sposv_d: $(BUILD)/test_sposv_d.o $(BUILD)/sposv_d.o $(COMMON_TEST_
 $(BUILD)/test_sposv_dv: $(BUILD)/test_sposv_dv.o $(BUILD)/sposv_d.o $(BUILD)/sposv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_dv.o $(BUILD)/sposv_d.o $(BUILD)/sposv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sposvx_b: $(BUILD)/test_sposvx_b.o $(BUILD)/sposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_b.o $(BUILD)/sposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sposvx_bv: $(BUILD)/test_sposvx_bv.o $(BUILD)/sposvx_bv.o $(BUILD)/sposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_bv.o $(BUILD)/sposvx_bv.o $(BUILD)/sposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sposvx_d: $(BUILD)/test_sposvx_d.o $(BUILD)/sposvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_d.o $(BUILD)/sposvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sposvx_dv: $(BUILD)/test_sposvx_dv.o $(BUILD)/sposvx_d.o $(BUILD)/sposvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_dv.o $(BUILD)/sposvx_d.o $(BUILD)/sposvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spotrf_b: $(BUILD)/test_spotrf_b.o $(BUILD)/spotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_b.o $(BUILD)/spotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spotrf_bv: $(BUILD)/test_spotrf_bv.o $(BUILD)/spotrf_bv.o $(BUILD)/spotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_bv.o $(BUILD)/spotrf_bv.o $(BUILD)/spotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spotrf_d: $(BUILD)/test_spotrf_d.o $(BUILD)/spotrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_d.o $(BUILD)/spotrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -990,11 +1495,23 @@ $(BUILD)/test_spotrf_d: $(BUILD)/test_spotrf_d.o $(BUILD)/spotrf_d.o $(COMMON_TE
 $(BUILD)/test_spotrf_dv: $(BUILD)/test_spotrf_dv.o $(BUILD)/spotrf_d.o $(BUILD)/spotrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_dv.o $(BUILD)/spotrf_d.o $(BUILD)/spotrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_spotri_b: $(BUILD)/test_spotri_b.o $(BUILD)/spotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_b.o $(BUILD)/spotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spotri_bv: $(BUILD)/test_spotri_bv.o $(BUILD)/spotri_bv.o $(BUILD)/spotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_bv.o $(BUILD)/spotri_bv.o $(BUILD)/spotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_spotri_d: $(BUILD)/test_spotri_d.o $(BUILD)/spotri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_d $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_d.o $(BUILD)/spotri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spotri_dv: $(BUILD)/test_spotri_dv.o $(BUILD)/spotri_d.o $(BUILD)/spotri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_dv.o $(BUILD)/spotri_d.o $(BUILD)/spotri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spotrs_b: $(BUILD)/test_spotrs_b.o $(BUILD)/spotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_b.o $(BUILD)/spotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spotrs_bv: $(BUILD)/test_spotrs_bv.o $(BUILD)/spotrs_bv.o $(BUILD)/spotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_bv.o $(BUILD)/spotrs_bv.o $(BUILD)/spotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spotrs_d: $(BUILD)/test_spotrs_d.o $(BUILD)/spotrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_d.o $(BUILD)/spotrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1002,11 +1519,23 @@ $(BUILD)/test_spotrs_d: $(BUILD)/test_spotrs_d.o $(BUILD)/spotrs_d.o $(COMMON_TE
 $(BUILD)/test_spotrs_dv: $(BUILD)/test_spotrs_dv.o $(BUILD)/spotrs_d.o $(BUILD)/spotrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_dv.o $(BUILD)/spotrs_d.o $(BUILD)/spotrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sppsv_b: $(BUILD)/test_sppsv_b.o $(BUILD)/sppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_b.o $(BUILD)/sppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sppsv_bv: $(BUILD)/test_sppsv_bv.o $(BUILD)/sppsv_bv.o $(BUILD)/sppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_bv.o $(BUILD)/sppsv_bv.o $(BUILD)/sppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sppsv_d: $(BUILD)/test_sppsv_d.o $(BUILD)/sppsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_d.o $(BUILD)/sppsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sppsv_dv: $(BUILD)/test_sppsv_dv.o $(BUILD)/sppsv_d.o $(BUILD)/sppsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_dv.o $(BUILD)/sppsv_d.o $(BUILD)/sppsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sppsvx_b: $(BUILD)/test_sppsvx_b.o $(BUILD)/sppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_b.o $(BUILD)/sppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sppsvx_bv: $(BUILD)/test_sppsvx_bv.o $(BUILD)/sppsvx_bv.o $(BUILD)/sppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_bv.o $(BUILD)/sppsvx_bv.o $(BUILD)/sppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sppsvx_d: $(BUILD)/test_sppsvx_d.o $(BUILD)/sppsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_d.o $(BUILD)/sppsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1014,11 +1543,23 @@ $(BUILD)/test_sppsvx_d: $(BUILD)/test_sppsvx_d.o $(BUILD)/sppsvx_d.o $(COMMON_TE
 $(BUILD)/test_sppsvx_dv: $(BUILD)/test_sppsvx_dv.o $(BUILD)/sppsvx_d.o $(BUILD)/sppsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_dv.o $(BUILD)/sppsvx_d.o $(BUILD)/sppsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_spteqr_b: $(BUILD)/test_spteqr_b.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_b.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_spteqr_bv: $(BUILD)/test_spteqr_bv.o $(BUILD)/spteqr_bv.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_bv.o $(BUILD)/spteqr_bv.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_spteqr_d: $(BUILD)/test_spteqr_d.o $(BUILD)/spteqr_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_d $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_d.o $(BUILD)/spteqr_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_spteqr_dv: $(BUILD)/test_spteqr_dv.o $(BUILD)/spteqr_d.o $(BUILD)/spteqr_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_dv.o $(BUILD)/spteqr_d.o $(BUILD)/spteqr_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sptsv_b: $(BUILD)/test_sptsv_b.o $(BUILD)/sptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_b.o $(BUILD)/sptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sptsv_bv: $(BUILD)/test_sptsv_bv.o $(BUILD)/sptsv_bv.o $(BUILD)/sptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_bv.o $(BUILD)/sptsv_bv.o $(BUILD)/sptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sptsv_d: $(BUILD)/test_sptsv_d.o $(BUILD)/sptsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_d.o $(BUILD)/sptsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1026,11 +1567,11 @@ $(BUILD)/test_sptsv_d: $(BUILD)/test_sptsv_d.o $(BUILD)/sptsv_d.o $(COMMON_TEST_
 $(BUILD)/test_sptsv_dv: $(BUILD)/test_sptsv_dv.o $(BUILD)/sptsv_d.o $(BUILD)/sptsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_dv.o $(BUILD)/sptsv_d.o $(BUILD)/sptsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sptsvx_d: $(BUILD)/test_sptsvx_d.o $(BUILD)/sptsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sptsvx_d.o $(BUILD)/sptsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_ssbev_b: $(BUILD)/test_ssbev_b.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_b.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sptsvx_dv: $(BUILD)/test_sptsvx_dv.o $(BUILD)/sptsvx_d.o $(BUILD)/sptsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sptsvx_dv.o $(BUILD)/sptsvx_d.o $(BUILD)/sptsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_ssbev_bv: $(BUILD)/test_ssbev_bv.o $(BUILD)/ssbev_bv.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_bv.o $(BUILD)/ssbev_bv.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbev_d: $(BUILD)/test_ssbev_d.o $(BUILD)/ssbev_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_d.o $(BUILD)/ssbev_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1038,11 +1579,23 @@ $(BUILD)/test_ssbev_d: $(BUILD)/test_ssbev_d.o $(BUILD)/ssbev_d.o $(BUILD)/shada
 $(BUILD)/test_ssbev_dv: $(BUILD)/test_ssbev_dv.o $(BUILD)/ssbev_d.o $(BUILD)/ssbev_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_dv.o $(BUILD)/ssbev_d.o $(BUILD)/ssbev_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssbevd_b: $(BUILD)/test_ssbevd_b.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_b.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbevd_bv: $(BUILD)/test_ssbevd_bv.o $(BUILD)/ssbevd_bv.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_bv.o $(BUILD)/ssbevd_bv.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssbevd_d: $(BUILD)/test_ssbevd_d.o $(BUILD)/ssbevd_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_d.o $(BUILD)/ssbevd_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbevd_dv: $(BUILD)/test_ssbevd_dv.o $(BUILD)/ssbevd_d.o $(BUILD)/ssbevd_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_dv.o $(BUILD)/ssbevd_d.o $(BUILD)/ssbevd_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbevx_b: $(BUILD)/test_ssbevx_b.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_b.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbevx_bv: $(BUILD)/test_ssbevx_bv.o $(BUILD)/ssbevx_bv.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_bv.o $(BUILD)/ssbevx_bv.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbevx_d: $(BUILD)/test_ssbevx_d.o $(BUILD)/ssbevx_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_d.o $(BUILD)/ssbevx_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1050,11 +1603,23 @@ $(BUILD)/test_ssbevx_d: $(BUILD)/test_ssbevx_d.o $(BUILD)/ssbevx_d.o $(BUILD)/sh
 $(BUILD)/test_ssbevx_dv: $(BUILD)/test_ssbevx_dv.o $(BUILD)/ssbevx_d.o $(BUILD)/ssbevx_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_dv.o $(BUILD)/ssbevx_d.o $(BUILD)/ssbevx_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssbgv_b: $(BUILD)/test_ssbgv_b.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_b.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbgv_bv: $(BUILD)/test_ssbgv_bv.o $(BUILD)/ssbgv_bv.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_bv.o $(BUILD)/ssbgv_bv.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssbgv_d: $(BUILD)/test_ssbgv_d.o $(BUILD)/ssbgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_d.o $(BUILD)/ssbgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbgv_dv: $(BUILD)/test_ssbgv_dv.o $(BUILD)/ssbgv_d.o $(BUILD)/ssbgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_dv.o $(BUILD)/ssbgv_d.o $(BUILD)/ssbgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbgvd_b: $(BUILD)/test_ssbgvd_b.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_b.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbgvd_bv: $(BUILD)/test_ssbgvd_bv.o $(BUILD)/ssbgvd_bv.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_bv.o $(BUILD)/ssbgvd_bv.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbgvd_d: $(BUILD)/test_ssbgvd_d.o $(BUILD)/ssbgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_d.o $(BUILD)/ssbgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1062,17 +1627,23 @@ $(BUILD)/test_ssbgvd_d: $(BUILD)/test_ssbgvd_d.o $(BUILD)/ssbgvd_d.o $(COMMON_TE
 $(BUILD)/test_ssbgvd_dv: $(BUILD)/test_ssbgvd_dv.o $(BUILD)/ssbgvd_d.o $(BUILD)/ssbgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_dv.o $(BUILD)/ssbgvd_d.o $(BUILD)/ssbgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssbgvx_b: $(BUILD)/test_ssbgvx_b.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_b.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssbgvx_bv: $(BUILD)/test_ssbgvx_bv.o $(BUILD)/ssbgvx_bv.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_bv.o $(BUILD)/ssbgvx_bv.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssbgvx_d: $(BUILD)/test_ssbgvx_d.o $(BUILD)/ssbgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_d.o $(BUILD)/ssbgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssbgvx_dv: $(BUILD)/test_ssbgvx_dv.o $(BUILD)/ssbgvx_d.o $(BUILD)/ssbgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_dv.o $(BUILD)/ssbgvx_d.o $(BUILD)/ssbgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sspev_d: $(BUILD)/test_sspev_d.o $(BUILD)/sspev_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspev_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspev_d.o $(BUILD)/sspev_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sspevd_b: $(BUILD)/test_sspevd_b.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_b.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sspev_dv: $(BUILD)/test_sspev_dv.o $(BUILD)/sspev_d.o $(BUILD)/sspev_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspev_dv.o $(BUILD)/sspev_d.o $(BUILD)/sspev_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sspevd_bv: $(BUILD)/test_sspevd_bv.o $(BUILD)/sspevd_bv.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_bv.o $(BUILD)/sspevd_bv.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspevd_d: $(BUILD)/test_sspevd_d.o $(BUILD)/sspevd_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_d.o $(BUILD)/sspevd_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1080,11 +1651,23 @@ $(BUILD)/test_sspevd_d: $(BUILD)/test_sspevd_d.o $(BUILD)/sspevd_d.o $(BUILD)/sh
 $(BUILD)/test_sspevd_dv: $(BUILD)/test_sspevd_dv.o $(BUILD)/sspevd_d.o $(BUILD)/sspevd_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_dv.o $(BUILD)/sspevd_d.o $(BUILD)/sspevd_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sspevx_b: $(BUILD)/test_sspevx_b.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_b.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspevx_bv: $(BUILD)/test_sspevx_bv.o $(BUILD)/sspevx_bv.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_bv.o $(BUILD)/sspevx_bv.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sspevx_d: $(BUILD)/test_sspevx_d.o $(BUILD)/sspevx_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_d.o $(BUILD)/sspevx_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspevx_dv: $(BUILD)/test_sspevx_dv.o $(BUILD)/sspevx_d.o $(BUILD)/sspevx_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_dv.o $(BUILD)/sspevx_d.o $(BUILD)/sspevx_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspgv_b: $(BUILD)/test_sspgv_b.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_b.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspgv_bv: $(BUILD)/test_sspgv_bv.o $(BUILD)/sspgv_bv.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_bv.o $(BUILD)/sspgv_bv.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspgv_d: $(BUILD)/test_sspgv_d.o $(BUILD)/sspgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_d.o $(BUILD)/sspgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1092,11 +1675,23 @@ $(BUILD)/test_sspgv_d: $(BUILD)/test_sspgv_d.o $(BUILD)/sspgv_d.o $(COMMON_TEST_
 $(BUILD)/test_sspgv_dv: $(BUILD)/test_sspgv_dv.o $(BUILD)/sspgv_d.o $(BUILD)/sspgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_dv.o $(BUILD)/sspgv_d.o $(BUILD)/sspgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sspgvd_b: $(BUILD)/test_sspgvd_b.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_b.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspgvd_bv: $(BUILD)/test_sspgvd_bv.o $(BUILD)/sspgvd_bv.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_bv.o $(BUILD)/sspgvd_bv.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sspgvd_d: $(BUILD)/test_sspgvd_d.o $(BUILD)/sspgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_d.o $(BUILD)/sspgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspgvd_dv: $(BUILD)/test_sspgvd_dv.o $(BUILD)/sspgvd_d.o $(BUILD)/sspgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_dv.o $(BUILD)/sspgvd_d.o $(BUILD)/sspgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspgvx_b: $(BUILD)/test_sspgvx_b.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_b.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspgvx_bv: $(BUILD)/test_sspgvx_bv.o $(BUILD)/sspgvx_bv.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_bv.o $(BUILD)/sspgvx_bv.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspgvx_d: $(BUILD)/test_sspgvx_d.o $(BUILD)/sspgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_d.o $(BUILD)/sspgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1104,11 +1699,23 @@ $(BUILD)/test_sspgvx_d: $(BUILD)/test_sspgvx_d.o $(BUILD)/sspgvx_d.o $(COMMON_TE
 $(BUILD)/test_sspgvx_dv: $(BUILD)/test_sspgvx_dv.o $(BUILD)/sspgvx_d.o $(BUILD)/sspgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_dv.o $(BUILD)/sspgvx_d.o $(BUILD)/sspgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sspsv_b: $(BUILD)/test_sspsv_b.o $(BUILD)/sspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_b.o $(BUILD)/sspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspsv_bv: $(BUILD)/test_sspsv_bv.o $(BUILD)/sspsv_bv.o $(BUILD)/sspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_bv.o $(BUILD)/sspsv_bv.o $(BUILD)/sspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sspsv_d: $(BUILD)/test_sspsv_d.o $(BUILD)/sspsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_d.o $(BUILD)/sspsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspsv_dv: $(BUILD)/test_sspsv_dv.o $(BUILD)/sspsv_d.o $(BUILD)/sspsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_dv.o $(BUILD)/sspsv_d.o $(BUILD)/sspsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspsvx_b: $(BUILD)/test_sspsvx_b.o $(BUILD)/sspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_b.o $(BUILD)/sspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sspsvx_bv: $(BUILD)/test_sspsvx_bv.o $(BUILD)/sspsvx_bv.o $(BUILD)/sspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_bv.o $(BUILD)/sspsvx_bv.o $(BUILD)/sspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sspsvx_d: $(BUILD)/test_sspsvx_d.o $(BUILD)/sspsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_d.o $(BUILD)/sspsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1116,11 +1723,11 @@ $(BUILD)/test_sspsvx_d: $(BUILD)/test_sspsvx_d.o $(BUILD)/sspsvx_d.o $(COMMON_TE
 $(BUILD)/test_sspsvx_dv: $(BUILD)/test_sspsvx_dv.o $(BUILD)/sspsvx_d.o $(BUILD)/sspsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_dv.o $(BUILD)/sspsvx_d.o $(BUILD)/sspsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sstebz_d: $(BUILD)/test_sstebz_d.o $(BUILD)/sstebz_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstebz_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstebz_d.o $(BUILD)/sstebz_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstedc_b: $(BUILD)/test_sstedc_b.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_b.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sstebz_dv: $(BUILD)/test_sstebz_dv.o $(BUILD)/sstebz_d.o $(BUILD)/sstebz_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstebz_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstebz_dv.o $(BUILD)/sstebz_d.o $(BUILD)/sstebz_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstedc_bv: $(BUILD)/test_sstedc_bv.o $(BUILD)/sstedc_bv.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_bv.o $(BUILD)/sstedc_bv.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstedc_d: $(BUILD)/test_sstedc_d.o $(BUILD)/sstedc_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_d.o $(BUILD)/sstedc_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1128,18 +1735,23 @@ $(BUILD)/test_sstedc_d: $(BUILD)/test_sstedc_d.o $(BUILD)/sstedc_d.o $(BUILD)/sh
 $(BUILD)/test_sstedc_dv: $(BUILD)/test_sstedc_dv.o $(BUILD)/sstedc_d.o $(BUILD)/sstedc_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_dv.o $(BUILD)/sstedc_d.o $(BUILD)/sstedc_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sstegr_b: $(BUILD)/test_sstegr_b.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_b.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sstegr_bv: $(BUILD)/test_sstegr_bv.o $(BUILD)/sstegr_bv.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_bv.o $(BUILD)/sstegr_bv.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sstegr_d: $(BUILD)/test_sstegr_d.o $(BUILD)/sstegr_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_d.o $(BUILD)/sstegr_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstegr_dv: $(BUILD)/test_sstegr_dv.o $(BUILD)/sstegr_d.o $(BUILD)/sstegr_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_dv.o $(BUILD)/sstegr_d.o $(BUILD)/sstegr_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_sstein_d: $(BUILD)/test_sstein_d.o $(BUILD)/sstein_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstein_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstein_d.o $(BUILD)/sstein_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstemr_b: $(BUILD)/test_sstemr_b.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_b.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-# --- sstein (vector + SSTERF) ---
-$(BUILD)/test_sstein_dv: $(BUILD)/test_sstein_dv.o $(BUILD)/sstein_d.o $(BUILD)/sstein_dv.o $(BUILD)/ssterf_d.o $(BUILD)/ssterf_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstein_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstein_dv.o $(BUILD)/sstein_d.o $(BUILD)/sstein_dv.o $(BUILD)/ssterf_d.o $(BUILD)/ssterf_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstemr_bv: $(BUILD)/test_sstemr_bv.o $(BUILD)/sstemr_bv.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_bv.o $(BUILD)/sstemr_bv.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstemr_d: $(BUILD)/test_sstemr_d.o $(BUILD)/sstemr_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_d.o $(BUILD)/sstemr_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1147,17 +1759,11 @@ $(BUILD)/test_sstemr_d: $(BUILD)/test_sstemr_d.o $(BUILD)/sstemr_d.o $(BUILD)/sh
 $(BUILD)/test_sstemr_dv: $(BUILD)/test_sstemr_dv.o $(BUILD)/sstemr_d.o $(BUILD)/sstemr_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_dv.o $(BUILD)/sstemr_d.o $(BUILD)/sstemr_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ssteqr_d: $(BUILD)/test_ssteqr_d.o $(BUILD)/ssteqr_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssteqr_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssteqr_d.o $(BUILD)/ssteqr_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstev_b: $(BUILD)/test_sstev_b.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_b.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ssteqr_dv: $(BUILD)/test_ssteqr_dv.o $(BUILD)/ssteqr_d.o $(BUILD)/ssteqr_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssteqr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssteqr_dv.o $(BUILD)/ssteqr_d.o $(BUILD)/ssteqr_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssterf_d: $(BUILD)/test_ssterf_d.o $(BUILD)/ssterf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssterf_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssterf_d.o $(BUILD)/ssterf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssterf_dv: $(BUILD)/test_ssterf_dv.o $(BUILD)/ssterf_d.o $(BUILD)/ssterf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssterf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssterf_dv.o $(BUILD)/ssterf_d.o $(BUILD)/ssterf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_sstev_bv: $(BUILD)/test_sstev_bv.o $(BUILD)/sstev_bv.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_bv.o $(BUILD)/sstev_bv.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstev_d: $(BUILD)/test_sstev_d.o $(BUILD)/sstev_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_d.o $(BUILD)/sstev_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1165,11 +1771,23 @@ $(BUILD)/test_sstev_d: $(BUILD)/test_sstev_d.o $(BUILD)/sstev_d.o $(BUILD)/shada
 $(BUILD)/test_sstev_dv: $(BUILD)/test_sstev_dv.o $(BUILD)/sstev_d.o $(BUILD)/sstev_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_dv.o $(BUILD)/sstev_d.o $(BUILD)/sstev_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_sstevd_b: $(BUILD)/test_sstevd_b.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_b.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sstevd_bv: $(BUILD)/test_sstevd_bv.o $(BUILD)/sstevd_bv.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_bv.o $(BUILD)/sstevd_bv.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_sstevd_d: $(BUILD)/test_sstevd_d.o $(BUILD)/sstevd_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_d.o $(BUILD)/sstevd_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstevd_dv: $(BUILD)/test_sstevd_dv.o $(BUILD)/sstevd_d.o $(BUILD)/sstevd_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_dv.o $(BUILD)/sstevd_d.o $(BUILD)/sstevd_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sstevx_b: $(BUILD)/test_sstevx_b.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_b.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_sstevx_bv: $(BUILD)/test_sstevx_bv.o $(BUILD)/sstevx_bv.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_bv.o $(BUILD)/sstevx_bv.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_sstevx_d: $(BUILD)/test_sstevx_d.o $(BUILD)/sstevx_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_d.o $(BUILD)/sstevx_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1177,11 +1795,23 @@ $(BUILD)/test_sstevx_d: $(BUILD)/test_sstevx_d.o $(BUILD)/sstevx_d.o $(BUILD)/sh
 $(BUILD)/test_sstevx_dv: $(BUILD)/test_sstevx_dv.o $(BUILD)/sstevx_d.o $(BUILD)/sstevx_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_dv.o $(BUILD)/sstevx_d.o $(BUILD)/sstevx_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssyev_b: $(BUILD)/test_ssyev_b.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_b.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssyev_bv: $(BUILD)/test_ssyev_bv.o $(BUILD)/ssyev_bv.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_bv.o $(BUILD)/ssyev_bv.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssyev_d: $(BUILD)/test_ssyev_d.o $(BUILD)/ssyev_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_d.o $(BUILD)/ssyev_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssyev_dv: $(BUILD)/test_ssyev_dv.o $(BUILD)/ssyev_d.o $(BUILD)/ssyev_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_dv.o $(BUILD)/ssyev_d.o $(BUILD)/ssyev_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssyevd_b: $(BUILD)/test_ssyevd_b.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_b.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssyevd_bv: $(BUILD)/test_ssyevd_bv.o $(BUILD)/ssyevd_bv.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_bv.o $(BUILD)/ssyevd_bv.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssyevd_d: $(BUILD)/test_ssyevd_d.o $(BUILD)/ssyevd_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_d.o $(BUILD)/ssyevd_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1189,17 +1819,23 @@ $(BUILD)/test_ssyevd_d: $(BUILD)/test_ssyevd_d.o $(BUILD)/ssyevd_d.o $(BUILD)/sh
 $(BUILD)/test_ssyevd_dv: $(BUILD)/test_ssyevd_dv.o $(BUILD)/ssyevd_d.o $(BUILD)/ssyevd_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_dv.o $(BUILD)/ssyevd_d.o $(BUILD)/ssyevd_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssyevr_b: $(BUILD)/test_ssyevr_b.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_b.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssyevr_bv: $(BUILD)/test_ssyevr_bv.o $(BUILD)/ssyevr_bv.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_bv.o $(BUILD)/ssyevr_bv.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssyevr_d: $(BUILD)/test_ssyevr_d.o $(BUILD)/ssyevr_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_d.o $(BUILD)/ssyevr_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssyevr_dv: $(BUILD)/test_ssyevr_dv.o $(BUILD)/ssyevr_d.o $(BUILD)/ssyevr_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_dv.o $(BUILD)/ssyevr_d.o $(BUILD)/ssyevr_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ssyevx_d: $(BUILD)/test_ssyevx_d.o $(BUILD)/ssyevx_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevx_d.o $(BUILD)/ssyevx_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_ssygv_b: $(BUILD)/test_ssygv_b.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_b.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_ssyevx_dv: $(BUILD)/test_ssyevx_dv.o $(BUILD)/ssyevx_d.o $(BUILD)/ssyevx_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevx_dv.o $(BUILD)/ssyevx_d.o $(BUILD)/ssyevx_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_ssygv_bv: $(BUILD)/test_ssygv_bv.o $(BUILD)/ssygv_bv.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_bv.o $(BUILD)/ssygv_bv.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssygv_d: $(BUILD)/test_ssygv_d.o $(BUILD)/ssygv_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_d.o $(BUILD)/ssygv_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1207,11 +1843,23 @@ $(BUILD)/test_ssygv_d: $(BUILD)/test_ssygv_d.o $(BUILD)/ssygv_d.o $(BUILD)/shada
 $(BUILD)/test_ssygv_dv: $(BUILD)/test_ssygv_dv.o $(BUILD)/ssygv_d.o $(BUILD)/ssygv_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_dv.o $(BUILD)/ssygv_d.o $(BUILD)/ssygv_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssygvd_b: $(BUILD)/test_ssygvd_b.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_b.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssygvd_bv: $(BUILD)/test_ssygvd_bv.o $(BUILD)/ssygvd_bv.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_bv.o $(BUILD)/ssygvd_bv.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssygvd_d: $(BUILD)/test_ssygvd_d.o $(BUILD)/ssygvd_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_d.o $(BUILD)/ssygvd_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssygvd_dv: $(BUILD)/test_ssygvd_dv.o $(BUILD)/ssygvd_d.o $(BUILD)/ssygvd_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_dv.o $(BUILD)/ssygvd_d.o $(BUILD)/ssygvd_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssygvx_b: $(BUILD)/test_ssygvx_b.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_b.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssygvx_bv: $(BUILD)/test_ssygvx_bv.o $(BUILD)/ssygvx_bv.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_bv.o $(BUILD)/ssygvx_bv.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssygvx_d: $(BUILD)/test_ssygvx_d.o $(BUILD)/ssygvx_d.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_d.o $(BUILD)/ssygvx_d.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1219,11 +1867,23 @@ $(BUILD)/test_ssygvx_d: $(BUILD)/test_ssygvx_d.o $(BUILD)/ssygvx_d.o $(BUILD)/sh
 $(BUILD)/test_ssygvx_dv: $(BUILD)/test_ssygvx_dv.o $(BUILD)/ssygvx_d.o $(BUILD)/ssygvx_dv.o $(BUILD)/shadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_dv.o $(BUILD)/ssygvx_d.o $(BUILD)/ssygvx_dv.o $(BUILD)/shadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_ssysv_b: $(BUILD)/test_ssysv_b.o $(BUILD)/ssysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_b.o $(BUILD)/ssysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssysv_bv: $(BUILD)/test_ssysv_bv.o $(BUILD)/ssysv_bv.o $(BUILD)/ssysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_bv.o $(BUILD)/ssysv_bv.o $(BUILD)/ssysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_ssysv_d: $(BUILD)/test_ssysv_d.o $(BUILD)/ssysv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_d.o $(BUILD)/ssysv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssysv_dv: $(BUILD)/test_ssysv_dv.o $(BUILD)/ssysv_d.o $(BUILD)/ssysv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_dv.o $(BUILD)/ssysv_d.o $(BUILD)/ssysv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssysvx_b: $(BUILD)/test_ssysvx_b.o $(BUILD)/ssysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_b.o $(BUILD)/ssysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ssysvx_bv: $(BUILD)/test_ssysvx_bv.o $(BUILD)/ssysvx_bv.o $(BUILD)/ssysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_bv.o $(BUILD)/ssysvx_bv.o $(BUILD)/ssysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ssysvx_d: $(BUILD)/test_ssysvx_d.o $(BUILD)/ssysvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_d.o $(BUILD)/ssysvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1231,23 +1891,11 @@ $(BUILD)/test_ssysvx_d: $(BUILD)/test_ssysvx_d.o $(BUILD)/ssysvx_d.o $(COMMON_TE
 $(BUILD)/test_ssysvx_dv: $(BUILD)/test_ssysvx_dv.o $(BUILD)/ssysvx_d.o $(BUILD)/ssysvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_dv.o $(BUILD)/ssysvx_d.o $(BUILD)/ssysvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_strtrs_d: $(BUILD)/test_strtrs_d.o $(BUILD)/strtrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_strtrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_strtrs_d.o $(BUILD)/strtrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgees_b: $(BUILD)/test_zgees_b.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_b.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_strtrs_dv: $(BUILD)/test_strtrs_dv.o $(BUILD)/strtrs_d.o $(BUILD)/strtrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_strtrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_strtrs_dv.o $(BUILD)/strtrs_d.o $(BUILD)/strtrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsv_d: $(BUILD)/test_zgbsv_d.o $(BUILD)/zgbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsv_d.o $(BUILD)/zgbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsv_dv: $(BUILD)/test_zgbsv_dv.o $(BUILD)/zgbsv_d.o $(BUILD)/zgbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsv_dv.o $(BUILD)/zgbsv_d.o $(BUILD)/zgbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsvx_d: $(BUILD)/test_zgbsvx_d.o $(BUILD)/zgbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsvx_d.o $(BUILD)/zgbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsvx_dv: $(BUILD)/test_zgbsvx_dv.o $(BUILD)/zgbsvx_d.o $(BUILD)/zgbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsvx_dv.o $(BUILD)/zgbsvx_d.o $(BUILD)/zgbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgees_bv: $(BUILD)/test_zgees_bv.o $(BUILD)/zgees_bv.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_bv.o $(BUILD)/zgees_bv.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgees_d: $(BUILD)/test_zgees_d.o $(BUILD)/zgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_d.o $(BUILD)/zgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1255,11 +1903,23 @@ $(BUILD)/test_zgees_d: $(BUILD)/test_zgees_d.o $(BUILD)/zgees_d.o $(COMMON_TEST_
 $(BUILD)/test_zgees_dv: $(BUILD)/test_zgees_dv.o $(BUILD)/zgees_d.o $(BUILD)/zgees_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_dv.o $(BUILD)/zgees_d.o $(BUILD)/zgees_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zgeesx_b: $(BUILD)/test_zgeesx_b.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_b.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgeesx_bv: $(BUILD)/test_zgeesx_bv.o $(BUILD)/zgeesx_bv.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_bv.o $(BUILD)/zgeesx_bv.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zgeesx_d: $(BUILD)/test_zgeesx_d.o $(BUILD)/zgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_d.o $(BUILD)/zgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgeesx_dv: $(BUILD)/test_zgeesx_dv.o $(BUILD)/zgeesx_d.o $(BUILD)/zgeesx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_dv.o $(BUILD)/zgeesx_d.o $(BUILD)/zgeesx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgeev_b: $(BUILD)/test_zgeev_b.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_b.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgeev_bv: $(BUILD)/test_zgeev_bv.o $(BUILD)/zgeev_bv.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_bv.o $(BUILD)/zgeev_bv.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgeev_d: $(BUILD)/test_zgeev_d.o $(BUILD)/zgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_d.o $(BUILD)/zgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1267,11 +1927,23 @@ $(BUILD)/test_zgeev_d: $(BUILD)/test_zgeev_d.o $(BUILD)/zgeev_d.o $(COMMON_TEST_
 $(BUILD)/test_zgeev_dv: $(BUILD)/test_zgeev_dv.o $(BUILD)/zgeev_d.o $(BUILD)/zgeev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_dv.o $(BUILD)/zgeev_d.o $(BUILD)/zgeev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zgeevx_b: $(BUILD)/test_zgeevx_b.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_b.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgeevx_bv: $(BUILD)/test_zgeevx_bv.o $(BUILD)/zgeevx_bv.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_bv.o $(BUILD)/zgeevx_bv.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zgeevx_d: $(BUILD)/test_zgeevx_d.o $(BUILD)/zgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_d.o $(BUILD)/zgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgeevx_dv: $(BUILD)/test_zgeevx_dv.o $(BUILD)/zgeevx_d.o $(BUILD)/zgeevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_dv.o $(BUILD)/zgeevx_d.o $(BUILD)/zgeevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgesdd_b: $(BUILD)/test_zgesdd_b.o $(BUILD)/zgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_b.o $(BUILD)/zgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgesdd_bv: $(BUILD)/test_zgesdd_bv.o $(BUILD)/zgesdd_bv.o $(BUILD)/zgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_bv.o $(BUILD)/zgesdd_bv.o $(BUILD)/zgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgesdd_d: $(BUILD)/test_zgesdd_d.o $(BUILD)/zgesdd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_d.o $(BUILD)/zgesdd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1279,23 +1951,23 @@ $(BUILD)/test_zgesdd_d: $(BUILD)/test_zgesdd_d.o $(BUILD)/zgesdd_d.o $(COMMON_TE
 $(BUILD)/test_zgesdd_dv: $(BUILD)/test_zgesdd_dv.o $(BUILD)/zgesdd_d.o $(BUILD)/zgesdd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_dv.o $(BUILD)/zgesdd_d.o $(BUILD)/zgesdd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zgesv_b: $(BUILD)/test_zgesv_b.o $(BUILD)/zgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_b.o $(BUILD)/zgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgesv_bv: $(BUILD)/test_zgesv_bv.o $(BUILD)/zgesv_bv.o $(BUILD)/zgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_bv.o $(BUILD)/zgesv_bv.o $(BUILD)/zgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zgesv_d: $(BUILD)/test_zgesv_d.o $(BUILD)/zgesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_d.o $(BUILD)/zgesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgesv_dv: $(BUILD)/test_zgesv_dv.o $(BUILD)/zgesv_d.o $(BUILD)/zgesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_dv.o $(BUILD)/zgesv_d.o $(BUILD)/zgesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zgesvd_d: $(BUILD)/test_zgesvd_d.o $(BUILD)/zgesvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvd_d.o $(BUILD)/zgesvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgetrf_b: $(BUILD)/test_zgetrf_b.o $(BUILD)/zgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_b.o $(BUILD)/zgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zgesvd_dv: $(BUILD)/test_zgesvd_dv.o $(BUILD)/zgesvd_d.o $(BUILD)/zgesvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvd_dv.o $(BUILD)/zgesvd_d.o $(BUILD)/zgesvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvx_d: $(BUILD)/test_zgesvx_d.o $(BUILD)/zgesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvx_d.o $(BUILD)/zgesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvx_dv: $(BUILD)/test_zgesvx_dv.o $(BUILD)/zgesvx_d.o $(BUILD)/zgesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvx_dv.o $(BUILD)/zgesvx_d.o $(BUILD)/zgesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgetrf_bv: $(BUILD)/test_zgetrf_bv.o $(BUILD)/zgetrf_bv.o $(BUILD)/zgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_bv.o $(BUILD)/zgetrf_bv.o $(BUILD)/zgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgetrf_d: $(BUILD)/test_zgetrf_d.o $(BUILD)/zgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_d.o $(BUILD)/zgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1303,11 +1975,23 @@ $(BUILD)/test_zgetrf_d: $(BUILD)/test_zgetrf_d.o $(BUILD)/zgetrf_d.o $(COMMON_TE
 $(BUILD)/test_zgetrf_dv: $(BUILD)/test_zgetrf_dv.o $(BUILD)/zgetrf_d.o $(BUILD)/zgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_dv.o $(BUILD)/zgetrf_d.o $(BUILD)/zgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zgetri_d: $(BUILD)/test_zgetri_d.o $(BUILD)/zgetri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_d.o $(BUILD)/zgetri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgetri_b: $(BUILD)/test_zgetri_b.o $(BUILD)/zgetri_b.o $(BUILD)/zgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_b.o $(BUILD)/zgetri_b.o $(BUILD)/zgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zgetri_dv: $(BUILD)/test_zgetri_dv.o $(BUILD)/zgetri_d.o $(BUILD)/zgetri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_dv.o $(BUILD)/zgetri_d.o $(BUILD)/zgetri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgetri_bv: $(BUILD)/test_zgetri_bv.o $(BUILD)/zgetri_bv.o $(BUILD)/zgetri_b.o $(BUILD)/zgetrf_b.o $(BUILD)/zgetrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_bv.o $(BUILD)/zgetri_bv.o $(BUILD)/zgetri_b.o $(BUILD)/zgetrf_b.o $(BUILD)/zgetrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgetri_d: $(BUILD)/test_zgetri_d.o $(BUILD)/zgetri_d.o $(BUILD)/zgetrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_d.o $(BUILD)/zgetri_d.o $(BUILD)/zgetrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgetri_dv: $(BUILD)/test_zgetri_dv.o $(BUILD)/zgetri_d.o $(BUILD)/zgetri_dv.o $(BUILD)/zgetrf_d.o $(BUILD)/zgetrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_dv.o $(BUILD)/zgetri_d.o $(BUILD)/zgetri_dv.o $(BUILD)/zgetrf_d.o $(BUILD)/zgetrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgetrs_b: $(BUILD)/test_zgetrs_b.o $(BUILD)/zgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_b.o $(BUILD)/zgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgetrs_bv: $(BUILD)/test_zgetrs_bv.o $(BUILD)/zgetrs_bv.o $(BUILD)/zgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_bv.o $(BUILD)/zgetrs_bv.o $(BUILD)/zgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgetrs_d: $(BUILD)/test_zgetrs_d.o $(BUILD)/zgetrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_d.o $(BUILD)/zgetrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1315,23 +1999,11 @@ $(BUILD)/test_zgetrs_d: $(BUILD)/test_zgetrs_d.o $(BUILD)/zgetrs_d.o $(COMMON_TE
 $(BUILD)/test_zgetrs_dv: $(BUILD)/test_zgetrs_dv.o $(BUILD)/zgetrs_d.o $(BUILD)/zgetrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_dv.o $(BUILD)/zgetrs_d.o $(BUILD)/zgetrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zggev_d: $(BUILD)/test_zggev_d.o $(BUILD)/zggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev_d $(COMMON_TEST_OBJ) $(BUILD)/test_zggev_d.o $(BUILD)/zggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgtsv_b: $(BUILD)/test_zgtsv_b.o $(BUILD)/zgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_b.o $(BUILD)/zgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zggev_dv: $(BUILD)/test_zggev_dv.o $(BUILD)/zggev_d.o $(BUILD)/zggev_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zggev_dv.o $(BUILD)/zggev_d.o $(BUILD)/zggev_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev3_d: $(BUILD)/test_zggev3_d.o $(BUILD)/zggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev3_d $(COMMON_TEST_OBJ) $(BUILD)/test_zggev3_d.o $(BUILD)/zggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev3_dv: $(BUILD)/test_zggev3_dv.o $(BUILD)/zggev3_d.o $(BUILD)/zggev3_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev3_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zggev3_dv.o $(BUILD)/zggev3_d.o $(BUILD)/zggev3_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggevx_d: $(BUILD)/test_zggevx_d.o $(BUILD)/zggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zggevx_d.o $(BUILD)/zggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggevx_dv: $(BUILD)/test_zggevx_dv.o $(BUILD)/zggevx_d.o $(BUILD)/zggevx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zggevx_dv.o $(BUILD)/zggevx_d.o $(BUILD)/zggevx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zgtsv_bv: $(BUILD)/test_zgtsv_bv.o $(BUILD)/zgtsv_bv.o $(BUILD)/zgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_bv.o $(BUILD)/zgtsv_bv.o $(BUILD)/zgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgtsv_d: $(BUILD)/test_zgtsv_d.o $(BUILD)/zgtsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_d.o $(BUILD)/zgtsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1339,29 +2011,23 @@ $(BUILD)/test_zgtsv_d: $(BUILD)/test_zgtsv_d.o $(BUILD)/zgtsv_d.o $(COMMON_TEST_
 $(BUILD)/test_zgtsv_dv: $(BUILD)/test_zgtsv_dv.o $(BUILD)/zgtsv_d.o $(BUILD)/zgtsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_dv.o $(BUILD)/zgtsv_d.o $(BUILD)/zgtsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zgtsvx_b: $(BUILD)/test_zgtsvx_b.o $(BUILD)/zgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_b.o $(BUILD)/zgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zgtsvx_bv: $(BUILD)/test_zgtsvx_bv.o $(BUILD)/zgtsvx_bv.o $(BUILD)/zgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_bv.o $(BUILD)/zgtsvx_bv.o $(BUILD)/zgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zgtsvx_d: $(BUILD)/test_zgtsvx_d.o $(BUILD)/zgtsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_d.o $(BUILD)/zgtsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zgtsvx_dv: $(BUILD)/test_zgtsvx_dv.o $(BUILD)/zgtsvx_d.o $(BUILD)/zgtsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_dv.o $(BUILD)/zgtsvx_d.o $(BUILD)/zgtsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhbev_d: $(BUILD)/test_zhbev_d.o $(BUILD)/zhbev_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbev_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbev_d.o $(BUILD)/zhbev_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhbgv_b: $(BUILD)/test_zhbgv_b.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_b.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhbev_dv: $(BUILD)/test_zhbev_dv.o $(BUILD)/zhbev_d.o $(BUILD)/zhbev_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbev_dv.o $(BUILD)/zhbev_d.o $(BUILD)/zhbev_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevd_d: $(BUILD)/test_zhbevd_d.o $(BUILD)/zhbevd_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevd_d.o $(BUILD)/zhbevd_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevd_dv: $(BUILD)/test_zhbevd_dv.o $(BUILD)/zhbevd_d.o $(BUILD)/zhbevd_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevd_dv.o $(BUILD)/zhbevd_d.o $(BUILD)/zhbevd_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevx_d: $(BUILD)/test_zhbevx_d.o $(BUILD)/zhbevx_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevx_d.o $(BUILD)/zhbevx_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevx_dv: $(BUILD)/test_zhbevx_dv.o $(BUILD)/zhbevx_d.o $(BUILD)/zhbevx_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevx_dv.o $(BUILD)/zhbevx_d.o $(BUILD)/zhbevx_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhbgv_bv: $(BUILD)/test_zhbgv_bv.o $(BUILD)/zhbgv_bv.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_bv.o $(BUILD)/zhbgv_bv.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhbgv_d: $(BUILD)/test_zhbgv_d.o $(BUILD)/zhbgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_d.o $(BUILD)/zhbgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1369,17 +2035,11 @@ $(BUILD)/test_zhbgv_d: $(BUILD)/test_zhbgv_d.o $(BUILD)/zhbgv_d.o $(COMMON_TEST_
 $(BUILD)/test_zhbgv_dv: $(BUILD)/test_zhbgv_dv.o $(BUILD)/zhbgv_d.o $(BUILD)/zhbgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_dv.o $(BUILD)/zhbgv_d.o $(BUILD)/zhbgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhbgvd_d: $(BUILD)/test_zhbgvd_d.o $(BUILD)/zhbgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvd_d.o $(BUILD)/zhbgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zheev_b: $(BUILD)/test_zheev_b.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_b.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhbgvd_dv: $(BUILD)/test_zhbgvd_dv.o $(BUILD)/zhbgvd_d.o $(BUILD)/zhbgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvd_dv.o $(BUILD)/zhbgvd_d.o $(BUILD)/zhbgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvx_d: $(BUILD)/test_zhbgvx_d.o $(BUILD)/zhbgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvx_d.o $(BUILD)/zhbgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvx_dv: $(BUILD)/test_zhbgvx_dv.o $(BUILD)/zhbgvx_d.o $(BUILD)/zhbgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvx_dv.o $(BUILD)/zhbgvx_d.o $(BUILD)/zhbgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zheev_bv: $(BUILD)/test_zheev_bv.o $(BUILD)/zheev_bv.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_bv.o $(BUILD)/zheev_bv.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zheev_d: $(BUILD)/test_zheev_d.o $(BUILD)/zheev_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_d $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_d.o $(BUILD)/zheev_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1387,11 +2047,23 @@ $(BUILD)/test_zheev_d: $(BUILD)/test_zheev_d.o $(BUILD)/zheev_d.o $(BUILD)/zhada
 $(BUILD)/test_zheev_dv: $(BUILD)/test_zheev_dv.o $(BUILD)/zheev_d.o $(BUILD)/zheev_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_dv.o $(BUILD)/zheev_d.o $(BUILD)/zheev_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zheevd_b: $(BUILD)/test_zheevd_b.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_b.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zheevd_bv: $(BUILD)/test_zheevd_bv.o $(BUILD)/zheevd_bv.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_bv.o $(BUILD)/zheevd_bv.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zheevd_d: $(BUILD)/test_zheevd_d.o $(BUILD)/zheevd_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_d.o $(BUILD)/zheevd_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zheevd_dv: $(BUILD)/test_zheevd_dv.o $(BUILD)/zheevd_d.o $(BUILD)/zheevd_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_dv.o $(BUILD)/zheevd_d.o $(BUILD)/zheevd_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zheevr_b: $(BUILD)/test_zheevr_b.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_b.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zheevr_bv: $(BUILD)/test_zheevr_bv.o $(BUILD)/zheevr_bv.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_bv.o $(BUILD)/zheevr_bv.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zheevr_d: $(BUILD)/test_zheevr_d.o $(BUILD)/zheevr_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_d $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_d.o $(BUILD)/zheevr_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1399,29 +2071,23 @@ $(BUILD)/test_zheevr_d: $(BUILD)/test_zheevr_d.o $(BUILD)/zheevr_d.o $(BUILD)/zh
 $(BUILD)/test_zheevr_dv: $(BUILD)/test_zheevr_dv.o $(BUILD)/zheevr_d.o $(BUILD)/zheevr_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_dv.o $(BUILD)/zheevr_d.o $(BUILD)/zheevr_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zheevx_b: $(BUILD)/test_zheevx_b.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_b.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zheevx_bv: $(BUILD)/test_zheevx_bv.o $(BUILD)/zheevx_bv.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_bv.o $(BUILD)/zheevx_bv.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zheevx_d: $(BUILD)/test_zheevx_d.o $(BUILD)/zheevx_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_d.o $(BUILD)/zheevx_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zheevx_dv: $(BUILD)/test_zheevx_dv.o $(BUILD)/zheevx_d.o $(BUILD)/zheevx_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_dv.o $(BUILD)/zheevx_d.o $(BUILD)/zheevx_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhegv_d: $(BUILD)/test_zhegv_d.o $(BUILD)/zhegv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhegv_d.o $(BUILD)/zhegv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhesv_b: $(BUILD)/test_zhesv_b.o $(BUILD)/zhesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_b.o $(BUILD)/zhesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhegv_dv: $(BUILD)/test_zhegv_dv.o $(BUILD)/zhegv_d.o $(BUILD)/zhegv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegv_dv.o $(BUILD)/zhegv_d.o $(BUILD)/zhegv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvd_d: $(BUILD)/test_zhegvd_d.o $(BUILD)/zhegvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvd_d.o $(BUILD)/zhegvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvd_dv: $(BUILD)/test_zhegvd_dv.o $(BUILD)/zhegvd_d.o $(BUILD)/zhegvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvd_dv.o $(BUILD)/zhegvd_d.o $(BUILD)/zhegvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvx_d: $(BUILD)/test_zhegvx_d.o $(BUILD)/zhegvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvx_d.o $(BUILD)/zhegvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvx_dv: $(BUILD)/test_zhegvx_dv.o $(BUILD)/zhegvx_d.o $(BUILD)/zhegvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvx_dv.o $(BUILD)/zhegvx_d.o $(BUILD)/zhegvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhesv_bv: $(BUILD)/test_zhesv_bv.o $(BUILD)/zhesv_bv.o $(BUILD)/zhesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_bv.o $(BUILD)/zhesv_bv.o $(BUILD)/zhesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhesv_d: $(BUILD)/test_zhesv_d.o $(BUILD)/zhesv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_d.o $(BUILD)/zhesv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1429,11 +2095,23 @@ $(BUILD)/test_zhesv_d: $(BUILD)/test_zhesv_d.o $(BUILD)/zhesv_d.o $(COMMON_TEST_
 $(BUILD)/test_zhesv_dv: $(BUILD)/test_zhesv_dv.o $(BUILD)/zhesv_d.o $(BUILD)/zhesv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_dv.o $(BUILD)/zhesv_d.o $(BUILD)/zhesv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zhesvx_b: $(BUILD)/test_zhesvx_b.o $(BUILD)/zhesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_b.o $(BUILD)/zhesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhesvx_bv: $(BUILD)/test_zhesvx_bv.o $(BUILD)/zhesvx_bv.o $(BUILD)/zhesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_bv.o $(BUILD)/zhesvx_bv.o $(BUILD)/zhesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zhesvx_d: $(BUILD)/test_zhesvx_d.o $(BUILD)/zhesvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_d.o $(BUILD)/zhesvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhesvx_dv: $(BUILD)/test_zhesvx_dv.o $(BUILD)/zhesvx_d.o $(BUILD)/zhesvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_dv.o $(BUILD)/zhesvx_d.o $(BUILD)/zhesvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpev_b: $(BUILD)/test_zhpev_b.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_b.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpev_bv: $(BUILD)/test_zhpev_bv.o $(BUILD)/zhpev_bv.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_bv.o $(BUILD)/zhpev_bv.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpev_d: $(BUILD)/test_zhpev_d.o $(BUILD)/zhpev_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_d.o $(BUILD)/zhpev_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1441,11 +2119,23 @@ $(BUILD)/test_zhpev_d: $(BUILD)/test_zhpev_d.o $(BUILD)/zhpev_d.o $(BUILD)/zhada
 $(BUILD)/test_zhpev_dv: $(BUILD)/test_zhpev_dv.o $(BUILD)/zhpev_d.o $(BUILD)/zhpev_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_dv.o $(BUILD)/zhpev_d.o $(BUILD)/zhpev_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zhpevd_b: $(BUILD)/test_zhpevd_b.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_b.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpevd_bv: $(BUILD)/test_zhpevd_bv.o $(BUILD)/zhpevd_bv.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_bv.o $(BUILD)/zhpevd_bv.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zhpevd_d: $(BUILD)/test_zhpevd_d.o $(BUILD)/zhpevd_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_d.o $(BUILD)/zhpevd_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpevd_dv: $(BUILD)/test_zhpevd_dv.o $(BUILD)/zhpevd_d.o $(BUILD)/zhpevd_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_dv.o $(BUILD)/zhpevd_d.o $(BUILD)/zhpevd_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpevx_b: $(BUILD)/test_zhpevx_b.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_b.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpevx_bv: $(BUILD)/test_zhpevx_bv.o $(BUILD)/zhpevx_bv.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_bv.o $(BUILD)/zhpevx_bv.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpevx_d: $(BUILD)/test_zhpevx_d.o $(BUILD)/zhpevx_d.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_d.o $(BUILD)/zhpevx_d.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1453,17 +2143,23 @@ $(BUILD)/test_zhpevx_d: $(BUILD)/test_zhpevx_d.o $(BUILD)/zhpevx_d.o $(BUILD)/zh
 $(BUILD)/test_zhpevx_dv: $(BUILD)/test_zhpevx_dv.o $(BUILD)/zhpevx_d.o $(BUILD)/zhpevx_dv.o $(BUILD)/zhadamard.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_dv.o $(BUILD)/zhpevx_d.o $(BUILD)/zhpevx_dv.o $(BUILD)/zhadamard.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zhpgv_b: $(BUILD)/test_zhpgv_b.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_b.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpgv_bv: $(BUILD)/test_zhpgv_bv.o $(BUILD)/zhpgv_bv.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_bv.o $(BUILD)/zhpgv_bv.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zhpgv_d: $(BUILD)/test_zhpgv_d.o $(BUILD)/zhpgv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_d.o $(BUILD)/zhpgv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpgv_dv: $(BUILD)/test_zhpgv_dv.o $(BUILD)/zhpgv_d.o $(BUILD)/zhpgv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_dv.o $(BUILD)/zhpgv_d.o $(BUILD)/zhpgv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhpgvd_d: $(BUILD)/test_zhpgvd_d.o $(BUILD)/zhpgvd_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvd_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvd_d.o $(BUILD)/zhpgvd_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhpgvx_b: $(BUILD)/test_zhpgvx_b.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_b.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zhpgvd_dv: $(BUILD)/test_zhpgvd_dv.o $(BUILD)/zhpgvd_d.o $(BUILD)/zhpgvd_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvd_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvd_dv.o $(BUILD)/zhpgvd_d.o $(BUILD)/zhpgvd_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zhpgvx_bv: $(BUILD)/test_zhpgvx_bv.o $(BUILD)/zhpgvx_bv.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_bv.o $(BUILD)/zhpgvx_bv.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpgvx_d: $(BUILD)/test_zhpgvx_d.o $(BUILD)/zhpgvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_d.o $(BUILD)/zhpgvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1471,11 +2167,23 @@ $(BUILD)/test_zhpgvx_d: $(BUILD)/test_zhpgvx_d.o $(BUILD)/zhpgvx_d.o $(COMMON_TE
 $(BUILD)/test_zhpgvx_dv: $(BUILD)/test_zhpgvx_dv.o $(BUILD)/zhpgvx_d.o $(BUILD)/zhpgvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_dv.o $(BUILD)/zhpgvx_d.o $(BUILD)/zhpgvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zhpsv_b: $(BUILD)/test_zhpsv_b.o $(BUILD)/zhpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_b.o $(BUILD)/zhpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpsv_bv: $(BUILD)/test_zhpsv_bv.o $(BUILD)/zhpsv_bv.o $(BUILD)/zhpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_bv.o $(BUILD)/zhpsv_bv.o $(BUILD)/zhpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zhpsv_d: $(BUILD)/test_zhpsv_d.o $(BUILD)/zhpsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_d.o $(BUILD)/zhpsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpsv_dv: $(BUILD)/test_zhpsv_dv.o $(BUILD)/zhpsv_d.o $(BUILD)/zhpsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_dv.o $(BUILD)/zhpsv_d.o $(BUILD)/zhpsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpsvx_b: $(BUILD)/test_zhpsvx_b.o $(BUILD)/zhpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_b.o $(BUILD)/zhpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zhpsvx_bv: $(BUILD)/test_zhpsvx_bv.o $(BUILD)/zhpsvx_bv.o $(BUILD)/zhpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_bv.o $(BUILD)/zhpsvx_bv.o $(BUILD)/zhpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zhpsvx_d: $(BUILD)/test_zhpsvx_d.o $(BUILD)/zhpsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_d.o $(BUILD)/zhpsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1483,11 +2191,11 @@ $(BUILD)/test_zhpsvx_d: $(BUILD)/test_zhpsvx_d.o $(BUILD)/zhpsvx_d.o $(COMMON_TE
 $(BUILD)/test_zhpsvx_dv: $(BUILD)/test_zhpsvx_dv.o $(BUILD)/zhpsvx_d.o $(BUILD)/zhpsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_dv.o $(BUILD)/zhpsvx_d.o $(BUILD)/zhpsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zpbsv_d: $(BUILD)/test_zpbsv_d.o $(BUILD)/zpbsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsv_d.o $(BUILD)/zpbsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zpbsvx_b: $(BUILD)/test_zpbsvx_b.o $(BUILD)/zpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_b.o $(BUILD)/zpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_zpbsv_dv: $(BUILD)/test_zpbsv_dv.o $(BUILD)/zpbsv_d.o $(BUILD)/zpbsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsv_dv.o $(BUILD)/zpbsv_d.o $(BUILD)/zpbsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+$(BUILD)/test_zpbsvx_bv: $(BUILD)/test_zpbsvx_bv.o $(BUILD)/zpbsvx_bv.o $(BUILD)/zpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_bv.o $(BUILD)/zpbsvx_bv.o $(BUILD)/zpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zpbsvx_d: $(BUILD)/test_zpbsvx_d.o $(BUILD)/zpbsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_d.o $(BUILD)/zpbsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1495,11 +2203,23 @@ $(BUILD)/test_zpbsvx_d: $(BUILD)/test_zpbsvx_d.o $(BUILD)/zpbsvx_d.o $(COMMON_TE
 $(BUILD)/test_zpbsvx_dv: $(BUILD)/test_zpbsvx_dv.o $(BUILD)/zpbsvx_d.o $(BUILD)/zpbsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_dv.o $(BUILD)/zpbsvx_d.o $(BUILD)/zpbsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zposv_b: $(BUILD)/test_zposv_b.o $(BUILD)/zposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_b.o $(BUILD)/zposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zposv_bv: $(BUILD)/test_zposv_bv.o $(BUILD)/zposv_bv.o $(BUILD)/zposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_bv.o $(BUILD)/zposv_bv.o $(BUILD)/zposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zposv_d: $(BUILD)/test_zposv_d.o $(BUILD)/zposv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_d.o $(BUILD)/zposv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zposv_dv: $(BUILD)/test_zposv_dv.o $(BUILD)/zposv_d.o $(BUILD)/zposv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_dv.o $(BUILD)/zposv_d.o $(BUILD)/zposv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zposvx_b: $(BUILD)/test_zposvx_b.o $(BUILD)/zposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_b.o $(BUILD)/zposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zposvx_bv: $(BUILD)/test_zposvx_bv.o $(BUILD)/zposvx_bv.o $(BUILD)/zposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_bv.o $(BUILD)/zposvx_bv.o $(BUILD)/zposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zposvx_d: $(BUILD)/test_zposvx_d.o $(BUILD)/zposvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_d.o $(BUILD)/zposvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1507,11 +2227,23 @@ $(BUILD)/test_zposvx_d: $(BUILD)/test_zposvx_d.o $(BUILD)/zposvx_d.o $(COMMON_TE
 $(BUILD)/test_zposvx_dv: $(BUILD)/test_zposvx_dv.o $(BUILD)/zposvx_d.o $(BUILD)/zposvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_dv.o $(BUILD)/zposvx_d.o $(BUILD)/zposvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zpotrf_b: $(BUILD)/test_zpotrf_b.o $(BUILD)/zpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_b.o $(BUILD)/zpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zpotrf_bv: $(BUILD)/test_zpotrf_bv.o $(BUILD)/zpotrf_bv.o $(BUILD)/zpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_bv.o $(BUILD)/zpotrf_bv.o $(BUILD)/zpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zpotrf_d: $(BUILD)/test_zpotrf_d.o $(BUILD)/zpotrf_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_d $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_d.o $(BUILD)/zpotrf_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zpotrf_dv: $(BUILD)/test_zpotrf_dv.o $(BUILD)/zpotrf_d.o $(BUILD)/zpotrf_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_dv.o $(BUILD)/zpotrf_d.o $(BUILD)/zpotrf_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zpotri_b: $(BUILD)/test_zpotri_b.o $(BUILD)/zpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_b.o $(BUILD)/zpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zpotri_bv: $(BUILD)/test_zpotri_bv.o $(BUILD)/zpotri_bv.o $(BUILD)/zpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_bv.o $(BUILD)/zpotri_bv.o $(BUILD)/zpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zpotri_d: $(BUILD)/test_zpotri_d.o $(BUILD)/zpotri_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_d $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_d.o $(BUILD)/zpotri_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1519,11 +2251,23 @@ $(BUILD)/test_zpotri_d: $(BUILD)/test_zpotri_d.o $(BUILD)/zpotri_d.o $(COMMON_TE
 $(BUILD)/test_zpotri_dv: $(BUILD)/test_zpotri_dv.o $(BUILD)/zpotri_d.o $(BUILD)/zpotri_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_dv.o $(BUILD)/zpotri_d.o $(BUILD)/zpotri_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zpotrs_b: $(BUILD)/test_zpotrs_b.o $(BUILD)/zpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_b.o $(BUILD)/zpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zpotrs_bv: $(BUILD)/test_zpotrs_bv.o $(BUILD)/zpotrs_bv.o $(BUILD)/zpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_bv.o $(BUILD)/zpotrs_bv.o $(BUILD)/zpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zpotrs_d: $(BUILD)/test_zpotrs_d.o $(BUILD)/zpotrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_d.o $(BUILD)/zpotrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zpotrs_dv: $(BUILD)/test_zpotrs_dv.o $(BUILD)/zpotrs_d.o $(BUILD)/zpotrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_dv.o $(BUILD)/zpotrs_d.o $(BUILD)/zpotrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zppsv_b: $(BUILD)/test_zppsv_b.o $(BUILD)/zppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_b.o $(BUILD)/zppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zppsv_bv: $(BUILD)/test_zppsv_bv.o $(BUILD)/zppsv_bv.o $(BUILD)/zppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_bv.o $(BUILD)/zppsv_bv.o $(BUILD)/zppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zppsv_d: $(BUILD)/test_zppsv_d.o $(BUILD)/zppsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_d.o $(BUILD)/zppsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1531,11 +2275,23 @@ $(BUILD)/test_zppsv_d: $(BUILD)/test_zppsv_d.o $(BUILD)/zppsv_d.o $(COMMON_TEST_
 $(BUILD)/test_zppsv_dv: $(BUILD)/test_zppsv_dv.o $(BUILD)/zppsv_d.o $(BUILD)/zppsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_dv.o $(BUILD)/zppsv_d.o $(BUILD)/zppsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zppsvx_b: $(BUILD)/test_zppsvx_b.o $(BUILD)/zppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_b.o $(BUILD)/zppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zppsvx_bv: $(BUILD)/test_zppsvx_bv.o $(BUILD)/zppsvx_bv.o $(BUILD)/zppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_bv.o $(BUILD)/zppsvx_bv.o $(BUILD)/zppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zppsvx_d: $(BUILD)/test_zppsvx_d.o $(BUILD)/zppsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_d.o $(BUILD)/zppsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zppsvx_dv: $(BUILD)/test_zppsvx_dv.o $(BUILD)/zppsvx_d.o $(BUILD)/zppsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_dv.o $(BUILD)/zppsvx_d.o $(BUILD)/zppsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zptsv_b: $(BUILD)/test_zptsv_b.o $(BUILD)/zptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_b.o $(BUILD)/zptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zptsv_bv: $(BUILD)/test_zptsv_bv.o $(BUILD)/zptsv_bv.o $(BUILD)/zptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_bv.o $(BUILD)/zptsv_bv.o $(BUILD)/zptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zptsv_d: $(BUILD)/test_zptsv_d.o $(BUILD)/zptsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_d.o $(BUILD)/zptsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1543,11 +2299,23 @@ $(BUILD)/test_zptsv_d: $(BUILD)/test_zptsv_d.o $(BUILD)/zptsv_d.o $(COMMON_TEST_
 $(BUILD)/test_zptsv_dv: $(BUILD)/test_zptsv_dv.o $(BUILD)/zptsv_d.o $(BUILD)/zptsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_dv.o $(BUILD)/zptsv_d.o $(BUILD)/zptsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zptsvx_b: $(BUILD)/test_zptsvx_b.o $(BUILD)/zptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_b.o $(BUILD)/zptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zptsvx_bv: $(BUILD)/test_zptsvx_bv.o $(BUILD)/zptsvx_bv.o $(BUILD)/zptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_bv.o $(BUILD)/zptsvx_bv.o $(BUILD)/zptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zptsvx_d: $(BUILD)/test_zptsvx_d.o $(BUILD)/zptsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_d.o $(BUILD)/zptsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zptsvx_dv: $(BUILD)/test_zptsvx_dv.o $(BUILD)/zptsvx_d.o $(BUILD)/zptsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_dv.o $(BUILD)/zptsvx_d.o $(BUILD)/zptsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zspsv_b: $(BUILD)/test_zspsv_b.o $(BUILD)/zspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_b.o $(BUILD)/zspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zspsv_bv: $(BUILD)/test_zspsv_bv.o $(BUILD)/zspsv_bv.o $(BUILD)/zspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_bv.o $(BUILD)/zspsv_bv.o $(BUILD)/zspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zspsv_d: $(BUILD)/test_zspsv_d.o $(BUILD)/zspsv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_d.o $(BUILD)/zspsv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1555,11 +2323,23 @@ $(BUILD)/test_zspsv_d: $(BUILD)/test_zspsv_d.o $(BUILD)/zspsv_d.o $(COMMON_TEST_
 $(BUILD)/test_zspsv_dv: $(BUILD)/test_zspsv_dv.o $(BUILD)/zspsv_d.o $(BUILD)/zspsv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_dv.o $(BUILD)/zspsv_d.o $(BUILD)/zspsv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zspsvx_b: $(BUILD)/test_zspsvx_b.o $(BUILD)/zspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_b.o $(BUILD)/zspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zspsvx_bv: $(BUILD)/test_zspsvx_bv.o $(BUILD)/zspsvx_bv.o $(BUILD)/zspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_bv.o $(BUILD)/zspsvx_bv.o $(BUILD)/zspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zspsvx_d: $(BUILD)/test_zspsvx_d.o $(BUILD)/zspsvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_d.o $(BUILD)/zspsvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zspsvx_dv: $(BUILD)/test_zspsvx_dv.o $(BUILD)/zspsvx_d.o $(BUILD)/zspsvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_dv.o $(BUILD)/zspsvx_d.o $(BUILD)/zspsvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zsysv_b: $(BUILD)/test_zsysv_b.o $(BUILD)/zsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_b.o $(BUILD)/zsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zsysv_bv: $(BUILD)/test_zsysv_bv.o $(BUILD)/zsysv_bv.o $(BUILD)/zsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_bv.o $(BUILD)/zsysv_bv.o $(BUILD)/zsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zsysv_d: $(BUILD)/test_zsysv_d.o $(BUILD)/zsysv_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_d $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_d.o $(BUILD)/zsysv_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1567,11 +2347,23 @@ $(BUILD)/test_zsysv_d: $(BUILD)/test_zsysv_d.o $(BUILD)/zsysv_d.o $(COMMON_TEST_
 $(BUILD)/test_zsysv_dv: $(BUILD)/test_zsysv_dv.o $(BUILD)/zsysv_d.o $(BUILD)/zsysv_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_dv.o $(BUILD)/zsysv_d.o $(BUILD)/zsysv_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
+$(BUILD)/test_zsysvx_b: $(BUILD)/test_zsysvx_b.o $(BUILD)/zsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_b.o $(BUILD)/zsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_zsysvx_bv: $(BUILD)/test_zsysvx_bv.o $(BUILD)/zsysvx_bv.o $(BUILD)/zsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_bv.o $(BUILD)/zsysvx_bv.o $(BUILD)/zsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
 $(BUILD)/test_zsysvx_d: $(BUILD)/test_zsysvx_d.o $(BUILD)/zsysvx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_d $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_d.o $(BUILD)/zsysvx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_zsysvx_dv: $(BUILD)/test_zsysvx_dv.o $(BUILD)/zsysvx_d.o $(BUILD)/zsysvx_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_dv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_dv.o $(BUILD)/zsysvx_d.o $(BUILD)/zsysvx_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ztrtrs_b: $(BUILD)/test_ztrtrs_b.o $(BUILD)/ztrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_b.o $(BUILD)/ztrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+
+$(BUILD)/test_ztrtrs_bv: $(BUILD)/test_ztrtrs_bv.o $(BUILD)/ztrtrs_bv.o $(BUILD)/ztrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
+	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_bv.o $(BUILD)/ztrtrs_bv.o $(BUILD)/ztrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
 $(BUILD)/test_ztrtrs_d: $(BUILD)/test_ztrtrs_d.o $(BUILD)/ztrtrs_d.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_d $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_d.o $(BUILD)/ztrtrs_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
@@ -1579,1473 +2371,9 @@ $(BUILD)/test_ztrtrs_d: $(BUILD)/test_ztrtrs_d.o $(BUILD)/ztrtrs_d.o $(COMMON_TE
 $(BUILD)/test_ztrtrs_dv: $(BUILD)/test_ztrtrs_dv.o $(BUILD)/ztrtrs_d.o $(BUILD)/ztrtrs_dv.o $(COMMON_TEST_OBJ) | $(BUILD)
 	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_dv $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_dv.o $(BUILD)/ztrtrs_d.o $(BUILD)/ztrtrs_dv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
 
-$(BUILD)/test_cgbsv_b: $(BUILD)/test_cgbsv_b.o $(BUILD)/cgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_b.o $(BUILD)/cgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
+ALL_TARGETS := $(BUILD)/test_cgbsv_b $(BUILD)/test_cgbsv_bv $(BUILD)/test_cgbsv_d $(BUILD)/test_cgbsv_dv $(BUILD)/test_cgees_b $(BUILD)/test_cgees_bv $(BUILD)/test_cgees_d $(BUILD)/test_cgees_dv $(BUILD)/test_cgeesx_b $(BUILD)/test_cgeesx_bv $(BUILD)/test_cgeesx_d $(BUILD)/test_cgeesx_dv $(BUILD)/test_cgesdd_b $(BUILD)/test_cgesdd_bv $(BUILD)/test_cgesdd_d $(BUILD)/test_cgesdd_dv $(BUILD)/test_cgesv_b $(BUILD)/test_cgesv_bv $(BUILD)/test_cgesv_d $(BUILD)/test_cgesv_dv $(BUILD)/test_cgesvd_b $(BUILD)/test_cgesvd_bv $(BUILD)/test_cgesvd_d $(BUILD)/test_cgesvd_dv $(BUILD)/test_cgetrf_b $(BUILD)/test_cgetrf_bv $(BUILD)/test_cgetrf_d $(BUILD)/test_cgetrf_dv $(BUILD)/test_cgetri_b $(BUILD)/test_cgetri_bv $(BUILD)/test_cgetri_d $(BUILD)/test_cgetri_dv $(BUILD)/test_cgetrs_b $(BUILD)/test_cgetrs_bv $(BUILD)/test_cgetrs_d $(BUILD)/test_cgetrs_dv $(BUILD)/test_cgtsv_b $(BUILD)/test_cgtsv_bv $(BUILD)/test_cgtsv_d $(BUILD)/test_cgtsv_dv $(BUILD)/test_cgtsvx_b $(BUILD)/test_cgtsvx_bv $(BUILD)/test_cgtsvx_d $(BUILD)/test_cgtsvx_dv $(BUILD)/test_chbgv_b $(BUILD)/test_chbgv_bv $(BUILD)/test_chbgv_d $(BUILD)/test_chbgv_dv $(BUILD)/test_cheev_b $(BUILD)/test_cheev_bv $(BUILD)/test_cheev_d $(BUILD)/test_cheev_dv $(BUILD)/test_cheevd_b $(BUILD)/test_cheevd_bv $(BUILD)/test_cheevd_d $(BUILD)/test_cheevd_dv $(BUILD)/test_cheevr_b $(BUILD)/test_cheevr_bv $(BUILD)/test_cheevr_d $(BUILD)/test_cheevr_dv $(BUILD)/test_cheevx_b $(BUILD)/test_cheevx_bv $(BUILD)/test_cheevx_d $(BUILD)/test_cheevx_dv $(BUILD)/test_chegv_b $(BUILD)/test_chegv_bv $(BUILD)/test_chegv_d $(BUILD)/test_chegv_dv $(BUILD)/test_chegvx_b $(BUILD)/test_chegvx_bv $(BUILD)/test_chegvx_d $(BUILD)/test_chegvx_dv $(BUILD)/test_chesv_b $(BUILD)/test_chesv_bv $(BUILD)/test_chesv_d $(BUILD)/test_chesv_dv $(BUILD)/test_chesvx_b $(BUILD)/test_chesvx_bv $(BUILD)/test_chesvx_d $(BUILD)/test_chesvx_dv $(BUILD)/test_chpev_b $(BUILD)/test_chpev_bv $(BUILD)/test_chpev_d $(BUILD)/test_chpev_dv $(BUILD)/test_chpevd_b $(BUILD)/test_chpevd_bv $(BUILD)/test_chpevd_d $(BUILD)/test_chpevd_dv $(BUILD)/test_chpevx_b $(BUILD)/test_chpevx_bv $(BUILD)/test_chpevx_d $(BUILD)/test_chpevx_dv $(BUILD)/test_chpgv_b $(BUILD)/test_chpgv_bv $(BUILD)/test_chpgv_d $(BUILD)/test_chpgv_dv $(BUILD)/test_chpsv_b $(BUILD)/test_chpsv_bv $(BUILD)/test_chpsv_d $(BUILD)/test_chpsv_dv $(BUILD)/test_chpsvx_b $(BUILD)/test_chpsvx_bv $(BUILD)/test_chpsvx_d $(BUILD)/test_chpsvx_dv $(BUILD)/test_cpbsv_b $(BUILD)/test_cpbsv_bv $(BUILD)/test_cpbsv_d $(BUILD)/test_cpbsv_dv $(BUILD)/test_cpbsvx_b $(BUILD)/test_cpbsvx_bv $(BUILD)/test_cpbsvx_d $(BUILD)/test_cpbsvx_dv $(BUILD)/test_cposv_b $(BUILD)/test_cposv_bv $(BUILD)/test_cposv_d $(BUILD)/test_cposv_dv $(BUILD)/test_cposvx_b $(BUILD)/test_cposvx_bv $(BUILD)/test_cposvx_d $(BUILD)/test_cposvx_dv $(BUILD)/test_cpotrf_b $(BUILD)/test_cpotrf_bv $(BUILD)/test_cpotrf_d $(BUILD)/test_cpotrf_dv $(BUILD)/test_cpotri_b $(BUILD)/test_cpotri_bv $(BUILD)/test_cpotri_d $(BUILD)/test_cpotri_dv $(BUILD)/test_cpotrs_b $(BUILD)/test_cpotrs_bv $(BUILD)/test_cpotrs_d $(BUILD)/test_cpotrs_dv $(BUILD)/test_cppsv_b $(BUILD)/test_cppsv_bv $(BUILD)/test_cppsv_d $(BUILD)/test_cppsv_dv $(BUILD)/test_cppsvx_b $(BUILD)/test_cppsvx_bv $(BUILD)/test_cppsvx_d $(BUILD)/test_cppsvx_dv $(BUILD)/test_cptsv_b $(BUILD)/test_cptsv_bv $(BUILD)/test_cptsv_d $(BUILD)/test_cptsv_dv $(BUILD)/test_cptsvx_b $(BUILD)/test_cptsvx_bv $(BUILD)/test_cptsvx_d $(BUILD)/test_cptsvx_dv $(BUILD)/test_cspsv_b $(BUILD)/test_cspsv_bv $(BUILD)/test_cspsv_d $(BUILD)/test_cspsv_dv $(BUILD)/test_cspsvx_b $(BUILD)/test_cspsvx_bv $(BUILD)/test_cspsvx_d $(BUILD)/test_cspsvx_dv $(BUILD)/test_csysv_b $(BUILD)/test_csysv_bv $(BUILD)/test_csysv_d $(BUILD)/test_csysv_dv $(BUILD)/test_csysvx_b $(BUILD)/test_csysvx_bv $(BUILD)/test_csysvx_d $(BUILD)/test_csysvx_dv $(BUILD)/test_dgbsv_b $(BUILD)/test_dgbsv_bv $(BUILD)/test_dgbsv_d $(BUILD)/test_dgbsv_dv $(BUILD)/test_dgbsvx_b $(BUILD)/test_dgbsvx_bv $(BUILD)/test_dgbsvx_d $(BUILD)/test_dgbsvx_dv $(BUILD)/test_dgeev_b $(BUILD)/test_dgeev_bv $(BUILD)/test_dgeev_d $(BUILD)/test_dgeev_dv $(BUILD)/test_dgeevx_b $(BUILD)/test_dgeevx_bv $(BUILD)/test_dgeevx_d $(BUILD)/test_dgeevx_dv $(BUILD)/test_dgesdd_b $(BUILD)/test_dgesdd_bv $(BUILD)/test_dgesdd_d $(BUILD)/test_dgesdd_dv $(BUILD)/test_dgesv_b $(BUILD)/test_dgesv_bv $(BUILD)/test_dgesv_d $(BUILD)/test_dgesv_dv $(BUILD)/test_dgesvd_b $(BUILD)/test_dgesvd_bv $(BUILD)/test_dgesvd_d $(BUILD)/test_dgesvd_dv $(BUILD)/test_dgesvx_b $(BUILD)/test_dgesvx_bv $(BUILD)/test_dgesvx_d $(BUILD)/test_dgesvx_dv $(BUILD)/test_dgetrf_b $(BUILD)/test_dgetrf_bv $(BUILD)/test_dgetrf_d $(BUILD)/test_dgetrf_dv $(BUILD)/test_dgetri_b $(BUILD)/test_dgetri_bv $(BUILD)/test_dgetri_d $(BUILD)/test_dgetri_dv $(BUILD)/test_dgetrs_b $(BUILD)/test_dgetrs_bv $(BUILD)/test_dgetrs_d $(BUILD)/test_dgetrs_dv $(BUILD)/test_dgtsv_b $(BUILD)/test_dgtsv_bv $(BUILD)/test_dgtsv_d $(BUILD)/test_dgtsv_dv $(BUILD)/test_dgtsvx_b $(BUILD)/test_dgtsvx_bv $(BUILD)/test_dgtsvx_d $(BUILD)/test_dgtsvx_dv $(BUILD)/test_dpbsv_b $(BUILD)/test_dpbsv_bv $(BUILD)/test_dpbsv_d $(BUILD)/test_dpbsv_dv $(BUILD)/test_dpbsvx_b $(BUILD)/test_dpbsvx_bv $(BUILD)/test_dpbsvx_d $(BUILD)/test_dpbsvx_dv $(BUILD)/test_dposv_b $(BUILD)/test_dposv_bv $(BUILD)/test_dposv_d $(BUILD)/test_dposv_dv $(BUILD)/test_dposvx_b $(BUILD)/test_dposvx_bv $(BUILD)/test_dposvx_d $(BUILD)/test_dposvx_dv $(BUILD)/test_dpotrf_b $(BUILD)/test_dpotrf_bv $(BUILD)/test_dpotrf_d $(BUILD)/test_dpotrf_dv $(BUILD)/test_dpotri_b $(BUILD)/test_dpotri_bv $(BUILD)/test_dpotri_d $(BUILD)/test_dpotri_dv $(BUILD)/test_dpotrs_b $(BUILD)/test_dpotrs_bv $(BUILD)/test_dpotrs_d $(BUILD)/test_dpotrs_dv $(BUILD)/test_dppsv_b $(BUILD)/test_dppsv_bv $(BUILD)/test_dppsv_d $(BUILD)/test_dppsv_dv $(BUILD)/test_dppsvx_b $(BUILD)/test_dppsvx_bv $(BUILD)/test_dppsvx_d $(BUILD)/test_dppsvx_dv $(BUILD)/test_dpteqr_b $(BUILD)/test_dpteqr_bv $(BUILD)/test_dpteqr_d $(BUILD)/test_dpteqr_dv $(BUILD)/test_dptsv_b $(BUILD)/test_dptsv_bv $(BUILD)/test_dptsv_d $(BUILD)/test_dptsv_dv $(BUILD)/test_dptsvx_b $(BUILD)/test_dptsvx_bv $(BUILD)/test_dptsvx_d $(BUILD)/test_dptsvx_dv $(BUILD)/test_dsbev_b $(BUILD)/test_dsbev_bv $(BUILD)/test_dsbev_d $(BUILD)/test_dsbev_dv $(BUILD)/test_dsbevd_b $(BUILD)/test_dsbevd_bv $(BUILD)/test_dsbevd_d $(BUILD)/test_dsbevd_dv $(BUILD)/test_dsbevx_b $(BUILD)/test_dsbevx_bv $(BUILD)/test_dsbevx_d $(BUILD)/test_dsbevx_dv $(BUILD)/test_dsbgv_b $(BUILD)/test_dsbgv_bv $(BUILD)/test_dsbgv_d $(BUILD)/test_dsbgv_dv $(BUILD)/test_dsbgvd_b $(BUILD)/test_dsbgvd_bv $(BUILD)/test_dsbgvd_d $(BUILD)/test_dsbgvd_dv $(BUILD)/test_dspev_b $(BUILD)/test_dspev_bv $(BUILD)/test_dspev_d $(BUILD)/test_dspev_dv $(BUILD)/test_dspevd_b $(BUILD)/test_dspevd_bv $(BUILD)/test_dspevd_d $(BUILD)/test_dspevd_dv $(BUILD)/test_dspgv_b $(BUILD)/test_dspgv_bv $(BUILD)/test_dspgv_d $(BUILD)/test_dspgv_dv $(BUILD)/test_dspgvd_b $(BUILD)/test_dspgvd_bv $(BUILD)/test_dspgvd_d $(BUILD)/test_dspgvd_dv $(BUILD)/test_dspgvx_b $(BUILD)/test_dspgvx_bv $(BUILD)/test_dspgvx_d $(BUILD)/test_dspgvx_dv $(BUILD)/test_dspsv_b $(BUILD)/test_dspsv_bv $(BUILD)/test_dspsv_d $(BUILD)/test_dspsv_dv $(BUILD)/test_dspsvx_b $(BUILD)/test_dspsvx_bv $(BUILD)/test_dspsvx_d $(BUILD)/test_dspsvx_dv $(BUILD)/test_dstebz_b $(BUILD)/test_dstebz_bv $(BUILD)/test_dstebz_d $(BUILD)/test_dstebz_dv $(BUILD)/test_dstedc_b $(BUILD)/test_dstedc_bv $(BUILD)/test_dstedc_d $(BUILD)/test_dstedc_dv $(BUILD)/test_dstegr_b $(BUILD)/test_dstegr_bv $(BUILD)/test_dstegr_d $(BUILD)/test_dstegr_dv $(BUILD)/test_dstein_b $(BUILD)/test_dstein_bv $(BUILD)/test_dstein_d $(BUILD)/test_dstein_dv $(BUILD)/test_dstemr_b $(BUILD)/test_dstemr_bv $(BUILD)/test_dstemr_d $(BUILD)/test_dstemr_dv $(BUILD)/test_dsteqr_b $(BUILD)/test_dsteqr_bv $(BUILD)/test_dsteqr_d $(BUILD)/test_dsteqr_dv $(BUILD)/test_dsterf_b $(BUILD)/test_dsterf_bv $(BUILD)/test_dsterf_d $(BUILD)/test_dsterf_dv $(BUILD)/test_dstev_b $(BUILD)/test_dstev_bv $(BUILD)/test_dstev_d $(BUILD)/test_dstev_dv $(BUILD)/test_dstevd_b $(BUILD)/test_dstevd_bv $(BUILD)/test_dstevd_d $(BUILD)/test_dstevd_dv $(BUILD)/test_dstevx_b $(BUILD)/test_dstevx_bv $(BUILD)/test_dstevx_d $(BUILD)/test_dstevx_dv $(BUILD)/test_dsyev_b $(BUILD)/test_dsyev_bv $(BUILD)/test_dsyev_d $(BUILD)/test_dsyev_dv $(BUILD)/test_dsyevd_b $(BUILD)/test_dsyevd_bv $(BUILD)/test_dsyevd_d $(BUILD)/test_dsyevd_dv $(BUILD)/test_dsyevr_b $(BUILD)/test_dsyevr_bv $(BUILD)/test_dsyevr_d $(BUILD)/test_dsyevr_dv $(BUILD)/test_dsyevx_b $(BUILD)/test_dsyevx_bv $(BUILD)/test_dsyevx_d $(BUILD)/test_dsyevx_dv $(BUILD)/test_dsygv_b $(BUILD)/test_dsygv_bv $(BUILD)/test_dsygv_d $(BUILD)/test_dsygv_dv $(BUILD)/test_dsygvd_b $(BUILD)/test_dsygvd_bv $(BUILD)/test_dsygvd_d $(BUILD)/test_dsygvd_dv $(BUILD)/test_dsygvx_b $(BUILD)/test_dsygvx_bv $(BUILD)/test_dsygvx_d $(BUILD)/test_dsygvx_dv $(BUILD)/test_dsysv_b $(BUILD)/test_dsysv_bv $(BUILD)/test_dsysv_d $(BUILD)/test_dsysv_dv $(BUILD)/test_dsysvx_b $(BUILD)/test_dsysvx_bv $(BUILD)/test_dsysvx_d $(BUILD)/test_dsysvx_dv $(BUILD)/test_dsytrf_b $(BUILD)/test_dsytrf_bv $(BUILD)/test_dsytrf_d $(BUILD)/test_dsytrf_dv $(BUILD)/test_dsytri_b $(BUILD)/test_dsytri_bv $(BUILD)/test_dsytri_d $(BUILD)/test_dsytri_dv $(BUILD)/test_dtrtrs_b $(BUILD)/test_dtrtrs_bv $(BUILD)/test_dtrtrs_d $(BUILD)/test_dtrtrs_dv $(BUILD)/test_sgbsv_b $(BUILD)/test_sgbsv_bv $(BUILD)/test_sgbsv_d $(BUILD)/test_sgbsv_dv $(BUILD)/test_sgbsvx_b $(BUILD)/test_sgbsvx_bv $(BUILD)/test_sgbsvx_d $(BUILD)/test_sgbsvx_dv $(BUILD)/test_sgesdd_b $(BUILD)/test_sgesdd_bv $(BUILD)/test_sgesdd_d $(BUILD)/test_sgesdd_dv $(BUILD)/test_sgesv_b $(BUILD)/test_sgesv_bv $(BUILD)/test_sgesv_d $(BUILD)/test_sgesv_dv $(BUILD)/test_sgesvd_b $(BUILD)/test_sgesvd_bv $(BUILD)/test_sgesvd_d $(BUILD)/test_sgesvd_dv $(BUILD)/test_sgesvx_b $(BUILD)/test_sgesvx_bv $(BUILD)/test_sgesvx_d $(BUILD)/test_sgesvx_dv $(BUILD)/test_sgetrf_b $(BUILD)/test_sgetrf_bv $(BUILD)/test_sgetrf_d $(BUILD)/test_sgetrf_dv $(BUILD)/test_sgetri_b $(BUILD)/test_sgetri_bv $(BUILD)/test_sgetri_d $(BUILD)/test_sgetri_dv $(BUILD)/test_sgetrs_b $(BUILD)/test_sgetrs_bv $(BUILD)/test_sgetrs_d $(BUILD)/test_sgetrs_dv $(BUILD)/test_sgtsv_b $(BUILD)/test_sgtsv_bv $(BUILD)/test_sgtsv_d $(BUILD)/test_sgtsv_dv $(BUILD)/test_sgtsvx_b $(BUILD)/test_sgtsvx_bv $(BUILD)/test_sgtsvx_d $(BUILD)/test_sgtsvx_dv $(BUILD)/test_spbsv_b $(BUILD)/test_spbsv_bv $(BUILD)/test_spbsv_d $(BUILD)/test_spbsv_dv $(BUILD)/test_spbsvx_b $(BUILD)/test_spbsvx_bv $(BUILD)/test_spbsvx_d $(BUILD)/test_spbsvx_dv $(BUILD)/test_sposv_b $(BUILD)/test_sposv_bv $(BUILD)/test_sposv_d $(BUILD)/test_sposv_dv $(BUILD)/test_sposvx_b $(BUILD)/test_sposvx_bv $(BUILD)/test_sposvx_d $(BUILD)/test_sposvx_dv $(BUILD)/test_spotrf_b $(BUILD)/test_spotrf_bv $(BUILD)/test_spotrf_d $(BUILD)/test_spotrf_dv $(BUILD)/test_spotri_b $(BUILD)/test_spotri_bv $(BUILD)/test_spotri_d $(BUILD)/test_spotri_dv $(BUILD)/test_spotrs_b $(BUILD)/test_spotrs_bv $(BUILD)/test_spotrs_d $(BUILD)/test_spotrs_dv $(BUILD)/test_sppsv_b $(BUILD)/test_sppsv_bv $(BUILD)/test_sppsv_d $(BUILD)/test_sppsv_dv $(BUILD)/test_sppsvx_b $(BUILD)/test_sppsvx_bv $(BUILD)/test_sppsvx_d $(BUILD)/test_sppsvx_dv $(BUILD)/test_spteqr_b $(BUILD)/test_spteqr_bv $(BUILD)/test_spteqr_d $(BUILD)/test_spteqr_dv $(BUILD)/test_sptsv_b $(BUILD)/test_sptsv_bv $(BUILD)/test_sptsv_d $(BUILD)/test_sptsv_dv $(BUILD)/test_ssbev_b $(BUILD)/test_ssbev_bv $(BUILD)/test_ssbev_d $(BUILD)/test_ssbev_dv $(BUILD)/test_ssbevd_b $(BUILD)/test_ssbevd_bv $(BUILD)/test_ssbevd_d $(BUILD)/test_ssbevd_dv $(BUILD)/test_ssbevx_b $(BUILD)/test_ssbevx_bv $(BUILD)/test_ssbevx_d $(BUILD)/test_ssbevx_dv $(BUILD)/test_ssbgv_b $(BUILD)/test_ssbgv_bv $(BUILD)/test_ssbgv_d $(BUILD)/test_ssbgv_dv $(BUILD)/test_ssbgvd_b $(BUILD)/test_ssbgvd_bv $(BUILD)/test_ssbgvd_d $(BUILD)/test_ssbgvd_dv $(BUILD)/test_ssbgvx_b $(BUILD)/test_ssbgvx_bv $(BUILD)/test_ssbgvx_d $(BUILD)/test_ssbgvx_dv $(BUILD)/test_sspevd_b $(BUILD)/test_sspevd_bv $(BUILD)/test_sspevd_d $(BUILD)/test_sspevd_dv $(BUILD)/test_sspevx_b $(BUILD)/test_sspevx_bv $(BUILD)/test_sspevx_d $(BUILD)/test_sspevx_dv $(BUILD)/test_sspgv_b $(BUILD)/test_sspgv_bv $(BUILD)/test_sspgv_d $(BUILD)/test_sspgv_dv $(BUILD)/test_sspgvd_b $(BUILD)/test_sspgvd_bv $(BUILD)/test_sspgvd_d $(BUILD)/test_sspgvd_dv $(BUILD)/test_sspgvx_b $(BUILD)/test_sspgvx_bv $(BUILD)/test_sspgvx_d $(BUILD)/test_sspgvx_dv $(BUILD)/test_sspsv_b $(BUILD)/test_sspsv_bv $(BUILD)/test_sspsv_d $(BUILD)/test_sspsv_dv $(BUILD)/test_sspsvx_b $(BUILD)/test_sspsvx_bv $(BUILD)/test_sspsvx_d $(BUILD)/test_sspsvx_dv $(BUILD)/test_sstedc_b $(BUILD)/test_sstedc_bv $(BUILD)/test_sstedc_d $(BUILD)/test_sstedc_dv $(BUILD)/test_sstegr_b $(BUILD)/test_sstegr_bv $(BUILD)/test_sstegr_d $(BUILD)/test_sstegr_dv $(BUILD)/test_sstemr_b $(BUILD)/test_sstemr_bv $(BUILD)/test_sstemr_d $(BUILD)/test_sstemr_dv $(BUILD)/test_sstev_b $(BUILD)/test_sstev_bv $(BUILD)/test_sstev_d $(BUILD)/test_sstev_dv $(BUILD)/test_sstevd_b $(BUILD)/test_sstevd_bv $(BUILD)/test_sstevd_d $(BUILD)/test_sstevd_dv $(BUILD)/test_sstevx_b $(BUILD)/test_sstevx_bv $(BUILD)/test_sstevx_d $(BUILD)/test_sstevx_dv $(BUILD)/test_ssyev_b $(BUILD)/test_ssyev_bv $(BUILD)/test_ssyev_d $(BUILD)/test_ssyev_dv $(BUILD)/test_ssyevd_b $(BUILD)/test_ssyevd_bv $(BUILD)/test_ssyevd_d $(BUILD)/test_ssyevd_dv $(BUILD)/test_ssyevr_b $(BUILD)/test_ssyevr_bv $(BUILD)/test_ssyevr_d $(BUILD)/test_ssyevr_dv $(BUILD)/test_ssygv_b $(BUILD)/test_ssygv_bv $(BUILD)/test_ssygv_d $(BUILD)/test_ssygv_dv $(BUILD)/test_ssygvd_b $(BUILD)/test_ssygvd_bv $(BUILD)/test_ssygvd_d $(BUILD)/test_ssygvd_dv $(BUILD)/test_ssygvx_b $(BUILD)/test_ssygvx_bv $(BUILD)/test_ssygvx_d $(BUILD)/test_ssygvx_dv $(BUILD)/test_ssysv_b $(BUILD)/test_ssysv_bv $(BUILD)/test_ssysv_d $(BUILD)/test_ssysv_dv $(BUILD)/test_ssysvx_b $(BUILD)/test_ssysvx_bv $(BUILD)/test_ssysvx_d $(BUILD)/test_ssysvx_dv $(BUILD)/test_zgees_b $(BUILD)/test_zgees_bv $(BUILD)/test_zgees_d $(BUILD)/test_zgees_dv $(BUILD)/test_zgeesx_b $(BUILD)/test_zgeesx_bv $(BUILD)/test_zgeesx_d $(BUILD)/test_zgeesx_dv $(BUILD)/test_zgeev_b $(BUILD)/test_zgeev_bv $(BUILD)/test_zgeev_d $(BUILD)/test_zgeev_dv $(BUILD)/test_zgeevx_b $(BUILD)/test_zgeevx_bv $(BUILD)/test_zgeevx_d $(BUILD)/test_zgeevx_dv $(BUILD)/test_zgesdd_b $(BUILD)/test_zgesdd_bv $(BUILD)/test_zgesdd_d $(BUILD)/test_zgesdd_dv $(BUILD)/test_zgesv_b $(BUILD)/test_zgesv_bv $(BUILD)/test_zgesv_d $(BUILD)/test_zgesv_dv $(BUILD)/test_zgetrf_b $(BUILD)/test_zgetrf_bv $(BUILD)/test_zgetrf_d $(BUILD)/test_zgetrf_dv $(BUILD)/test_zgetri_b $(BUILD)/test_zgetri_bv $(BUILD)/test_zgetri_d $(BUILD)/test_zgetri_dv $(BUILD)/test_zgetrs_b $(BUILD)/test_zgetrs_bv $(BUILD)/test_zgetrs_d $(BUILD)/test_zgetrs_dv $(BUILD)/test_zgtsv_b $(BUILD)/test_zgtsv_bv $(BUILD)/test_zgtsv_d $(BUILD)/test_zgtsv_dv $(BUILD)/test_zgtsvx_b $(BUILD)/test_zgtsvx_bv $(BUILD)/test_zgtsvx_d $(BUILD)/test_zgtsvx_dv $(BUILD)/test_zhbgv_b $(BUILD)/test_zhbgv_bv $(BUILD)/test_zhbgv_d $(BUILD)/test_zhbgv_dv $(BUILD)/test_zheev_b $(BUILD)/test_zheev_bv $(BUILD)/test_zheev_d $(BUILD)/test_zheev_dv $(BUILD)/test_zheevd_b $(BUILD)/test_zheevd_bv $(BUILD)/test_zheevd_d $(BUILD)/test_zheevd_dv $(BUILD)/test_zheevr_b $(BUILD)/test_zheevr_bv $(BUILD)/test_zheevr_d $(BUILD)/test_zheevr_dv $(BUILD)/test_zheevx_b $(BUILD)/test_zheevx_bv $(BUILD)/test_zheevx_d $(BUILD)/test_zheevx_dv $(BUILD)/test_zhesv_b $(BUILD)/test_zhesv_bv $(BUILD)/test_zhesv_d $(BUILD)/test_zhesv_dv $(BUILD)/test_zhesvx_b $(BUILD)/test_zhesvx_bv $(BUILD)/test_zhesvx_d $(BUILD)/test_zhesvx_dv $(BUILD)/test_zhpev_b $(BUILD)/test_zhpev_bv $(BUILD)/test_zhpev_d $(BUILD)/test_zhpev_dv $(BUILD)/test_zhpevd_b $(BUILD)/test_zhpevd_bv $(BUILD)/test_zhpevd_d $(BUILD)/test_zhpevd_dv $(BUILD)/test_zhpevx_b $(BUILD)/test_zhpevx_bv $(BUILD)/test_zhpevx_d $(BUILD)/test_zhpevx_dv $(BUILD)/test_zhpgv_b $(BUILD)/test_zhpgv_bv $(BUILD)/test_zhpgv_d $(BUILD)/test_zhpgv_dv $(BUILD)/test_zhpgvx_b $(BUILD)/test_zhpgvx_bv $(BUILD)/test_zhpgvx_d $(BUILD)/test_zhpgvx_dv $(BUILD)/test_zhpsv_b $(BUILD)/test_zhpsv_bv $(BUILD)/test_zhpsv_d $(BUILD)/test_zhpsv_dv $(BUILD)/test_zhpsvx_b $(BUILD)/test_zhpsvx_bv $(BUILD)/test_zhpsvx_d $(BUILD)/test_zhpsvx_dv $(BUILD)/test_zpbsvx_b $(BUILD)/test_zpbsvx_bv $(BUILD)/test_zpbsvx_d $(BUILD)/test_zpbsvx_dv $(BUILD)/test_zposv_b $(BUILD)/test_zposv_bv $(BUILD)/test_zposv_d $(BUILD)/test_zposv_dv $(BUILD)/test_zposvx_b $(BUILD)/test_zposvx_bv $(BUILD)/test_zposvx_d $(BUILD)/test_zposvx_dv $(BUILD)/test_zpotrf_b $(BUILD)/test_zpotrf_bv $(BUILD)/test_zpotrf_d $(BUILD)/test_zpotrf_dv $(BUILD)/test_zpotri_b $(BUILD)/test_zpotri_bv $(BUILD)/test_zpotri_d $(BUILD)/test_zpotri_dv $(BUILD)/test_zpotrs_b $(BUILD)/test_zpotrs_bv $(BUILD)/test_zpotrs_d $(BUILD)/test_zpotrs_dv $(BUILD)/test_zppsv_b $(BUILD)/test_zppsv_bv $(BUILD)/test_zppsv_d $(BUILD)/test_zppsv_dv $(BUILD)/test_zppsvx_b $(BUILD)/test_zppsvx_bv $(BUILD)/test_zppsvx_d $(BUILD)/test_zppsvx_dv $(BUILD)/test_zptsv_b $(BUILD)/test_zptsv_bv $(BUILD)/test_zptsv_d $(BUILD)/test_zptsv_dv $(BUILD)/test_zptsvx_b $(BUILD)/test_zptsvx_bv $(BUILD)/test_zptsvx_d $(BUILD)/test_zptsvx_dv $(BUILD)/test_zspsv_b $(BUILD)/test_zspsv_bv $(BUILD)/test_zspsv_d $(BUILD)/test_zspsv_dv $(BUILD)/test_zspsvx_b $(BUILD)/test_zspsvx_bv $(BUILD)/test_zspsvx_d $(BUILD)/test_zspsvx_dv $(BUILD)/test_zsysv_b $(BUILD)/test_zsysv_bv $(BUILD)/test_zsysv_d $(BUILD)/test_zsysv_dv $(BUILD)/test_zsysvx_b $(BUILD)/test_zsysvx_bv $(BUILD)/test_zsysvx_d $(BUILD)/test_zsysvx_dv $(BUILD)/test_ztrtrs_b $(BUILD)/test_ztrtrs_bv $(BUILD)/test_ztrtrs_d $(BUILD)/test_ztrtrs_dv
 
-$(BUILD)/test_cgbsvx_b: $(BUILD)/test_cgbsvx_b.o $(BUILD)/cgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsvx_b.o $(BUILD)/cgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgees_b: $(BUILD)/test_cgees_b.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_b.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeesx_b: $(BUILD)/test_cgeesx_b.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_b.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeev_b: $(BUILD)/test_cgeev_b.o $(BUILD)/cgeev_b.o $(BUILD)/cgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgeev_b.o $(BUILD)/cgeev_b.o $(BUILD)/cgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeevx_b: $(BUILD)/test_cgeevx_b.o $(BUILD)/cgeevx_b.o $(BUILD)/cgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgeevx_b.o $(BUILD)/cgeevx_b.o $(BUILD)/cgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesdd_b: $(BUILD)/test_cgesdd_b.o $(BUILD)/cgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_b.o $(BUILD)/cgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesv_b: $(BUILD)/test_cgesv_b.o $(BUILD)/cgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_b.o $(BUILD)/cgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesvd_b: $(BUILD)/test_cgesvd_b.o $(BUILD)/cgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_b.o $(BUILD)/cgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesvx_b: $(BUILD)/test_cgesvx_b.o $(BUILD)/cgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvx_b.o $(BUILD)/cgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetrf_b: $(BUILD)/test_cgetrf_b.o $(BUILD)/cgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_b.o $(BUILD)/cgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetri_b: $(BUILD)/test_cgetri_b.o $(BUILD)/cgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_b.o $(BUILD)/cgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetrs_b: $(BUILD)/test_cgetrs_b.o $(BUILD)/cgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_b.o $(BUILD)/cgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev3_b: $(BUILD)/test_cggev3_b.o $(BUILD)/cggev3_b.o $(BUILD)/cggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev3_b $(COMMON_TEST_OBJ) $(BUILD)/test_cggev3_b.o $(BUILD)/cggev3_b.o $(BUILD)/cggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev_b: $(BUILD)/test_cggev_b.o $(BUILD)/cggev_b.o $(BUILD)/cggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev_b $(COMMON_TEST_OBJ) $(BUILD)/test_cggev_b.o $(BUILD)/cggev_b.o $(BUILD)/cggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggevx_b: $(BUILD)/test_cggevx_b.o $(BUILD)/cggevx_b.o $(BUILD)/cggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cggevx_b.o $(BUILD)/cggevx_b.o $(BUILD)/cggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgtsv_b: $(BUILD)/test_cgtsv_b.o $(BUILD)/cgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_b.o $(BUILD)/cgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgtsvx_b: $(BUILD)/test_cgtsvx_b.o $(BUILD)/cgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_b.o $(BUILD)/cgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbev_b: $(BUILD)/test_chbev_b.o $(BUILD)/chbev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbev_b.o $(BUILD)/chbev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevd_b: $(BUILD)/test_chbevd_b.o $(BUILD)/chbevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbevd_b.o $(BUILD)/chbevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevx_b: $(BUILD)/test_chbevx_b.o $(BUILD)/chbevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbevx_b.o $(BUILD)/chbevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgv_b: $(BUILD)/test_chbgv_b.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_b.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvd_b: $(BUILD)/test_chbgvd_b.o $(BUILD)/chbgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvd_b.o $(BUILD)/chbgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvx_b: $(BUILD)/test_chbgvx_b.o $(BUILD)/chbgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvx_b.o $(BUILD)/chbgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheev_b: $(BUILD)/test_cheev_b.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_b.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevd_b: $(BUILD)/test_cheevd_b.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_b.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevr_b: $(BUILD)/test_cheevr_b.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_b.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevx_b: $(BUILD)/test_cheevx_b.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_b.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegv_b: $(BUILD)/test_chegv_b.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_b.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegvd_b: $(BUILD)/test_chegvd_b.o $(BUILD)/chegvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chegvd_b.o $(BUILD)/chegvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegvx_b: $(BUILD)/test_chegvx_b.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_b.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chesv_b: $(BUILD)/test_chesv_b.o $(BUILD)/chesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_b.o $(BUILD)/chesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chesvx_b: $(BUILD)/test_chesvx_b.o $(BUILD)/chesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_b.o $(BUILD)/chesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpev_b: $(BUILD)/test_chpev_b.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_b.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpevd_b: $(BUILD)/test_chpevd_b.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_b.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpevx_b: $(BUILD)/test_chpevx_b.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_b.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgv_b: $(BUILD)/test_chpgv_b.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_b.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvd_b: $(BUILD)/test_chpgvd_b.o $(BUILD)/chpgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvd_b.o $(BUILD)/chpgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvx_b: $(BUILD)/test_chpgvx_b.o $(BUILD)/chpgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvx_b.o $(BUILD)/chpgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpsv_b: $(BUILD)/test_chpsv_b.o $(BUILD)/chpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_b.o $(BUILD)/chpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpsvx_b: $(BUILD)/test_chpsvx_b.o $(BUILD)/chpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_b.o $(BUILD)/chpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpbsv_b: $(BUILD)/test_cpbsv_b.o $(BUILD)/cpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_b.o $(BUILD)/cpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpbsvx_b: $(BUILD)/test_cpbsvx_b.o $(BUILD)/cpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_b.o $(BUILD)/cpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cposv_b: $(BUILD)/test_cposv_b.o $(BUILD)/cposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_b.o $(BUILD)/cposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cposvx_b: $(BUILD)/test_cposvx_b.o $(BUILD)/cposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_b.o $(BUILD)/cposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotrf_b: $(BUILD)/test_cpotrf_b.o $(BUILD)/cpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_b.o $(BUILD)/cpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotri_b: $(BUILD)/test_cpotri_b.o $(BUILD)/cpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_b.o $(BUILD)/cpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotrs_b: $(BUILD)/test_cpotrs_b.o $(BUILD)/cpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_b.o $(BUILD)/cpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cppsv_b: $(BUILD)/test_cppsv_b.o $(BUILD)/cppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_b.o $(BUILD)/cppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cppsvx_b: $(BUILD)/test_cppsvx_b.o $(BUILD)/cppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_b.o $(BUILD)/cppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cptsv_b: $(BUILD)/test_cptsv_b.o $(BUILD)/cptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_b.o $(BUILD)/cptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cptsvx_b: $(BUILD)/test_cptsvx_b.o $(BUILD)/cptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_b.o $(BUILD)/cptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cspsv_b: $(BUILD)/test_cspsv_b.o $(BUILD)/cspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_b.o $(BUILD)/cspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cspsvx_b: $(BUILD)/test_cspsvx_b.o $(BUILD)/cspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_b.o $(BUILD)/cspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_csysv_b: $(BUILD)/test_csysv_b.o $(BUILD)/csysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_b.o $(BUILD)/csysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_csysvx_b: $(BUILD)/test_csysvx_b.o $(BUILD)/csysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_b.o $(BUILD)/csysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ctrtrs_b: $(BUILD)/test_ctrtrs_b.o $(BUILD)/ctrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ctrtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_ctrtrs_b.o $(BUILD)/ctrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgbsv_b: $(BUILD)/test_dgbsv_b.o $(BUILD)/dgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_b.o $(BUILD)/dgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgbsvx_b: $(BUILD)/test_dgbsvx_b.o $(BUILD)/dgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_b.o $(BUILD)/dgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgees_b: $(BUILD)/test_dgees_b.o $(BUILD)/dgees_b.o $(BUILD)/dgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgees_b.o $(BUILD)/dgees_b.o $(BUILD)/dgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeesx_b: $(BUILD)/test_dgeesx_b.o $(BUILD)/dgeesx_b.o $(BUILD)/dgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgeesx_b.o $(BUILD)/dgeesx_b.o $(BUILD)/dgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeev_b: $(BUILD)/test_dgeev_b.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_b.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeevx_b: $(BUILD)/test_dgeevx_b.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_b.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesdd_b: $(BUILD)/test_dgesdd_b.o $(BUILD)/dgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_b.o $(BUILD)/dgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesv_b: $(BUILD)/test_dgesv_b.o $(BUILD)/dgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_b.o $(BUILD)/dgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesvd_b: $(BUILD)/test_dgesvd_b.o $(BUILD)/dgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_b.o $(BUILD)/dgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesvx_b: $(BUILD)/test_dgesvx_b.o $(BUILD)/dgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_b.o $(BUILD)/dgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetrf_b: $(BUILD)/test_dgetrf_b.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_b.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetri_b: $(BUILD)/test_dgetri_b.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_b.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetrs_b: $(BUILD)/test_dgetrs_b.o $(BUILD)/dgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_b.o $(BUILD)/dgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev3_b: $(BUILD)/test_dggev3_b.o $(BUILD)/dggev3_b.o $(BUILD)/dggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev3_b $(COMMON_TEST_OBJ) $(BUILD)/test_dggev3_b.o $(BUILD)/dggev3_b.o $(BUILD)/dggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev_b: $(BUILD)/test_dggev_b.o $(BUILD)/dggev_b.o $(BUILD)/dggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dggev_b.o $(BUILD)/dggev_b.o $(BUILD)/dggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggevx_b: $(BUILD)/test_dggevx_b.o $(BUILD)/dggevx_b.o $(BUILD)/dggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dggevx_b.o $(BUILD)/dggevx_b.o $(BUILD)/dggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgtsv_b: $(BUILD)/test_dgtsv_b.o $(BUILD)/dgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_b.o $(BUILD)/dgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgtsvx_b: $(BUILD)/test_dgtsvx_b.o $(BUILD)/dgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_b.o $(BUILD)/dgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpbsv_b: $(BUILD)/test_dpbsv_b.o $(BUILD)/dpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_b.o $(BUILD)/dpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpbsvx_b: $(BUILD)/test_dpbsvx_b.o $(BUILD)/dpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_b.o $(BUILD)/dpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dposv_b: $(BUILD)/test_dposv_b.o $(BUILD)/dposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_b.o $(BUILD)/dposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dposvx_b: $(BUILD)/test_dposvx_b.o $(BUILD)/dposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_b.o $(BUILD)/dposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotrf_b: $(BUILD)/test_dpotrf_b.o $(BUILD)/dpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_b.o $(BUILD)/dpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotri_b: $(BUILD)/test_dpotri_b.o $(BUILD)/dpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_b.o $(BUILD)/dpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotrs_b: $(BUILD)/test_dpotrs_b.o $(BUILD)/dpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_b.o $(BUILD)/dpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dppsv_b: $(BUILD)/test_dppsv_b.o $(BUILD)/dppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_b.o $(BUILD)/dppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dppsvx_b: $(BUILD)/test_dppsvx_b.o $(BUILD)/dppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_b.o $(BUILD)/dppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpteqr_b: $(BUILD)/test_dpteqr_b.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_b.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dptsv_b: $(BUILD)/test_dptsv_b.o $(BUILD)/dptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_b.o $(BUILD)/dptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dptsvx_b: $(BUILD)/test_dptsvx_b.o $(BUILD)/dptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_b.o $(BUILD)/dptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbev_b: $(BUILD)/test_dsbev_b.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_b.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbevd_b: $(BUILD)/test_dsbevd_b.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_b.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbevx_b: $(BUILD)/test_dsbevx_b.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_b.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgv_b: $(BUILD)/test_dsbgv_b.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_b.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgvd_b: $(BUILD)/test_dsbgvd_b.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_b.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgvx_b: $(BUILD)/test_dsbgvx_b.o $(BUILD)/dsbgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvx_b.o $(BUILD)/dsbgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspev_b: $(BUILD)/test_dspev_b.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_b.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspevd_b: $(BUILD)/test_dspevd_b.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_b.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspevx_b: $(BUILD)/test_dspevx_b.o $(BUILD)/dspevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspevx_b.o $(BUILD)/dspevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgv_b: $(BUILD)/test_dspgv_b.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_b.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgvd_b: $(BUILD)/test_dspgvd_b.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_b.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgvx_b: $(BUILD)/test_dspgvx_b.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_b.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspsv_b: $(BUILD)/test_dspsv_b.o $(BUILD)/dspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_b.o $(BUILD)/dspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspsvx_b: $(BUILD)/test_dspsvx_b.o $(BUILD)/dspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_b.o $(BUILD)/dspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstebz_b: $(BUILD)/test_dstebz_b.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_b.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstedc_b: $(BUILD)/test_dstedc_b.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_b.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstegr_b: $(BUILD)/test_dstegr_b.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_b.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstein_b: $(BUILD)/test_dstein_b.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_b.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstemr_b: $(BUILD)/test_dstemr_b.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_b.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsteqr_b: $(BUILD)/test_dsteqr_b.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_b.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsterf_b: $(BUILD)/test_dsterf_b.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_b.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstev_b: $(BUILD)/test_dstev_b.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_b.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstevd_b: $(BUILD)/test_dstevd_b.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_b.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstevx_b: $(BUILD)/test_dstevx_b.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_b.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyev_b: $(BUILD)/test_dsyev_b.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_b.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevd_b: $(BUILD)/test_dsyevd_b.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_b.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevr_b: $(BUILD)/test_dsyevr_b.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_b.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevx_b: $(BUILD)/test_dsyevx_b.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_b.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygv_b: $(BUILD)/test_dsygv_b.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_b.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygvd_b: $(BUILD)/test_dsygvd_b.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_b.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygvx_b: $(BUILD)/test_dsygvx_b.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_b.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsysv_b: $(BUILD)/test_dsysv_b.o $(BUILD)/dsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_b.o $(BUILD)/dsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsysvx_b: $(BUILD)/test_dsysvx_b.o $(BUILD)/dsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_b.o $(BUILD)/dsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsytrf_b: $(BUILD)/test_dsytrf_b.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_b.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsytri_b: $(BUILD)/test_dsytri_b.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_b $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_b.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dtrtrs_b: $(BUILD)/test_dtrtrs_b.o $(BUILD)/dtrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_b.o $(BUILD)/dtrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgbsv_b: $(BUILD)/test_sgbsv_b.o $(BUILD)/sgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_b.o $(BUILD)/sgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgbsvx_b: $(BUILD)/test_sgbsvx_b.o $(BUILD)/sgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_b.o $(BUILD)/sgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgees_b: $(BUILD)/test_sgees_b.o $(BUILD)/sgees_b.o $(BUILD)/sgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgees_b.o $(BUILD)/sgees_b.o $(BUILD)/sgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeesx_b: $(BUILD)/test_sgeesx_b.o $(BUILD)/sgeesx_b.o $(BUILD)/sgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgeesx_b.o $(BUILD)/sgeesx_b.o $(BUILD)/sgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeev_b: $(BUILD)/test_sgeev_b.o $(BUILD)/sgeev_b.o $(BUILD)/sgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgeev_b.o $(BUILD)/sgeev_b.o $(BUILD)/sgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeevx_b: $(BUILD)/test_sgeevx_b.o $(BUILD)/sgeevx_b.o $(BUILD)/sgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgeevx_b.o $(BUILD)/sgeevx_b.o $(BUILD)/sgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesdd_b: $(BUILD)/test_sgesdd_b.o $(BUILD)/sgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_b.o $(BUILD)/sgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesv_b: $(BUILD)/test_sgesv_b.o $(BUILD)/sgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_b.o $(BUILD)/sgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesvd_b: $(BUILD)/test_sgesvd_b.o $(BUILD)/sgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_b.o $(BUILD)/sgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesvx_b: $(BUILD)/test_sgesvx_b.o $(BUILD)/sgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_b.o $(BUILD)/sgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetrf_b: $(BUILD)/test_sgetrf_b.o $(BUILD)/sgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_b.o $(BUILD)/sgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetri_b: $(BUILD)/test_sgetri_b.o $(BUILD)/sgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_b.o $(BUILD)/sgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetrs_b: $(BUILD)/test_sgetrs_b.o $(BUILD)/sgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_b.o $(BUILD)/sgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev3_b: $(BUILD)/test_sggev3_b.o $(BUILD)/sggev3_b.o $(BUILD)/sggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev3_b $(COMMON_TEST_OBJ) $(BUILD)/test_sggev3_b.o $(BUILD)/sggev3_b.o $(BUILD)/sggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev_b: $(BUILD)/test_sggev_b.o $(BUILD)/sggev_b.o $(BUILD)/sggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev_b $(COMMON_TEST_OBJ) $(BUILD)/test_sggev_b.o $(BUILD)/sggev_b.o $(BUILD)/sggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggevx_b: $(BUILD)/test_sggevx_b.o $(BUILD)/sggevx_b.o $(BUILD)/sggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sggevx_b.o $(BUILD)/sggevx_b.o $(BUILD)/sggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgtsv_b: $(BUILD)/test_sgtsv_b.o $(BUILD)/sgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_b.o $(BUILD)/sgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgtsvx_b: $(BUILD)/test_sgtsvx_b.o $(BUILD)/sgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_b.o $(BUILD)/sgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spbsv_b: $(BUILD)/test_spbsv_b.o $(BUILD)/spbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_b.o $(BUILD)/spbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spbsvx_b: $(BUILD)/test_spbsvx_b.o $(BUILD)/spbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_b.o $(BUILD)/spbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sposv_b: $(BUILD)/test_sposv_b.o $(BUILD)/sposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_b.o $(BUILD)/sposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sposvx_b: $(BUILD)/test_sposvx_b.o $(BUILD)/sposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_b.o $(BUILD)/sposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotrf_b: $(BUILD)/test_spotrf_b.o $(BUILD)/spotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_b.o $(BUILD)/spotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotri_b: $(BUILD)/test_spotri_b.o $(BUILD)/spotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_b.o $(BUILD)/spotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotrs_b: $(BUILD)/test_spotrs_b.o $(BUILD)/spotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_b.o $(BUILD)/spotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sppsv_b: $(BUILD)/test_sppsv_b.o $(BUILD)/sppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_b.o $(BUILD)/sppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sppsvx_b: $(BUILD)/test_sppsvx_b.o $(BUILD)/sppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_b.o $(BUILD)/sppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spteqr_b: $(BUILD)/test_spteqr_b.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_b.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sptsv_b: $(BUILD)/test_sptsv_b.o $(BUILD)/sptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_b.o $(BUILD)/sptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sptsvx_b: $(BUILD)/test_sptsvx_b.o $(BUILD)/sptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sptsvx_b.o $(BUILD)/sptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbev_b: $(BUILD)/test_ssbev_b.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_b.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbevd_b: $(BUILD)/test_ssbevd_b.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_b.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbevx_b: $(BUILD)/test_ssbevx_b.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_b.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgv_b: $(BUILD)/test_ssbgv_b.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_b.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgvd_b: $(BUILD)/test_ssbgvd_b.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_b.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgvx_b: $(BUILD)/test_ssbgvx_b.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_b.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspev_b: $(BUILD)/test_sspev_b.o $(BUILD)/sspev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspev_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspev_b.o $(BUILD)/sspev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspevd_b: $(BUILD)/test_sspevd_b.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_b.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspevx_b: $(BUILD)/test_sspevx_b.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_b.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgv_b: $(BUILD)/test_sspgv_b.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_b.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgvd_b: $(BUILD)/test_sspgvd_b.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_b.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgvx_b: $(BUILD)/test_sspgvx_b.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_b.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspsv_b: $(BUILD)/test_sspsv_b.o $(BUILD)/sspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_b.o $(BUILD)/sspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspsvx_b: $(BUILD)/test_sspsvx_b.o $(BUILD)/sspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_b.o $(BUILD)/sspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstebz_b: $(BUILD)/test_sstebz_b.o $(BUILD)/sstebz_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstebz_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstebz_b.o $(BUILD)/sstebz_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstedc_b: $(BUILD)/test_sstedc_b.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_b.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstegr_b: $(BUILD)/test_sstegr_b.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_b.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstein_b: $(BUILD)/test_sstein_b.o $(BUILD)/sstein_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstein_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstein_b.o $(BUILD)/sstein_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstemr_b: $(BUILD)/test_sstemr_b.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_b.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssteqr_b: $(BUILD)/test_ssteqr_b.o $(BUILD)/ssteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssteqr_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssteqr_b.o $(BUILD)/ssteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssterf_b: $(BUILD)/test_ssterf_b.o $(BUILD)/ssterf_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssterf_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssterf_b.o $(BUILD)/ssterf_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstev_b: $(BUILD)/test_sstev_b.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_b.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstevd_b: $(BUILD)/test_sstevd_b.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_b.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstevx_b: $(BUILD)/test_sstevx_b.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_b.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyev_b: $(BUILD)/test_ssyev_b.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_b.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevd_b: $(BUILD)/test_ssyevd_b.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_b.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevr_b: $(BUILD)/test_ssyevr_b.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_b.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevx_b: $(BUILD)/test_ssyevx_b.o $(BUILD)/ssyevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevx_b.o $(BUILD)/ssyevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygv_b: $(BUILD)/test_ssygv_b.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_b.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygvd_b: $(BUILD)/test_ssygvd_b.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_b.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygvx_b: $(BUILD)/test_ssygvx_b.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_b.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssysv_b: $(BUILD)/test_ssysv_b.o $(BUILD)/ssysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_b.o $(BUILD)/ssysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssysvx_b: $(BUILD)/test_ssysvx_b.o $(BUILD)/ssysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_b.o $(BUILD)/ssysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_strtrs_b: $(BUILD)/test_strtrs_b.o $(BUILD)/strtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_strtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_strtrs_b.o $(BUILD)/strtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsv_b: $(BUILD)/test_zgbsv_b.o $(BUILD)/zgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsv_b.o $(BUILD)/zgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsvx_b: $(BUILD)/test_zgbsvx_b.o $(BUILD)/zgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsvx_b.o $(BUILD)/zgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgees_b: $(BUILD)/test_zgees_b.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_b.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeesx_b: $(BUILD)/test_zgeesx_b.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_b.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeev_b: $(BUILD)/test_zgeev_b.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_b.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeevx_b: $(BUILD)/test_zgeevx_b.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_b.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesdd_b: $(BUILD)/test_zgesdd_b.o $(BUILD)/zgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_b.o $(BUILD)/zgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesv_b: $(BUILD)/test_zgesv_b.o $(BUILD)/zgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_b.o $(BUILD)/zgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvd_b: $(BUILD)/test_zgesvd_b.o $(BUILD)/zgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvd_b.o $(BUILD)/zgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvx_b: $(BUILD)/test_zgesvx_b.o $(BUILD)/zgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvx_b.o $(BUILD)/zgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetrf_b: $(BUILD)/test_zgetrf_b.o $(BUILD)/zgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_b.o $(BUILD)/zgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetri_b: $(BUILD)/test_zgetri_b.o $(BUILD)/zgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_b.o $(BUILD)/zgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetrs_b: $(BUILD)/test_zgetrs_b.o $(BUILD)/zgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_b.o $(BUILD)/zgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev3_b: $(BUILD)/test_zggev3_b.o $(BUILD)/zggev3_b.o $(BUILD)/zggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev3_b $(COMMON_TEST_OBJ) $(BUILD)/test_zggev3_b.o $(BUILD)/zggev3_b.o $(BUILD)/zggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev_b: $(BUILD)/test_zggev_b.o $(BUILD)/zggev_b.o $(BUILD)/zggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zggev_b.o $(BUILD)/zggev_b.o $(BUILD)/zggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggevx_b: $(BUILD)/test_zggevx_b.o $(BUILD)/zggevx_b.o $(BUILD)/zggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zggevx_b.o $(BUILD)/zggevx_b.o $(BUILD)/zggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgtsv_b: $(BUILD)/test_zgtsv_b.o $(BUILD)/zgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_b.o $(BUILD)/zgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgtsvx_b: $(BUILD)/test_zgtsvx_b.o $(BUILD)/zgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_b.o $(BUILD)/zgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbev_b: $(BUILD)/test_zhbev_b.o $(BUILD)/zhbev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbev_b.o $(BUILD)/zhbev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevd_b: $(BUILD)/test_zhbevd_b.o $(BUILD)/zhbevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevd_b.o $(BUILD)/zhbevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevx_b: $(BUILD)/test_zhbevx_b.o $(BUILD)/zhbevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevx_b.o $(BUILD)/zhbevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgv_b: $(BUILD)/test_zhbgv_b.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_b.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvd_b: $(BUILD)/test_zhbgvd_b.o $(BUILD)/zhbgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvd_b.o $(BUILD)/zhbgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvx_b: $(BUILD)/test_zhbgvx_b.o $(BUILD)/zhbgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvx_b.o $(BUILD)/zhbgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheev_b: $(BUILD)/test_zheev_b.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_b.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevd_b: $(BUILD)/test_zheevd_b.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_b.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevr_b: $(BUILD)/test_zheevr_b.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_b.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevx_b: $(BUILD)/test_zheevx_b.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_b.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegv_b: $(BUILD)/test_zhegv_b.o $(BUILD)/zhegv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhegv_b.o $(BUILD)/zhegv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvd_b: $(BUILD)/test_zhegvd_b.o $(BUILD)/zhegvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvd_b.o $(BUILD)/zhegvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvx_b: $(BUILD)/test_zhegvx_b.o $(BUILD)/zhegvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvx_b.o $(BUILD)/zhegvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhesv_b: $(BUILD)/test_zhesv_b.o $(BUILD)/zhesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_b.o $(BUILD)/zhesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhesvx_b: $(BUILD)/test_zhesvx_b.o $(BUILD)/zhesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_b.o $(BUILD)/zhesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpev_b: $(BUILD)/test_zhpev_b.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_b.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpevd_b: $(BUILD)/test_zhpevd_b.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_b.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpevx_b: $(BUILD)/test_zhpevx_b.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_b.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgv_b: $(BUILD)/test_zhpgv_b.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_b.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgvd_b: $(BUILD)/test_zhpgvd_b.o $(BUILD)/zhpgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvd_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvd_b.o $(BUILD)/zhpgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgvx_b: $(BUILD)/test_zhpgvx_b.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_b.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpsv_b: $(BUILD)/test_zhpsv_b.o $(BUILD)/zhpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_b.o $(BUILD)/zhpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpsvx_b: $(BUILD)/test_zhpsvx_b.o $(BUILD)/zhpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_b.o $(BUILD)/zhpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpbsv_b: $(BUILD)/test_zpbsv_b.o $(BUILD)/zpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsv_b.o $(BUILD)/zpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpbsvx_b: $(BUILD)/test_zpbsvx_b.o $(BUILD)/zpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_b.o $(BUILD)/zpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zposv_b: $(BUILD)/test_zposv_b.o $(BUILD)/zposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_b.o $(BUILD)/zposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zposvx_b: $(BUILD)/test_zposvx_b.o $(BUILD)/zposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_b.o $(BUILD)/zposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotrf_b: $(BUILD)/test_zpotrf_b.o $(BUILD)/zpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_b.o $(BUILD)/zpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotri_b: $(BUILD)/test_zpotri_b.o $(BUILD)/zpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_b.o $(BUILD)/zpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotrs_b: $(BUILD)/test_zpotrs_b.o $(BUILD)/zpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_b.o $(BUILD)/zpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zppsv_b: $(BUILD)/test_zppsv_b.o $(BUILD)/zppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_b.o $(BUILD)/zppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zppsvx_b: $(BUILD)/test_zppsvx_b.o $(BUILD)/zppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_b.o $(BUILD)/zppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zptsv_b: $(BUILD)/test_zptsv_b.o $(BUILD)/zptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_b.o $(BUILD)/zptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zptsvx_b: $(BUILD)/test_zptsvx_b.o $(BUILD)/zptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_b.o $(BUILD)/zptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zspsv_b: $(BUILD)/test_zspsv_b.o $(BUILD)/zspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_b.o $(BUILD)/zspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zspsvx_b: $(BUILD)/test_zspsvx_b.o $(BUILD)/zspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_b.o $(BUILD)/zspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zsysv_b: $(BUILD)/test_zsysv_b.o $(BUILD)/zsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_b $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_b.o $(BUILD)/zsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zsysvx_b: $(BUILD)/test_zsysvx_b.o $(BUILD)/zsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_b $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_b.o $(BUILD)/zsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ztrtrs_b: $(BUILD)/test_ztrtrs_b.o $(BUILD)/ztrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_b $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_b.o $(BUILD)/ztrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgbsv_bv: $(BUILD)/test_cgbsv_bv.o $(BUILD)/cgbsv_bv.o $(BUILD)/cgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsv_bv.o $(BUILD)/cgbsv_bv.o $(BUILD)/cgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgbsvx_bv: $(BUILD)/test_cgbsvx_bv.o $(BUILD)/cgbsvx_bv.o $(BUILD)/cgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgbsvx_bv.o $(BUILD)/cgbsvx_bv.o $(BUILD)/cgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgees_bv: $(BUILD)/test_cgees_bv.o $(BUILD)/cgees_bv.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgees_bv.o $(BUILD)/cgees_bv.o $(BUILD)/cgees_b.o $(BUILD)/cgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeesx_bv: $(BUILD)/test_cgeesx_bv.o $(BUILD)/cgeesx_bv.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeesx_bv.o $(BUILD)/cgeesx_bv.o $(BUILD)/cgeesx_b.o $(BUILD)/cgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeev_bv: $(BUILD)/test_cgeev_bv.o $(BUILD)/cgeev_bv.o $(BUILD)/cgeev_b.o $(BUILD)/cgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeev_bv.o $(BUILD)/cgeev_bv.o $(BUILD)/cgeev_b.o $(BUILD)/cgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgeevx_bv: $(BUILD)/test_cgeevx_bv.o $(BUILD)/cgeevx_bv.o $(BUILD)/cgeevx_b.o $(BUILD)/cgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgeevx_bv.o $(BUILD)/cgeevx_bv.o $(BUILD)/cgeevx_b.o $(BUILD)/cgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesdd_bv: $(BUILD)/test_cgesdd_bv.o $(BUILD)/cgesdd_bv.o $(BUILD)/cgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesdd_bv.o $(BUILD)/cgesdd_bv.o $(BUILD)/cgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesv_bv: $(BUILD)/test_cgesv_bv.o $(BUILD)/cgesv_bv.o $(BUILD)/cgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesv_bv.o $(BUILD)/cgesv_bv.o $(BUILD)/cgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesvd_bv: $(BUILD)/test_cgesvd_bv.o $(BUILD)/cgesvd_bv.o $(BUILD)/cgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvd_bv.o $(BUILD)/cgesvd_bv.o $(BUILD)/cgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgesvx_bv: $(BUILD)/test_cgesvx_bv.o $(BUILD)/cgesvx_bv.o $(BUILD)/cgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgesvx_bv.o $(BUILD)/cgesvx_bv.o $(BUILD)/cgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetrf_bv: $(BUILD)/test_cgetrf_bv.o $(BUILD)/cgetrf_bv.o $(BUILD)/cgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrf_bv.o $(BUILD)/cgetrf_bv.o $(BUILD)/cgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetri_bv: $(BUILD)/test_cgetri_bv.o $(BUILD)/cgetri_bv.o $(BUILD)/cgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetri_bv.o $(BUILD)/cgetri_bv.o $(BUILD)/cgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgetrs_bv: $(BUILD)/test_cgetrs_bv.o $(BUILD)/cgetrs_bv.o $(BUILD)/cgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgetrs_bv.o $(BUILD)/cgetrs_bv.o $(BUILD)/cgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev3_bv: $(BUILD)/test_cggev3_bv.o $(BUILD)/cggev3_bv.o $(BUILD)/cggev3_b.o $(BUILD)/cggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev3_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cggev3_bv.o $(BUILD)/cggev3_bv.o $(BUILD)/cggev3_b.o $(BUILD)/cggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggev_bv: $(BUILD)/test_cggev_bv.o $(BUILD)/cggev_bv.o $(BUILD)/cggev_b.o $(BUILD)/cggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cggev_bv.o $(BUILD)/cggev_bv.o $(BUILD)/cggev_b.o $(BUILD)/cggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cggevx_bv: $(BUILD)/test_cggevx_bv.o $(BUILD)/cggevx_bv.o $(BUILD)/cggevx_b.o $(BUILD)/cggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cggevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cggevx_bv.o $(BUILD)/cggevx_bv.o $(BUILD)/cggevx_b.o $(BUILD)/cggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgtsv_bv: $(BUILD)/test_cgtsv_bv.o $(BUILD)/cgtsv_bv.o $(BUILD)/cgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsv_bv.o $(BUILD)/cgtsv_bv.o $(BUILD)/cgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cgtsvx_bv: $(BUILD)/test_cgtsvx_bv.o $(BUILD)/cgtsvx_bv.o $(BUILD)/cgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cgtsvx_bv.o $(BUILD)/cgtsvx_bv.o $(BUILD)/cgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbev_bv: $(BUILD)/test_chbev_bv.o $(BUILD)/chbev_bv.o $(BUILD)/chbev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbev_bv.o $(BUILD)/chbev_bv.o $(BUILD)/chbev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevd_bv: $(BUILD)/test_chbevd_bv.o $(BUILD)/chbevd_bv.o $(BUILD)/chbevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbevd_bv.o $(BUILD)/chbevd_bv.o $(BUILD)/chbevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbevx_bv: $(BUILD)/test_chbevx_bv.o $(BUILD)/chbevx_bv.o $(BUILD)/chbevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbevx_bv.o $(BUILD)/chbevx_bv.o $(BUILD)/chbevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgv_bv: $(BUILD)/test_chbgv_bv.o $(BUILD)/chbgv_bv.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgv_bv.o $(BUILD)/chbgv_bv.o $(BUILD)/chbgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvd_bv: $(BUILD)/test_chbgvd_bv.o $(BUILD)/chbgvd_bv.o $(BUILD)/chbgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvd_bv.o $(BUILD)/chbgvd_bv.o $(BUILD)/chbgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chbgvx_bv: $(BUILD)/test_chbgvx_bv.o $(BUILD)/chbgvx_bv.o $(BUILD)/chbgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chbgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chbgvx_bv.o $(BUILD)/chbgvx_bv.o $(BUILD)/chbgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheev_bv: $(BUILD)/test_cheev_bv.o $(BUILD)/cheev_bv.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheev_bv.o $(BUILD)/cheev_bv.o $(BUILD)/cheev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevd_bv: $(BUILD)/test_cheevd_bv.o $(BUILD)/cheevd_bv.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevd_bv.o $(BUILD)/cheevd_bv.o $(BUILD)/cheevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevr_bv: $(BUILD)/test_cheevr_bv.o $(BUILD)/cheevr_bv.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevr_bv.o $(BUILD)/cheevr_bv.o $(BUILD)/cheevr_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cheevx_bv: $(BUILD)/test_cheevx_bv.o $(BUILD)/cheevx_bv.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cheevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cheevx_bv.o $(BUILD)/cheevx_bv.o $(BUILD)/cheevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegv_bv: $(BUILD)/test_chegv_bv.o $(BUILD)/chegv_bv.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chegv_bv.o $(BUILD)/chegv_bv.o $(BUILD)/chegv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegvd_bv: $(BUILD)/test_chegvd_bv.o $(BUILD)/chegvd_bv.o $(BUILD)/chegvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chegvd_bv.o $(BUILD)/chegvd_bv.o $(BUILD)/chegvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chegvx_bv: $(BUILD)/test_chegvx_bv.o $(BUILD)/chegvx_bv.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chegvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chegvx_bv.o $(BUILD)/chegvx_bv.o $(BUILD)/chegvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chesv_bv: $(BUILD)/test_chesv_bv.o $(BUILD)/chesv_bv.o $(BUILD)/chesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chesv_bv.o $(BUILD)/chesv_bv.o $(BUILD)/chesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chesvx_bv: $(BUILD)/test_chesvx_bv.o $(BUILD)/chesvx_bv.o $(BUILD)/chesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chesvx_bv.o $(BUILD)/chesvx_bv.o $(BUILD)/chesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpev_bv: $(BUILD)/test_chpev_bv.o $(BUILD)/chpev_bv.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpev_bv.o $(BUILD)/chpev_bv.o $(BUILD)/chpev_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpevd_bv: $(BUILD)/test_chpevd_bv.o $(BUILD)/chpevd_bv.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevd_bv.o $(BUILD)/chpevd_bv.o $(BUILD)/chpevd_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpevx_bv: $(BUILD)/test_chpevx_bv.o $(BUILD)/chpevx_bv.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpevx_bv.o $(BUILD)/chpevx_bv.o $(BUILD)/chpevx_b.o $(BUILD)/chemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgv_bv: $(BUILD)/test_chpgv_bv.o $(BUILD)/chpgv_bv.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgv_bv.o $(BUILD)/chpgv_bv.o $(BUILD)/chpgv_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvd_bv: $(BUILD)/test_chpgvd_bv.o $(BUILD)/chpgvd_bv.o $(BUILD)/chpgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvd_bv.o $(BUILD)/chpgvd_bv.o $(BUILD)/chpgvd_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpgvx_bv: $(BUILD)/test_chpgvx_bv.o $(BUILD)/chpgvx_bv.o $(BUILD)/chpgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpgvx_bv.o $(BUILD)/chpgvx_bv.o $(BUILD)/chpgvx_b.o $(BUILD)/chemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpsv_bv: $(BUILD)/test_chpsv_bv.o $(BUILD)/chpsv_bv.o $(BUILD)/chpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsv_bv.o $(BUILD)/chpsv_bv.o $(BUILD)/chpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_chpsvx_bv: $(BUILD)/test_chpsvx_bv.o $(BUILD)/chpsvx_bv.o $(BUILD)/chpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_chpsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_chpsvx_bv.o $(BUILD)/chpsvx_bv.o $(BUILD)/chpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpbsv_bv: $(BUILD)/test_cpbsv_bv.o $(BUILD)/cpbsv_bv.o $(BUILD)/cpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsv_bv.o $(BUILD)/cpbsv_bv.o $(BUILD)/cpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpbsvx_bv: $(BUILD)/test_cpbsvx_bv.o $(BUILD)/cpbsvx_bv.o $(BUILD)/cpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpbsvx_bv.o $(BUILD)/cpbsvx_bv.o $(BUILD)/cpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cposv_bv: $(BUILD)/test_cposv_bv.o $(BUILD)/cposv_bv.o $(BUILD)/cposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cposv_bv.o $(BUILD)/cposv_bv.o $(BUILD)/cposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cposvx_bv: $(BUILD)/test_cposvx_bv.o $(BUILD)/cposvx_bv.o $(BUILD)/cposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cposvx_bv.o $(BUILD)/cposvx_bv.o $(BUILD)/cposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotrf_bv: $(BUILD)/test_cpotrf_bv.o $(BUILD)/cpotrf_bv.o $(BUILD)/cpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrf_bv.o $(BUILD)/cpotrf_bv.o $(BUILD)/cpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotri_bv: $(BUILD)/test_cpotri_bv.o $(BUILD)/cpotri_bv.o $(BUILD)/cpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotri_bv.o $(BUILD)/cpotri_bv.o $(BUILD)/cpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cpotrs_bv: $(BUILD)/test_cpotrs_bv.o $(BUILD)/cpotrs_bv.o $(BUILD)/cpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cpotrs_bv.o $(BUILD)/cpotrs_bv.o $(BUILD)/cpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cppsv_bv: $(BUILD)/test_cppsv_bv.o $(BUILD)/cppsv_bv.o $(BUILD)/cppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsv_bv.o $(BUILD)/cppsv_bv.o $(BUILD)/cppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cppsvx_bv: $(BUILD)/test_cppsvx_bv.o $(BUILD)/cppsvx_bv.o $(BUILD)/cppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cppsvx_bv.o $(BUILD)/cppsvx_bv.o $(BUILD)/cppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cptsv_bv: $(BUILD)/test_cptsv_bv.o $(BUILD)/cptsv_bv.o $(BUILD)/cptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsv_bv.o $(BUILD)/cptsv_bv.o $(BUILD)/cptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cptsvx_bv: $(BUILD)/test_cptsvx_bv.o $(BUILD)/cptsvx_bv.o $(BUILD)/cptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cptsvx_bv.o $(BUILD)/cptsvx_bv.o $(BUILD)/cptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cspsv_bv: $(BUILD)/test_cspsv_bv.o $(BUILD)/cspsv_bv.o $(BUILD)/cspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsv_bv.o $(BUILD)/cspsv_bv.o $(BUILD)/cspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_cspsvx_bv: $(BUILD)/test_cspsvx_bv.o $(BUILD)/cspsvx_bv.o $(BUILD)/cspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_cspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_cspsvx_bv.o $(BUILD)/cspsvx_bv.o $(BUILD)/cspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_csysv_bv: $(BUILD)/test_csysv_bv.o $(BUILD)/csysv_bv.o $(BUILD)/csysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_csysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_csysv_bv.o $(BUILD)/csysv_bv.o $(BUILD)/csysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_csysvx_bv: $(BUILD)/test_csysvx_bv.o $(BUILD)/csysvx_bv.o $(BUILD)/csysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_csysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_csysvx_bv.o $(BUILD)/csysvx_bv.o $(BUILD)/csysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ctrtrs_bv: $(BUILD)/test_ctrtrs_bv.o $(BUILD)/ctrtrs_bv.o $(BUILD)/ctrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ctrtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ctrtrs_bv.o $(BUILD)/ctrtrs_bv.o $(BUILD)/ctrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgbsv_bv: $(BUILD)/test_dgbsv_bv.o $(BUILD)/dgbsv_bv.o $(BUILD)/dgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsv_bv.o $(BUILD)/dgbsv_bv.o $(BUILD)/dgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgbsvx_bv: $(BUILD)/test_dgbsvx_bv.o $(BUILD)/dgbsvx_bv.o $(BUILD)/dgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgbsvx_bv.o $(BUILD)/dgbsvx_bv.o $(BUILD)/dgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgees_bv: $(BUILD)/test_dgees_bv.o $(BUILD)/dgees_bv.o $(BUILD)/dgees_b.o $(BUILD)/dgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgees_bv.o $(BUILD)/dgees_bv.o $(BUILD)/dgees_b.o $(BUILD)/dgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeesx_bv: $(BUILD)/test_dgeesx_bv.o $(BUILD)/dgeesx_bv.o $(BUILD)/dgeesx_b.o $(BUILD)/dgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeesx_bv.o $(BUILD)/dgeesx_bv.o $(BUILD)/dgeesx_b.o $(BUILD)/dgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeev_bv: $(BUILD)/test_dgeev_bv.o $(BUILD)/dgeev_bv.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeev_bv.o $(BUILD)/dgeev_bv.o $(BUILD)/dgeev_b.o $(BUILD)/dgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgeevx_bv: $(BUILD)/test_dgeevx_bv.o $(BUILD)/dgeevx_bv.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgeevx_bv.o $(BUILD)/dgeevx_bv.o $(BUILD)/dgeevx_b.o $(BUILD)/dgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesdd_bv: $(BUILD)/test_dgesdd_bv.o $(BUILD)/dgesdd_bv.o $(BUILD)/dgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesdd_bv.o $(BUILD)/dgesdd_bv.o $(BUILD)/dgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesv_bv: $(BUILD)/test_dgesv_bv.o $(BUILD)/dgesv_bv.o $(BUILD)/dgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesv_bv.o $(BUILD)/dgesv_bv.o $(BUILD)/dgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesvd_bv: $(BUILD)/test_dgesvd_bv.o $(BUILD)/dgesvd_bv.o $(BUILD)/dgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvd_bv.o $(BUILD)/dgesvd_bv.o $(BUILD)/dgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgesvx_bv: $(BUILD)/test_dgesvx_bv.o $(BUILD)/dgesvx_bv.o $(BUILD)/dgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgesvx_bv.o $(BUILD)/dgesvx_bv.o $(BUILD)/dgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetrf_bv: $(BUILD)/test_dgetrf_bv.o $(BUILD)/dgetrf_bv.o $(BUILD)/dgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrf_bv.o $(BUILD)/dgetrf_bv.o $(BUILD)/dgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetri_bv: $(BUILD)/test_dgetri_bv.o $(BUILD)/dgetri_bv.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(BUILD)/dgetrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetri_bv.o $(BUILD)/dgetri_bv.o $(BUILD)/dgetri_b.o $(BUILD)/dgetrf_b.o $(BUILD)/dgetrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgetrs_bv: $(BUILD)/test_dgetrs_bv.o $(BUILD)/dgetrs_bv.o $(BUILD)/dgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgetrs_bv.o $(BUILD)/dgetrs_bv.o $(BUILD)/dgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev3_bv: $(BUILD)/test_dggev3_bv.o $(BUILD)/dggev3_bv.o $(BUILD)/dggev3_b.o $(BUILD)/dggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev3_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dggev3_bv.o $(BUILD)/dggev3_bv.o $(BUILD)/dggev3_b.o $(BUILD)/dggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggev_bv: $(BUILD)/test_dggev_bv.o $(BUILD)/dggev_bv.o $(BUILD)/dggev_b.o $(BUILD)/dggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dggev_bv.o $(BUILD)/dggev_bv.o $(BUILD)/dggev_b.o $(BUILD)/dggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dggevx_bv: $(BUILD)/test_dggevx_bv.o $(BUILD)/dggevx_bv.o $(BUILD)/dggevx_b.o $(BUILD)/dggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dggevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dggevx_bv.o $(BUILD)/dggevx_bv.o $(BUILD)/dggevx_b.o $(BUILD)/dggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgtsv_bv: $(BUILD)/test_dgtsv_bv.o $(BUILD)/dgtsv_bv.o $(BUILD)/dgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsv_bv.o $(BUILD)/dgtsv_bv.o $(BUILD)/dgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dgtsvx_bv: $(BUILD)/test_dgtsvx_bv.o $(BUILD)/dgtsvx_bv.o $(BUILD)/dgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dgtsvx_bv.o $(BUILD)/dgtsvx_bv.o $(BUILD)/dgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpbsv_bv: $(BUILD)/test_dpbsv_bv.o $(BUILD)/dpbsv_bv.o $(BUILD)/dpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsv_bv.o $(BUILD)/dpbsv_bv.o $(BUILD)/dpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpbsvx_bv: $(BUILD)/test_dpbsvx_bv.o $(BUILD)/dpbsvx_bv.o $(BUILD)/dpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpbsvx_bv.o $(BUILD)/dpbsvx_bv.o $(BUILD)/dpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dposv_bv: $(BUILD)/test_dposv_bv.o $(BUILD)/dposv_bv.o $(BUILD)/dposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dposv_bv.o $(BUILD)/dposv_bv.o $(BUILD)/dposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dposvx_bv: $(BUILD)/test_dposvx_bv.o $(BUILD)/dposvx_bv.o $(BUILD)/dposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dposvx_bv.o $(BUILD)/dposvx_bv.o $(BUILD)/dposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotrf_bv: $(BUILD)/test_dpotrf_bv.o $(BUILD)/dpotrf_bv.o $(BUILD)/dpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrf_bv.o $(BUILD)/dpotrf_bv.o $(BUILD)/dpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotri_bv: $(BUILD)/test_dpotri_bv.o $(BUILD)/dpotri_bv.o $(BUILD)/dpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotri_bv.o $(BUILD)/dpotri_bv.o $(BUILD)/dpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpotrs_bv: $(BUILD)/test_dpotrs_bv.o $(BUILD)/dpotrs_bv.o $(BUILD)/dpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpotrs_bv.o $(BUILD)/dpotrs_bv.o $(BUILD)/dpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dppsv_bv: $(BUILD)/test_dppsv_bv.o $(BUILD)/dppsv_bv.o $(BUILD)/dppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsv_bv.o $(BUILD)/dppsv_bv.o $(BUILD)/dppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dppsvx_bv: $(BUILD)/test_dppsvx_bv.o $(BUILD)/dppsvx_bv.o $(BUILD)/dppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dppsvx_bv.o $(BUILD)/dppsvx_bv.o $(BUILD)/dppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dpteqr_bv: $(BUILD)/test_dpteqr_bv.o $(BUILD)/dpteqr_bv.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dpteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dpteqr_bv.o $(BUILD)/dpteqr_bv.o $(BUILD)/dpteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dptsv_bv: $(BUILD)/test_dptsv_bv.o $(BUILD)/dptsv_bv.o $(BUILD)/dptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsv_bv.o $(BUILD)/dptsv_bv.o $(BUILD)/dptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dptsvx_bv: $(BUILD)/test_dptsvx_bv.o $(BUILD)/dptsvx_bv.o $(BUILD)/dptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dptsvx_bv.o $(BUILD)/dptsvx_bv.o $(BUILD)/dptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbev_bv: $(BUILD)/test_dsbev_bv.o $(BUILD)/dsbev_bv.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbev_bv.o $(BUILD)/dsbev_bv.o $(BUILD)/dsbev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbevd_bv: $(BUILD)/test_dsbevd_bv.o $(BUILD)/dsbevd_bv.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevd_bv.o $(BUILD)/dsbevd_bv.o $(BUILD)/dsbevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbevx_bv: $(BUILD)/test_dsbevx_bv.o $(BUILD)/dsbevx_bv.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbevx_bv.o $(BUILD)/dsbevx_bv.o $(BUILD)/dsbevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgv_bv: $(BUILD)/test_dsbgv_bv.o $(BUILD)/dsbgv_bv.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgv_bv.o $(BUILD)/dsbgv_bv.o $(BUILD)/dsbgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgvd_bv: $(BUILD)/test_dsbgvd_bv.o $(BUILD)/dsbgvd_bv.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvd_bv.o $(BUILD)/dsbgvd_bv.o $(BUILD)/dsbgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsbgvx_bv: $(BUILD)/test_dsbgvx_bv.o $(BUILD)/dsbgvx_bv.o $(BUILD)/dsbgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsbgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsbgvx_bv.o $(BUILD)/dsbgvx_bv.o $(BUILD)/dsbgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspev_bv: $(BUILD)/test_dspev_bv.o $(BUILD)/dspev_bv.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspev_bv.o $(BUILD)/dspev_bv.o $(BUILD)/dspev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspevd_bv: $(BUILD)/test_dspevd_bv.o $(BUILD)/dspevd_bv.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspevd_bv.o $(BUILD)/dspevd_bv.o $(BUILD)/dspevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspevx_bv: $(BUILD)/test_dspevx_bv.o $(BUILD)/dspevx_bv.o $(BUILD)/dspevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspevx_bv.o $(BUILD)/dspevx_bv.o $(BUILD)/dspevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgv_bv: $(BUILD)/test_dspgv_bv.o $(BUILD)/dspgv_bv.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgv_bv.o $(BUILD)/dspgv_bv.o $(BUILD)/dspgv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgvd_bv: $(BUILD)/test_dspgvd_bv.o $(BUILD)/dspgvd_bv.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvd_bv.o $(BUILD)/dspgvd_bv.o $(BUILD)/dspgvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspgvx_bv: $(BUILD)/test_dspgvx_bv.o $(BUILD)/dspgvx_bv.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspgvx_bv.o $(BUILD)/dspgvx_bv.o $(BUILD)/dspgvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspsv_bv: $(BUILD)/test_dspsv_bv.o $(BUILD)/dspsv_bv.o $(BUILD)/dspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsv_bv.o $(BUILD)/dspsv_bv.o $(BUILD)/dspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dspsvx_bv: $(BUILD)/test_dspsvx_bv.o $(BUILD)/dspsvx_bv.o $(BUILD)/dspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dspsvx_bv.o $(BUILD)/dspsvx_bv.o $(BUILD)/dspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstebz_bv: $(BUILD)/test_dstebz_bv.o $(BUILD)/dstebz_bv.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstebz_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstebz_bv.o $(BUILD)/dstebz_bv.o $(BUILD)/dstebz_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstedc_bv: $(BUILD)/test_dstedc_bv.o $(BUILD)/dstedc_bv.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstedc_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstedc_bv.o $(BUILD)/dstedc_bv.o $(BUILD)/dstedc_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstegr_bv: $(BUILD)/test_dstegr_bv.o $(BUILD)/dstegr_bv.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstegr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstegr_bv.o $(BUILD)/dstegr_bv.o $(BUILD)/dstegr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstein_bv: $(BUILD)/test_dstein_bv.o $(BUILD)/dstein_bv.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstein_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstein_bv.o $(BUILD)/dstein_bv.o $(BUILD)/dstein_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstemr_bv: $(BUILD)/test_dstemr_bv.o $(BUILD)/dstemr_bv.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstemr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstemr_bv.o $(BUILD)/dstemr_bv.o $(BUILD)/dstemr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsteqr_bv: $(BUILD)/test_dsteqr_bv.o $(BUILD)/dsteqr_bv.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsteqr_bv.o $(BUILD)/dsteqr_bv.o $(BUILD)/dsteqr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsterf_bv: $(BUILD)/test_dsterf_bv.o $(BUILD)/dsterf_bv.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsterf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsterf_bv.o $(BUILD)/dsterf_bv.o $(BUILD)/dsterf_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstev_bv: $(BUILD)/test_dstev_bv.o $(BUILD)/dstev_bv.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstev_bv.o $(BUILD)/dstev_bv.o $(BUILD)/dstev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstevd_bv: $(BUILD)/test_dstevd_bv.o $(BUILD)/dstevd_bv.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevd_bv.o $(BUILD)/dstevd_bv.o $(BUILD)/dstevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dstevx_bv: $(BUILD)/test_dstevx_bv.o $(BUILD)/dstevx_bv.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dstevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dstevx_bv.o $(BUILD)/dstevx_bv.o $(BUILD)/dstevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyev_bv: $(BUILD)/test_dsyev_bv.o $(BUILD)/dsyev_bv.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyev_bv.o $(BUILD)/dsyev_bv.o $(BUILD)/dsyev_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevd_bv: $(BUILD)/test_dsyevd_bv.o $(BUILD)/dsyevd_bv.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevd_bv.o $(BUILD)/dsyevd_bv.o $(BUILD)/dsyevd_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevr_bv: $(BUILD)/test_dsyevr_bv.o $(BUILD)/dsyevr_bv.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevr_bv.o $(BUILD)/dsyevr_bv.o $(BUILD)/dsyevr_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsyevx_bv: $(BUILD)/test_dsyevx_bv.o $(BUILD)/dsyevx_bv.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsyevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsyevx_bv.o $(BUILD)/dsyevx_bv.o $(BUILD)/dsyevx_b.o $(BUILD)/dsymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygv_bv: $(BUILD)/test_dsygv_bv.o $(BUILD)/dsygv_bv.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygv_bv.o $(BUILD)/dsygv_bv.o $(BUILD)/dsygv_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygvd_bv: $(BUILD)/test_dsygvd_bv.o $(BUILD)/dsygvd_bv.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvd_bv.o $(BUILD)/dsygvd_bv.o $(BUILD)/dsygvd_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsygvx_bv: $(BUILD)/test_dsygvx_bv.o $(BUILD)/dsygvx_bv.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsygvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsygvx_bv.o $(BUILD)/dsygvx_bv.o $(BUILD)/dsygvx_b.o $(BUILD)/dsymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsysv_bv: $(BUILD)/test_dsysv_bv.o $(BUILD)/dsysv_bv.o $(BUILD)/dsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysv_bv.o $(BUILD)/dsysv_bv.o $(BUILD)/dsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsysvx_bv: $(BUILD)/test_dsysvx_bv.o $(BUILD)/dsysvx_bv.o $(BUILD)/dsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsysvx_bv.o $(BUILD)/dsysvx_bv.o $(BUILD)/dsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsytrf_bv: $(BUILD)/test_dsytrf_bv.o $(BUILD)/dsytrf_bv.o $(BUILD)/dsytrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytrf_bv.o $(BUILD)/dsytrf_bv.o $(BUILD)/dsytrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dsytri_bv: $(BUILD)/test_dsytri_bv.o $(BUILD)/dsytri_bv.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(BUILD)/dsytrf_bv.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dsytri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dsytri_bv.o $(BUILD)/dsytri_bv.o $(BUILD)/dsytri_b.o $(BUILD)/dsytrf_b.o $(BUILD)/dsytrf_bv.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_dtrtrs_bv: $(BUILD)/test_dtrtrs_bv.o $(BUILD)/dtrtrs_bv.o $(BUILD)/dtrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_dtrtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_dtrtrs_bv.o $(BUILD)/dtrtrs_bv.o $(BUILD)/dtrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgbsv_bv: $(BUILD)/test_sgbsv_bv.o $(BUILD)/sgbsv_bv.o $(BUILD)/sgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsv_bv.o $(BUILD)/sgbsv_bv.o $(BUILD)/sgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgbsvx_bv: $(BUILD)/test_sgbsvx_bv.o $(BUILD)/sgbsvx_bv.o $(BUILD)/sgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgbsvx_bv.o $(BUILD)/sgbsvx_bv.o $(BUILD)/sgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgees_bv: $(BUILD)/test_sgees_bv.o $(BUILD)/sgees_bv.o $(BUILD)/sgees_b.o $(BUILD)/sgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgees_bv.o $(BUILD)/sgees_bv.o $(BUILD)/sgees_b.o $(BUILD)/sgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeesx_bv: $(BUILD)/test_sgeesx_bv.o $(BUILD)/sgeesx_bv.o $(BUILD)/sgeesx_b.o $(BUILD)/sgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeesx_bv.o $(BUILD)/sgeesx_bv.o $(BUILD)/sgeesx_b.o $(BUILD)/sgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeev_bv: $(BUILD)/test_sgeev_bv.o $(BUILD)/sgeev_bv.o $(BUILD)/sgeev_b.o $(BUILD)/sgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeev_bv.o $(BUILD)/sgeev_bv.o $(BUILD)/sgeev_b.o $(BUILD)/sgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgeevx_bv: $(BUILD)/test_sgeevx_bv.o $(BUILD)/sgeevx_bv.o $(BUILD)/sgeevx_b.o $(BUILD)/sgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgeevx_bv.o $(BUILD)/sgeevx_bv.o $(BUILD)/sgeevx_b.o $(BUILD)/sgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesdd_bv: $(BUILD)/test_sgesdd_bv.o $(BUILD)/sgesdd_bv.o $(BUILD)/sgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesdd_bv.o $(BUILD)/sgesdd_bv.o $(BUILD)/sgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesv_bv: $(BUILD)/test_sgesv_bv.o $(BUILD)/sgesv_bv.o $(BUILD)/sgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesv_bv.o $(BUILD)/sgesv_bv.o $(BUILD)/sgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesvd_bv: $(BUILD)/test_sgesvd_bv.o $(BUILD)/sgesvd_bv.o $(BUILD)/sgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvd_bv.o $(BUILD)/sgesvd_bv.o $(BUILD)/sgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgesvx_bv: $(BUILD)/test_sgesvx_bv.o $(BUILD)/sgesvx_bv.o $(BUILD)/sgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgesvx_bv.o $(BUILD)/sgesvx_bv.o $(BUILD)/sgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetrf_bv: $(BUILD)/test_sgetrf_bv.o $(BUILD)/sgetrf_bv.o $(BUILD)/sgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrf_bv.o $(BUILD)/sgetrf_bv.o $(BUILD)/sgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetri_bv: $(BUILD)/test_sgetri_bv.o $(BUILD)/sgetri_bv.o $(BUILD)/sgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetri_bv.o $(BUILD)/sgetri_bv.o $(BUILD)/sgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgetrs_bv: $(BUILD)/test_sgetrs_bv.o $(BUILD)/sgetrs_bv.o $(BUILD)/sgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgetrs_bv.o $(BUILD)/sgetrs_bv.o $(BUILD)/sgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev3_bv: $(BUILD)/test_sggev3_bv.o $(BUILD)/sggev3_bv.o $(BUILD)/sggev3_b.o $(BUILD)/sggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev3_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sggev3_bv.o $(BUILD)/sggev3_bv.o $(BUILD)/sggev3_b.o $(BUILD)/sggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggev_bv: $(BUILD)/test_sggev_bv.o $(BUILD)/sggev_bv.o $(BUILD)/sggev_b.o $(BUILD)/sggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sggev_bv.o $(BUILD)/sggev_bv.o $(BUILD)/sggev_b.o $(BUILD)/sggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sggevx_bv: $(BUILD)/test_sggevx_bv.o $(BUILD)/sggevx_bv.o $(BUILD)/sggevx_b.o $(BUILD)/sggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sggevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sggevx_bv.o $(BUILD)/sggevx_bv.o $(BUILD)/sggevx_b.o $(BUILD)/sggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgtsv_bv: $(BUILD)/test_sgtsv_bv.o $(BUILD)/sgtsv_bv.o $(BUILD)/sgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsv_bv.o $(BUILD)/sgtsv_bv.o $(BUILD)/sgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sgtsvx_bv: $(BUILD)/test_sgtsvx_bv.o $(BUILD)/sgtsvx_bv.o $(BUILD)/sgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sgtsvx_bv.o $(BUILD)/sgtsvx_bv.o $(BUILD)/sgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spbsv_bv: $(BUILD)/test_spbsv_bv.o $(BUILD)/spbsv_bv.o $(BUILD)/spbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsv_bv.o $(BUILD)/spbsv_bv.o $(BUILD)/spbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spbsvx_bv: $(BUILD)/test_spbsvx_bv.o $(BUILD)/spbsvx_bv.o $(BUILD)/spbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spbsvx_bv.o $(BUILD)/spbsvx_bv.o $(BUILD)/spbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sposv_bv: $(BUILD)/test_sposv_bv.o $(BUILD)/sposv_bv.o $(BUILD)/sposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sposv_bv.o $(BUILD)/sposv_bv.o $(BUILD)/sposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sposvx_bv: $(BUILD)/test_sposvx_bv.o $(BUILD)/sposvx_bv.o $(BUILD)/sposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sposvx_bv.o $(BUILD)/sposvx_bv.o $(BUILD)/sposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotrf_bv: $(BUILD)/test_spotrf_bv.o $(BUILD)/spotrf_bv.o $(BUILD)/spotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrf_bv.o $(BUILD)/spotrf_bv.o $(BUILD)/spotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotri_bv: $(BUILD)/test_spotri_bv.o $(BUILD)/spotri_bv.o $(BUILD)/spotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotri_bv.o $(BUILD)/spotri_bv.o $(BUILD)/spotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spotrs_bv: $(BUILD)/test_spotrs_bv.o $(BUILD)/spotrs_bv.o $(BUILD)/spotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spotrs_bv.o $(BUILD)/spotrs_bv.o $(BUILD)/spotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sppsv_bv: $(BUILD)/test_sppsv_bv.o $(BUILD)/sppsv_bv.o $(BUILD)/sppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsv_bv.o $(BUILD)/sppsv_bv.o $(BUILD)/sppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sppsvx_bv: $(BUILD)/test_sppsvx_bv.o $(BUILD)/sppsvx_bv.o $(BUILD)/sppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sppsvx_bv.o $(BUILD)/sppsvx_bv.o $(BUILD)/sppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_spteqr_bv: $(BUILD)/test_spteqr_bv.o $(BUILD)/spteqr_bv.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_spteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_spteqr_bv.o $(BUILD)/spteqr_bv.o $(BUILD)/spteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sptsv_bv: $(BUILD)/test_sptsv_bv.o $(BUILD)/sptsv_bv.o $(BUILD)/sptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sptsv_bv.o $(BUILD)/sptsv_bv.o $(BUILD)/sptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sptsvx_bv: $(BUILD)/test_sptsvx_bv.o $(BUILD)/sptsvx_bv.o $(BUILD)/sptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sptsvx_bv.o $(BUILD)/sptsvx_bv.o $(BUILD)/sptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbev_bv: $(BUILD)/test_ssbev_bv.o $(BUILD)/ssbev_bv.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbev_bv.o $(BUILD)/ssbev_bv.o $(BUILD)/ssbev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbevd_bv: $(BUILD)/test_ssbevd_bv.o $(BUILD)/ssbevd_bv.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevd_bv.o $(BUILD)/ssbevd_bv.o $(BUILD)/ssbevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbevx_bv: $(BUILD)/test_ssbevx_bv.o $(BUILD)/ssbevx_bv.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbevx_bv.o $(BUILD)/ssbevx_bv.o $(BUILD)/ssbevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgv_bv: $(BUILD)/test_ssbgv_bv.o $(BUILD)/ssbgv_bv.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgv_bv.o $(BUILD)/ssbgv_bv.o $(BUILD)/ssbgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgvd_bv: $(BUILD)/test_ssbgvd_bv.o $(BUILD)/ssbgvd_bv.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvd_bv.o $(BUILD)/ssbgvd_bv.o $(BUILD)/ssbgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssbgvx_bv: $(BUILD)/test_ssbgvx_bv.o $(BUILD)/ssbgvx_bv.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssbgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssbgvx_bv.o $(BUILD)/ssbgvx_bv.o $(BUILD)/ssbgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspev_bv: $(BUILD)/test_sspev_bv.o $(BUILD)/sspev_bv.o $(BUILD)/sspev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspev_bv.o $(BUILD)/sspev_bv.o $(BUILD)/sspev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspevd_bv: $(BUILD)/test_sspevd_bv.o $(BUILD)/sspevd_bv.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevd_bv.o $(BUILD)/sspevd_bv.o $(BUILD)/sspevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspevx_bv: $(BUILD)/test_sspevx_bv.o $(BUILD)/sspevx_bv.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspevx_bv.o $(BUILD)/sspevx_bv.o $(BUILD)/sspevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgv_bv: $(BUILD)/test_sspgv_bv.o $(BUILD)/sspgv_bv.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgv_bv.o $(BUILD)/sspgv_bv.o $(BUILD)/sspgv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgvd_bv: $(BUILD)/test_sspgvd_bv.o $(BUILD)/sspgvd_bv.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvd_bv.o $(BUILD)/sspgvd_bv.o $(BUILD)/sspgvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspgvx_bv: $(BUILD)/test_sspgvx_bv.o $(BUILD)/sspgvx_bv.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspgvx_bv.o $(BUILD)/sspgvx_bv.o $(BUILD)/sspgvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspsv_bv: $(BUILD)/test_sspsv_bv.o $(BUILD)/sspsv_bv.o $(BUILD)/sspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsv_bv.o $(BUILD)/sspsv_bv.o $(BUILD)/sspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sspsvx_bv: $(BUILD)/test_sspsvx_bv.o $(BUILD)/sspsvx_bv.o $(BUILD)/sspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sspsvx_bv.o $(BUILD)/sspsvx_bv.o $(BUILD)/sspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstebz_bv: $(BUILD)/test_sstebz_bv.o $(BUILD)/sstebz_bv.o $(BUILD)/sstebz_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstebz_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstebz_bv.o $(BUILD)/sstebz_bv.o $(BUILD)/sstebz_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstedc_bv: $(BUILD)/test_sstedc_bv.o $(BUILD)/sstedc_bv.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstedc_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstedc_bv.o $(BUILD)/sstedc_bv.o $(BUILD)/sstedc_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstegr_bv: $(BUILD)/test_sstegr_bv.o $(BUILD)/sstegr_bv.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstegr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstegr_bv.o $(BUILD)/sstegr_bv.o $(BUILD)/sstegr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstein_bv: $(BUILD)/test_sstein_bv.o $(BUILD)/sstein_bv.o $(BUILD)/sstein_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstein_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstein_bv.o $(BUILD)/sstein_bv.o $(BUILD)/sstein_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstemr_bv: $(BUILD)/test_sstemr_bv.o $(BUILD)/sstemr_bv.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstemr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstemr_bv.o $(BUILD)/sstemr_bv.o $(BUILD)/sstemr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssteqr_bv: $(BUILD)/test_ssteqr_bv.o $(BUILD)/ssteqr_bv.o $(BUILD)/ssteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssteqr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssteqr_bv.o $(BUILD)/ssteqr_bv.o $(BUILD)/ssteqr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssterf_bv: $(BUILD)/test_ssterf_bv.o $(BUILD)/ssterf_bv.o $(BUILD)/ssterf_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssterf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssterf_bv.o $(BUILD)/ssterf_bv.o $(BUILD)/ssterf_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstev_bv: $(BUILD)/test_sstev_bv.o $(BUILD)/sstev_bv.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstev_bv.o $(BUILD)/sstev_bv.o $(BUILD)/sstev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstevd_bv: $(BUILD)/test_sstevd_bv.o $(BUILD)/sstevd_bv.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevd_bv.o $(BUILD)/sstevd_bv.o $(BUILD)/sstevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_sstevx_bv: $(BUILD)/test_sstevx_bv.o $(BUILD)/sstevx_bv.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_sstevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_sstevx_bv.o $(BUILD)/sstevx_bv.o $(BUILD)/sstevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyev_bv: $(BUILD)/test_ssyev_bv.o $(BUILD)/ssyev_bv.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyev_bv.o $(BUILD)/ssyev_bv.o $(BUILD)/ssyev_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevd_bv: $(BUILD)/test_ssyevd_bv.o $(BUILD)/ssyevd_bv.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevd_bv.o $(BUILD)/ssyevd_bv.o $(BUILD)/ssyevd_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevr_bv: $(BUILD)/test_ssyevr_bv.o $(BUILD)/ssyevr_bv.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevr_bv.o $(BUILD)/ssyevr_bv.o $(BUILD)/ssyevr_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssyevx_bv: $(BUILD)/test_ssyevx_bv.o $(BUILD)/ssyevx_bv.o $(BUILD)/ssyevx_b.o $(BUILD)/ssymm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssyevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssyevx_bv.o $(BUILD)/ssyevx_bv.o $(BUILD)/ssyevx_b.o $(BUILD)/ssymm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygv_bv: $(BUILD)/test_ssygv_bv.o $(BUILD)/ssygv_bv.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygv_bv.o $(BUILD)/ssygv_bv.o $(BUILD)/ssygv_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygvd_bv: $(BUILD)/test_ssygvd_bv.o $(BUILD)/ssygvd_bv.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvd_bv.o $(BUILD)/ssygvd_bv.o $(BUILD)/ssygvd_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssygvx_bv: $(BUILD)/test_ssygvx_bv.o $(BUILD)/ssygvx_bv.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssygvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssygvx_bv.o $(BUILD)/ssygvx_bv.o $(BUILD)/ssygvx_b.o $(BUILD)/ssymm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssysv_bv: $(BUILD)/test_ssysv_bv.o $(BUILD)/ssysv_bv.o $(BUILD)/ssysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysv_bv.o $(BUILD)/ssysv_bv.o $(BUILD)/ssysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ssysvx_bv: $(BUILD)/test_ssysvx_bv.o $(BUILD)/ssysvx_bv.o $(BUILD)/ssysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ssysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ssysvx_bv.o $(BUILD)/ssysvx_bv.o $(BUILD)/ssysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_strtrs_bv: $(BUILD)/test_strtrs_bv.o $(BUILD)/strtrs_bv.o $(BUILD)/strtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_strtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_strtrs_bv.o $(BUILD)/strtrs_bv.o $(BUILD)/strtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsv_bv: $(BUILD)/test_zgbsv_bv.o $(BUILD)/zgbsv_bv.o $(BUILD)/zgbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsv_bv.o $(BUILD)/zgbsv_bv.o $(BUILD)/zgbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgbsvx_bv: $(BUILD)/test_zgbsvx_bv.o $(BUILD)/zgbsvx_bv.o $(BUILD)/zgbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgbsvx_bv.o $(BUILD)/zgbsvx_bv.o $(BUILD)/zgbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgees_bv: $(BUILD)/test_zgees_bv.o $(BUILD)/zgees_bv.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgees_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgees_bv.o $(BUILD)/zgees_bv.o $(BUILD)/zgees_b.o $(BUILD)/zgees_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeesx_bv: $(BUILD)/test_zgeesx_bv.o $(BUILD)/zgeesx_bv.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeesx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeesx_bv.o $(BUILD)/zgeesx_bv.o $(BUILD)/zgeesx_b.o $(BUILD)/zgeesx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeev_bv: $(BUILD)/test_zgeev_bv.o $(BUILD)/zgeev_bv.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeev_bv.o $(BUILD)/zgeev_bv.o $(BUILD)/zgeev_b.o $(BUILD)/zgeev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgeevx_bv: $(BUILD)/test_zgeevx_bv.o $(BUILD)/zgeevx_bv.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgeevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgeevx_bv.o $(BUILD)/zgeevx_bv.o $(BUILD)/zgeevx_b.o $(BUILD)/zgeevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesdd_bv: $(BUILD)/test_zgesdd_bv.o $(BUILD)/zgesdd_bv.o $(BUILD)/zgesdd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesdd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesdd_bv.o $(BUILD)/zgesdd_bv.o $(BUILD)/zgesdd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesv_bv: $(BUILD)/test_zgesv_bv.o $(BUILD)/zgesv_bv.o $(BUILD)/zgesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesv_bv.o $(BUILD)/zgesv_bv.o $(BUILD)/zgesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvd_bv: $(BUILD)/test_zgesvd_bv.o $(BUILD)/zgesvd_bv.o $(BUILD)/zgesvd_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvd_bv.o $(BUILD)/zgesvd_bv.o $(BUILD)/zgesvd_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgesvx_bv: $(BUILD)/test_zgesvx_bv.o $(BUILD)/zgesvx_bv.o $(BUILD)/zgesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgesvx_bv.o $(BUILD)/zgesvx_bv.o $(BUILD)/zgesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetrf_bv: $(BUILD)/test_zgetrf_bv.o $(BUILD)/zgetrf_bv.o $(BUILD)/zgetrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrf_bv.o $(BUILD)/zgetrf_bv.o $(BUILD)/zgetrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetri_bv: $(BUILD)/test_zgetri_bv.o $(BUILD)/zgetri_bv.o $(BUILD)/zgetri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetri_bv.o $(BUILD)/zgetri_bv.o $(BUILD)/zgetri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgetrs_bv: $(BUILD)/test_zgetrs_bv.o $(BUILD)/zgetrs_bv.o $(BUILD)/zgetrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgetrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgetrs_bv.o $(BUILD)/zgetrs_bv.o $(BUILD)/zgetrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev3_bv: $(BUILD)/test_zggev3_bv.o $(BUILD)/zggev3_bv.o $(BUILD)/zggev3_b.o $(BUILD)/zggev3_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev3_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zggev3_bv.o $(BUILD)/zggev3_bv.o $(BUILD)/zggev3_b.o $(BUILD)/zggev3_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggev_bv: $(BUILD)/test_zggev_bv.o $(BUILD)/zggev_bv.o $(BUILD)/zggev_b.o $(BUILD)/zggev_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zggev_bv.o $(BUILD)/zggev_bv.o $(BUILD)/zggev_b.o $(BUILD)/zggev_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zggevx_bv: $(BUILD)/test_zggevx_bv.o $(BUILD)/zggevx_bv.o $(BUILD)/zggevx_b.o $(BUILD)/zggevx_d.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zggevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zggevx_bv.o $(BUILD)/zggevx_bv.o $(BUILD)/zggevx_b.o $(BUILD)/zggevx_d.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgtsv_bv: $(BUILD)/test_zgtsv_bv.o $(BUILD)/zgtsv_bv.o $(BUILD)/zgtsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsv_bv.o $(BUILD)/zgtsv_bv.o $(BUILD)/zgtsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zgtsvx_bv: $(BUILD)/test_zgtsvx_bv.o $(BUILD)/zgtsvx_bv.o $(BUILD)/zgtsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zgtsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zgtsvx_bv.o $(BUILD)/zgtsvx_bv.o $(BUILD)/zgtsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbev_bv: $(BUILD)/test_zhbev_bv.o $(BUILD)/zhbev_bv.o $(BUILD)/zhbev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbev_bv.o $(BUILD)/zhbev_bv.o $(BUILD)/zhbev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevd_bv: $(BUILD)/test_zhbevd_bv.o $(BUILD)/zhbevd_bv.o $(BUILD)/zhbevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevd_bv.o $(BUILD)/zhbevd_bv.o $(BUILD)/zhbevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbevx_bv: $(BUILD)/test_zhbevx_bv.o $(BUILD)/zhbevx_bv.o $(BUILD)/zhbevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbevx_bv.o $(BUILD)/zhbevx_bv.o $(BUILD)/zhbevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgv_bv: $(BUILD)/test_zhbgv_bv.o $(BUILD)/zhbgv_bv.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgv_bv.o $(BUILD)/zhbgv_bv.o $(BUILD)/zhbgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvd_bv: $(BUILD)/test_zhbgvd_bv.o $(BUILD)/zhbgvd_bv.o $(BUILD)/zhbgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvd_bv.o $(BUILD)/zhbgvd_bv.o $(BUILD)/zhbgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhbgvx_bv: $(BUILD)/test_zhbgvx_bv.o $(BUILD)/zhbgvx_bv.o $(BUILD)/zhbgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhbgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhbgvx_bv.o $(BUILD)/zhbgvx_bv.o $(BUILD)/zhbgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheev_bv: $(BUILD)/test_zheev_bv.o $(BUILD)/zheev_bv.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheev_bv.o $(BUILD)/zheev_bv.o $(BUILD)/zheev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevd_bv: $(BUILD)/test_zheevd_bv.o $(BUILD)/zheevd_bv.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevd_bv.o $(BUILD)/zheevd_bv.o $(BUILD)/zheevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevr_bv: $(BUILD)/test_zheevr_bv.o $(BUILD)/zheevr_bv.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevr_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevr_bv.o $(BUILD)/zheevr_bv.o $(BUILD)/zheevr_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zheevx_bv: $(BUILD)/test_zheevx_bv.o $(BUILD)/zheevx_bv.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zheevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zheevx_bv.o $(BUILD)/zheevx_bv.o $(BUILD)/zheevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegv_bv: $(BUILD)/test_zhegv_bv.o $(BUILD)/zhegv_bv.o $(BUILD)/zhegv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegv_bv.o $(BUILD)/zhegv_bv.o $(BUILD)/zhegv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvd_bv: $(BUILD)/test_zhegvd_bv.o $(BUILD)/zhegvd_bv.o $(BUILD)/zhegvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvd_bv.o $(BUILD)/zhegvd_bv.o $(BUILD)/zhegvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhegvx_bv: $(BUILD)/test_zhegvx_bv.o $(BUILD)/zhegvx_bv.o $(BUILD)/zhegvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhegvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhegvx_bv.o $(BUILD)/zhegvx_bv.o $(BUILD)/zhegvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhesv_bv: $(BUILD)/test_zhesv_bv.o $(BUILD)/zhesv_bv.o $(BUILD)/zhesv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesv_bv.o $(BUILD)/zhesv_bv.o $(BUILD)/zhesv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhesvx_bv: $(BUILD)/test_zhesvx_bv.o $(BUILD)/zhesvx_bv.o $(BUILD)/zhesvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhesvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhesvx_bv.o $(BUILD)/zhesvx_bv.o $(BUILD)/zhesvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpev_bv: $(BUILD)/test_zhpev_bv.o $(BUILD)/zhpev_bv.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpev_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpev_bv.o $(BUILD)/zhpev_bv.o $(BUILD)/zhpev_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpevd_bv: $(BUILD)/test_zhpevd_bv.o $(BUILD)/zhpevd_bv.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevd_bv.o $(BUILD)/zhpevd_bv.o $(BUILD)/zhpevd_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpevx_bv: $(BUILD)/test_zhpevx_bv.o $(BUILD)/zhpevx_bv.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpevx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpevx_bv.o $(BUILD)/zhpevx_bv.o $(BUILD)/zhpevx_b.o $(BUILD)/zhemm_eig_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgv_bv: $(BUILD)/test_zhpgv_bv.o $(BUILD)/zhpgv_bv.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgv_bv.o $(BUILD)/zhpgv_bv.o $(BUILD)/zhpgv_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgvd_bv: $(BUILD)/test_zhpgvd_bv.o $(BUILD)/zhpgvd_bv.o $(BUILD)/zhpgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvd_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvd_bv.o $(BUILD)/zhpgvd_bv.o $(BUILD)/zhpgvd_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpgvx_bv: $(BUILD)/test_zhpgvx_bv.o $(BUILD)/zhpgvx_bv.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpgvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpgvx_bv.o $(BUILD)/zhpgvx_bv.o $(BUILD)/zhpgvx_b.o $(BUILD)/zhemm_eig_gen_b_core.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpsv_bv: $(BUILD)/test_zhpsv_bv.o $(BUILD)/zhpsv_bv.o $(BUILD)/zhpsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsv_bv.o $(BUILD)/zhpsv_bv.o $(BUILD)/zhpsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zhpsvx_bv: $(BUILD)/test_zhpsvx_bv.o $(BUILD)/zhpsvx_bv.o $(BUILD)/zhpsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zhpsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zhpsvx_bv.o $(BUILD)/zhpsvx_bv.o $(BUILD)/zhpsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpbsv_bv: $(BUILD)/test_zpbsv_bv.o $(BUILD)/zpbsv_bv.o $(BUILD)/zpbsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsv_bv.o $(BUILD)/zpbsv_bv.o $(BUILD)/zpbsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpbsvx_bv: $(BUILD)/test_zpbsvx_bv.o $(BUILD)/zpbsvx_bv.o $(BUILD)/zpbsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpbsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpbsvx_bv.o $(BUILD)/zpbsvx_bv.o $(BUILD)/zpbsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zposv_bv: $(BUILD)/test_zposv_bv.o $(BUILD)/zposv_bv.o $(BUILD)/zposv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zposv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zposv_bv.o $(BUILD)/zposv_bv.o $(BUILD)/zposv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zposvx_bv: $(BUILD)/test_zposvx_bv.o $(BUILD)/zposvx_bv.o $(BUILD)/zposvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zposvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zposvx_bv.o $(BUILD)/zposvx_bv.o $(BUILD)/zposvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotrf_bv: $(BUILD)/test_zpotrf_bv.o $(BUILD)/zpotrf_bv.o $(BUILD)/zpotrf_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrf_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrf_bv.o $(BUILD)/zpotrf_bv.o $(BUILD)/zpotrf_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotri_bv: $(BUILD)/test_zpotri_bv.o $(BUILD)/zpotri_bv.o $(BUILD)/zpotri_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotri_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotri_bv.o $(BUILD)/zpotri_bv.o $(BUILD)/zpotri_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zpotrs_bv: $(BUILD)/test_zpotrs_bv.o $(BUILD)/zpotrs_bv.o $(BUILD)/zpotrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zpotrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zpotrs_bv.o $(BUILD)/zpotrs_bv.o $(BUILD)/zpotrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zppsv_bv: $(BUILD)/test_zppsv_bv.o $(BUILD)/zppsv_bv.o $(BUILD)/zppsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsv_bv.o $(BUILD)/zppsv_bv.o $(BUILD)/zppsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zppsvx_bv: $(BUILD)/test_zppsvx_bv.o $(BUILD)/zppsvx_bv.o $(BUILD)/zppsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zppsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zppsvx_bv.o $(BUILD)/zppsvx_bv.o $(BUILD)/zppsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zptsv_bv: $(BUILD)/test_zptsv_bv.o $(BUILD)/zptsv_bv.o $(BUILD)/zptsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsv_bv.o $(BUILD)/zptsv_bv.o $(BUILD)/zptsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zptsvx_bv: $(BUILD)/test_zptsvx_bv.o $(BUILD)/zptsvx_bv.o $(BUILD)/zptsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zptsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zptsvx_bv.o $(BUILD)/zptsvx_bv.o $(BUILD)/zptsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zspsv_bv: $(BUILD)/test_zspsv_bv.o $(BUILD)/zspsv_bv.o $(BUILD)/zspsv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsv_bv.o $(BUILD)/zspsv_bv.o $(BUILD)/zspsv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zspsvx_bv: $(BUILD)/test_zspsvx_bv.o $(BUILD)/zspsvx_bv.o $(BUILD)/zspsvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zspsvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zspsvx_bv.o $(BUILD)/zspsvx_bv.o $(BUILD)/zspsvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zsysv_bv: $(BUILD)/test_zsysv_bv.o $(BUILD)/zsysv_bv.o $(BUILD)/zsysv_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysv_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysv_bv.o $(BUILD)/zsysv_bv.o $(BUILD)/zsysv_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_zsysvx_bv: $(BUILD)/test_zsysvx_bv.o $(BUILD)/zsysvx_bv.o $(BUILD)/zsysvx_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_zsysvx_bv $(COMMON_TEST_OBJ) $(BUILD)/test_zsysvx_bv.o $(BUILD)/zsysvx_bv.o $(BUILD)/zsysvx_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-$(BUILD)/test_ztrtrs_bv: $(BUILD)/test_ztrtrs_bv.o $(BUILD)/ztrtrs_bv.o $(BUILD)/ztrtrs_b.o $(COMMON_TEST_OBJ) | $(BUILD)
-	$(FC) $(FFLAGS) -o $(BUILD)/test_ztrtrs_bv $(COMMON_TEST_OBJ) $(BUILD)/test_ztrtrs_bv.o $(BUILD)/ztrtrs_bv.o $(BUILD)/ztrtrs_b.o $(LAPACK_LIBS) $(LDFLAGS) $(LDLIBS)
-
-ALL_TARGETS := $(BUILD)/test_cgbsv_d $(BUILD)/test_cgbsv_dv $(BUILD)/test_cgbsvx_d $(BUILD)/test_cgbsvx_dv $(BUILD)/test_cgees_d $(BUILD)/test_cgees_dv $(BUILD)/test_cgeesx_d $(BUILD)/test_cgeesx_dv $(BUILD)/test_cgeev_d $(BUILD)/test_cgeev_dv $(BUILD)/test_cgeevx_d $(BUILD)/test_cgeevx_dv $(BUILD)/test_cgesdd_d $(BUILD)/test_cgesdd_dv $(BUILD)/test_cgesv_d $(BUILD)/test_cgesv_dv $(BUILD)/test_cgesvd_d $(BUILD)/test_cgesvd_dv $(BUILD)/test_cgesvx_d $(BUILD)/test_cgesvx_dv $(BUILD)/test_cgetrf_d $(BUILD)/test_cgetrf_dv $(BUILD)/test_cgetri_d $(BUILD)/test_cgetri_dv $(BUILD)/test_cgetrs_d $(BUILD)/test_cgetrs_dv $(BUILD)/test_cggev_d $(BUILD)/test_cggev_dv $(BUILD)/test_cggev3_d $(BUILD)/test_cggev3_dv $(BUILD)/test_cggevx_d $(BUILD)/test_cggevx_dv $(BUILD)/test_cgtsv_d $(BUILD)/test_cgtsv_dv $(BUILD)/test_cgtsvx_d $(BUILD)/test_cgtsvx_dv $(BUILD)/test_chbev_d $(BUILD)/test_chbev_dv $(BUILD)/test_chbevd_d $(BUILD)/test_chbevd_dv $(BUILD)/test_chbevx_d $(BUILD)/test_chbevx_dv $(BUILD)/test_chbgv_d $(BUILD)/test_chbgv_dv $(BUILD)/test_chbgvd_d $(BUILD)/test_chbgvd_dv $(BUILD)/test_chbgvx_d $(BUILD)/test_chbgvx_dv $(BUILD)/test_cheev_d $(BUILD)/test_cheev_dv $(BUILD)/test_cheevd_d $(BUILD)/test_cheevd_dv $(BUILD)/test_cheevr_d $(BUILD)/test_cheevr_dv $(BUILD)/test_cheevx_d $(BUILD)/test_cheevx_dv $(BUILD)/test_chegv_d $(BUILD)/test_chegv_dv $(BUILD)/test_chegvd_d $(BUILD)/test_chegvd_dv $(BUILD)/test_chegvx_d $(BUILD)/test_chegvx_dv $(BUILD)/test_chesv_d $(BUILD)/test_chesv_dv $(BUILD)/test_chesvx_d $(BUILD)/test_chesvx_dv $(BUILD)/test_chpev_d $(BUILD)/test_chpev_dv $(BUILD)/test_chpevd_d $(BUILD)/test_chpevd_dv $(BUILD)/test_chpevx_d $(BUILD)/test_chpevx_dv $(BUILD)/test_chpgv_d $(BUILD)/test_chpgv_dv $(BUILD)/test_chpgvd_d $(BUILD)/test_chpgvd_dv $(BUILD)/test_chpgvx_d $(BUILD)/test_chpgvx_dv $(BUILD)/test_chpsv_d $(BUILD)/test_chpsv_dv $(BUILD)/test_chpsvx_d $(BUILD)/test_chpsvx_dv $(BUILD)/test_cpbsv_d $(BUILD)/test_cpbsv_dv $(BUILD)/test_cpbsvx_d $(BUILD)/test_cpbsvx_dv $(BUILD)/test_cposv_d $(BUILD)/test_cposv_dv $(BUILD)/test_cposvx_d $(BUILD)/test_cposvx_dv $(BUILD)/test_cpotrf_d $(BUILD)/test_cpotrf_dv $(BUILD)/test_cpotri_d $(BUILD)/test_cpotri_dv $(BUILD)/test_cpotrs_d $(BUILD)/test_cpotrs_dv $(BUILD)/test_cppsv_d $(BUILD)/test_cppsv_dv $(BUILD)/test_cppsvx_d $(BUILD)/test_cppsvx_dv $(BUILD)/test_cptsv_d $(BUILD)/test_cptsv_dv $(BUILD)/test_cptsvx_d $(BUILD)/test_cptsvx_dv $(BUILD)/test_cspsv_d $(BUILD)/test_cspsv_dv $(BUILD)/test_cspsvx_d $(BUILD)/test_cspsvx_dv $(BUILD)/test_csysv_d $(BUILD)/test_csysv_dv $(BUILD)/test_csysvx_d $(BUILD)/test_csysvx_dv $(BUILD)/test_ctrtrs_d $(BUILD)/test_ctrtrs_dv $(BUILD)/test_dgbsv_d $(BUILD)/test_dgbsv_dv $(BUILD)/test_dgbsvx_d $(BUILD)/test_dgbsvx_dv $(BUILD)/test_dgees_d $(BUILD)/test_dgees_dv $(BUILD)/test_dgeesx_d $(BUILD)/test_dgeesx_dv $(BUILD)/test_dgeev_d $(BUILD)/test_dgeev_dv $(BUILD)/test_dgeevx_d $(BUILD)/test_dgeevx_dv $(BUILD)/test_dgesdd_d $(BUILD)/test_dgesdd_dv $(BUILD)/test_dgesv_d $(BUILD)/test_dgesv_dv $(BUILD)/test_dgesvd_d $(BUILD)/test_dgesvd_dv $(BUILD)/test_dgesvx_d $(BUILD)/test_dgesvx_dv $(BUILD)/test_dgetrf_d $(BUILD)/test_dgetrf_dv $(BUILD)/test_dgetri_d $(BUILD)/test_dgetri_dv $(BUILD)/test_dgetrs_d $(BUILD)/test_dgetrs_dv $(BUILD)/test_dggev_d $(BUILD)/test_dggev_dv $(BUILD)/test_dggev3_d $(BUILD)/test_dggev3_dv $(BUILD)/test_dggevx_d $(BUILD)/test_dggevx_dv $(BUILD)/test_dgtsv_d $(BUILD)/test_dgtsv_dv $(BUILD)/test_dgtsvx_d $(BUILD)/test_dgtsvx_dv $(BUILD)/test_dpbsv_d $(BUILD)/test_dpbsv_dv $(BUILD)/test_dpbsvx_d $(BUILD)/test_dpbsvx_dv $(BUILD)/test_dposv_d $(BUILD)/test_dposv_dv $(BUILD)/test_dposvx_d $(BUILD)/test_dposvx_dv $(BUILD)/test_dpotrf_d $(BUILD)/test_dpotrf_dv $(BUILD)/test_dpotri_d $(BUILD)/test_dpotri_dv $(BUILD)/test_dpotrs_d $(BUILD)/test_dpotrs_dv $(BUILD)/test_dppsv_d $(BUILD)/test_dppsv_dv $(BUILD)/test_dppsvx_d $(BUILD)/test_dppsvx_dv $(BUILD)/test_dpteqr_d $(BUILD)/test_dpteqr_dv $(BUILD)/test_dptsv_d $(BUILD)/test_dptsv_dv $(BUILD)/test_dptsvx_d $(BUILD)/test_dptsvx_dv $(BUILD)/test_dsbev_d $(BUILD)/test_dsbev_dv $(BUILD)/test_dsbevd_d $(BUILD)/test_dsbevd_dv $(BUILD)/test_dsbevx_d $(BUILD)/test_dsbevx_dv $(BUILD)/test_dsbgv_d $(BUILD)/test_dsbgv_dv $(BUILD)/test_dsbgvd_d $(BUILD)/test_dsbgvd_dv $(BUILD)/test_dsbgvx_d $(BUILD)/test_dsbgvx_dv $(BUILD)/test_dspev_d $(BUILD)/test_dspev_dv $(BUILD)/test_dspevd_d $(BUILD)/test_dspevd_dv $(BUILD)/test_dspevx_d $(BUILD)/test_dspevx_dv $(BUILD)/test_dspgv_d $(BUILD)/test_dspgv_dv $(BUILD)/test_dspgvd_d $(BUILD)/test_dspgvd_dv $(BUILD)/test_dspgvx_d $(BUILD)/test_dspgvx_dv $(BUILD)/test_dspsv_d $(BUILD)/test_dspsv_dv $(BUILD)/test_dspsvx_d $(BUILD)/test_dspsvx_dv $(BUILD)/test_dstebz_d $(BUILD)/test_dstebz_dv $(BUILD)/test_dstedc_d $(BUILD)/test_dstedc_dv $(BUILD)/test_dstegr_d $(BUILD)/test_dstegr_dv $(BUILD)/test_dstein_d $(BUILD)/test_dstein_dv $(BUILD)/test_dstemr_d $(BUILD)/test_dstemr_dv $(BUILD)/test_dsteqr_d $(BUILD)/test_dsteqr_dv $(BUILD)/test_dsterf_d $(BUILD)/test_dsterf_dv $(BUILD)/test_dstev_d $(BUILD)/test_dstev_dv $(BUILD)/test_dstevd_d $(BUILD)/test_dstevd_dv $(BUILD)/test_dstevx_d $(BUILD)/test_dstevx_dv $(BUILD)/test_dsyev_d $(BUILD)/test_dsyev_dv $(BUILD)/test_dsyevd_d $(BUILD)/test_dsyevd_dv $(BUILD)/test_dsyevr_d $(BUILD)/test_dsyevr_dv $(BUILD)/test_dsyevx_d $(BUILD)/test_dsyevx_dv $(BUILD)/test_dsygv_d $(BUILD)/test_dsygv_dv $(BUILD)/test_dsygvd_d $(BUILD)/test_dsygvd_dv $(BUILD)/test_dsygvx_d $(BUILD)/test_dsygvx_dv $(BUILD)/test_dsysv_d $(BUILD)/test_dsysv_dv $(BUILD)/test_dsysvx_d $(BUILD)/test_dsysvx_dv $(BUILD)/test_dsytrf_d $(BUILD)/test_dsytrf_dv $(BUILD)/test_dsytri_d $(BUILD)/test_dsytri_dv $(BUILD)/test_dtrtrs_d $(BUILD)/test_dtrtrs_dv $(BUILD)/test_sgbsv_d $(BUILD)/test_sgbsv_dv $(BUILD)/test_sgbsvx_d $(BUILD)/test_sgbsvx_dv $(BUILD)/test_sgees_d $(BUILD)/test_sgees_dv $(BUILD)/test_sgeesx_d $(BUILD)/test_sgeesx_dv $(BUILD)/test_sgeev_d $(BUILD)/test_sgeev_dv $(BUILD)/test_sgeevx_d $(BUILD)/test_sgeevx_dv $(BUILD)/test_sgesdd_d $(BUILD)/test_sgesdd_dv $(BUILD)/test_sgesv_d $(BUILD)/test_sgesv_dv $(BUILD)/test_sgesvd_d $(BUILD)/test_sgesvd_dv $(BUILD)/test_sgesvx_d $(BUILD)/test_sgesvx_dv $(BUILD)/test_sgetrf_d $(BUILD)/test_sgetrf_dv $(BUILD)/test_sgetri_d $(BUILD)/test_sgetri_dv $(BUILD)/test_sgetrs_d $(BUILD)/test_sgetrs_dv $(BUILD)/test_sggev_d $(BUILD)/test_sggev_dv $(BUILD)/test_sggev3_d $(BUILD)/test_sggev3_dv $(BUILD)/test_sggevx_d $(BUILD)/test_sggevx_dv $(BUILD)/test_sgtsv_d $(BUILD)/test_sgtsv_dv $(BUILD)/test_sgtsvx_d $(BUILD)/test_sgtsvx_dv $(BUILD)/test_spbsv_d $(BUILD)/test_spbsv_dv $(BUILD)/test_spbsvx_d $(BUILD)/test_spbsvx_dv $(BUILD)/test_sposv_d $(BUILD)/test_sposv_dv $(BUILD)/test_sposvx_d $(BUILD)/test_sposvx_dv $(BUILD)/test_spotrf_d $(BUILD)/test_spotrf_dv $(BUILD)/test_spotri_d $(BUILD)/test_spotri_dv $(BUILD)/test_spotrs_d $(BUILD)/test_spotrs_dv $(BUILD)/test_sppsv_d $(BUILD)/test_sppsv_dv $(BUILD)/test_sppsvx_d $(BUILD)/test_sppsvx_dv $(BUILD)/test_spteqr_d $(BUILD)/test_spteqr_dv $(BUILD)/test_sptsv_d $(BUILD)/test_sptsv_dv $(BUILD)/test_sptsvx_d $(BUILD)/test_sptsvx_dv $(BUILD)/test_ssbev_d $(BUILD)/test_ssbev_dv $(BUILD)/test_ssbevd_d $(BUILD)/test_ssbevd_dv $(BUILD)/test_ssbevx_d $(BUILD)/test_ssbevx_dv $(BUILD)/test_ssbgv_d $(BUILD)/test_ssbgv_dv $(BUILD)/test_ssbgvd_d $(BUILD)/test_ssbgvd_dv $(BUILD)/test_ssbgvx_d $(BUILD)/test_ssbgvx_dv $(BUILD)/test_sspev_d $(BUILD)/test_sspev_dv $(BUILD)/test_sspevd_d $(BUILD)/test_sspevd_dv $(BUILD)/test_sspevx_d $(BUILD)/test_sspevx_dv $(BUILD)/test_sspgv_d $(BUILD)/test_sspgv_dv $(BUILD)/test_sspgvd_d $(BUILD)/test_sspgvd_dv $(BUILD)/test_sspgvx_d $(BUILD)/test_sspgvx_dv $(BUILD)/test_sspsv_d $(BUILD)/test_sspsv_dv $(BUILD)/test_sspsvx_d $(BUILD)/test_sspsvx_dv $(BUILD)/test_sstebz_d $(BUILD)/test_sstebz_dv $(BUILD)/test_sstedc_d $(BUILD)/test_sstedc_dv $(BUILD)/test_sstegr_d $(BUILD)/test_sstegr_dv $(BUILD)/test_sstein_d $(BUILD)/test_sstein_dv $(BUILD)/test_sstemr_d $(BUILD)/test_sstemr_dv $(BUILD)/test_ssteqr_d $(BUILD)/test_ssteqr_dv $(BUILD)/test_ssterf_d $(BUILD)/test_ssterf_dv $(BUILD)/test_sstev_d $(BUILD)/test_sstev_dv $(BUILD)/test_sstevd_d $(BUILD)/test_sstevd_dv $(BUILD)/test_sstevx_d $(BUILD)/test_sstevx_dv $(BUILD)/test_ssyev_d $(BUILD)/test_ssyev_dv $(BUILD)/test_ssyevd_d $(BUILD)/test_ssyevd_dv $(BUILD)/test_ssyevr_d $(BUILD)/test_ssyevr_dv $(BUILD)/test_ssyevx_d $(BUILD)/test_ssyevx_dv $(BUILD)/test_ssygv_d $(BUILD)/test_ssygv_dv $(BUILD)/test_ssygvd_d $(BUILD)/test_ssygvd_dv $(BUILD)/test_ssygvx_d $(BUILD)/test_ssygvx_dv $(BUILD)/test_ssysv_d $(BUILD)/test_ssysv_dv $(BUILD)/test_ssysvx_d $(BUILD)/test_ssysvx_dv $(BUILD)/test_strtrs_d $(BUILD)/test_strtrs_dv $(BUILD)/test_zgbsv_d $(BUILD)/test_zgbsv_dv $(BUILD)/test_zgbsvx_d $(BUILD)/test_zgbsvx_dv $(BUILD)/test_zgees_d $(BUILD)/test_zgees_dv $(BUILD)/test_zgeesx_d $(BUILD)/test_zgeesx_dv $(BUILD)/test_zgeev_d $(BUILD)/test_zgeev_dv $(BUILD)/test_zgeevx_d $(BUILD)/test_zgeevx_dv $(BUILD)/test_zgesdd_d $(BUILD)/test_zgesdd_dv $(BUILD)/test_zgesv_d $(BUILD)/test_zgesv_dv $(BUILD)/test_zgesvd_d $(BUILD)/test_zgesvd_dv $(BUILD)/test_zgesvx_d $(BUILD)/test_zgesvx_dv $(BUILD)/test_zgetrf_d $(BUILD)/test_zgetrf_dv $(BUILD)/test_zgetri_d $(BUILD)/test_zgetri_dv $(BUILD)/test_zgetrs_d $(BUILD)/test_zgetrs_dv $(BUILD)/test_zggev_d $(BUILD)/test_zggev_dv $(BUILD)/test_zggev3_d $(BUILD)/test_zggev3_dv $(BUILD)/test_zggevx_d $(BUILD)/test_zggevx_dv $(BUILD)/test_zgtsv_d $(BUILD)/test_zgtsv_dv $(BUILD)/test_zgtsvx_d $(BUILD)/test_zgtsvx_dv $(BUILD)/test_zhbev_d $(BUILD)/test_zhbev_dv $(BUILD)/test_zhbevd_d $(BUILD)/test_zhbevd_dv $(BUILD)/test_zhbevx_d $(BUILD)/test_zhbevx_dv $(BUILD)/test_zhbgv_d $(BUILD)/test_zhbgv_dv $(BUILD)/test_zhbgvd_d $(BUILD)/test_zhbgvd_dv $(BUILD)/test_zhbgvx_d $(BUILD)/test_zhbgvx_dv $(BUILD)/test_zheev_d $(BUILD)/test_zheev_dv $(BUILD)/test_zheevd_d $(BUILD)/test_zheevd_dv $(BUILD)/test_zheevr_d $(BUILD)/test_zheevr_dv $(BUILD)/test_zheevx_d $(BUILD)/test_zheevx_dv $(BUILD)/test_zhegv_d $(BUILD)/test_zhegv_dv $(BUILD)/test_zhegvd_d $(BUILD)/test_zhegvd_dv $(BUILD)/test_zhegvx_d $(BUILD)/test_zhegvx_dv $(BUILD)/test_zhesv_d $(BUILD)/test_zhesv_dv $(BUILD)/test_zhesvx_d $(BUILD)/test_zhesvx_dv $(BUILD)/test_zhpev_d $(BUILD)/test_zhpev_dv $(BUILD)/test_zhpevd_d $(BUILD)/test_zhpevd_dv $(BUILD)/test_zhpevx_d $(BUILD)/test_zhpevx_dv $(BUILD)/test_zhpgv_d $(BUILD)/test_zhpgv_dv $(BUILD)/test_zhpgvd_d $(BUILD)/test_zhpgvd_dv $(BUILD)/test_zhpgvx_d $(BUILD)/test_zhpgvx_dv $(BUILD)/test_zhpsv_d $(BUILD)/test_zhpsv_dv $(BUILD)/test_zhpsvx_d $(BUILD)/test_zhpsvx_dv $(BUILD)/test_zpbsv_d $(BUILD)/test_zpbsv_dv $(BUILD)/test_zpbsvx_d $(BUILD)/test_zpbsvx_dv $(BUILD)/test_zposv_d $(BUILD)/test_zposv_dv $(BUILD)/test_zposvx_d $(BUILD)/test_zposvx_dv $(BUILD)/test_zpotrf_d $(BUILD)/test_zpotrf_dv $(BUILD)/test_zpotri_d $(BUILD)/test_zpotri_dv $(BUILD)/test_zpotrs_d $(BUILD)/test_zpotrs_dv $(BUILD)/test_zppsv_d $(BUILD)/test_zppsv_dv $(BUILD)/test_zppsvx_d $(BUILD)/test_zppsvx_dv $(BUILD)/test_zptsv_d $(BUILD)/test_zptsv_dv $(BUILD)/test_zptsvx_d $(BUILD)/test_zptsvx_dv $(BUILD)/test_zspsv_d $(BUILD)/test_zspsv_dv $(BUILD)/test_zspsvx_d $(BUILD)/test_zspsvx_dv $(BUILD)/test_zsysv_d $(BUILD)/test_zsysv_dv $(BUILD)/test_zsysvx_d $(BUILD)/test_zsysvx_dv $(BUILD)/test_ztrtrs_d $(BUILD)/test_ztrtrs_dv $(BUILD)/test_cgbsv_b $(BUILD)/test_cgbsvx_b $(BUILD)/test_cgees_b $(BUILD)/test_cgeesx_b $(BUILD)/test_cgeev_b $(BUILD)/test_cgeevx_b $(BUILD)/test_cgesdd_b $(BUILD)/test_cgesv_b $(BUILD)/test_cgesvd_b $(BUILD)/test_cgesvx_b $(BUILD)/test_cgetrf_b $(BUILD)/test_cgetri_b $(BUILD)/test_cgetrs_b $(BUILD)/test_cggev3_b $(BUILD)/test_cggev_b $(BUILD)/test_cggevx_b $(BUILD)/test_cgtsv_b $(BUILD)/test_cgtsvx_b $(BUILD)/test_chbev_b $(BUILD)/test_chbevd_b $(BUILD)/test_chbevx_b $(BUILD)/test_chbgv_b $(BUILD)/test_chbgvd_b $(BUILD)/test_chbgvx_b $(BUILD)/test_cheev_b $(BUILD)/test_cheevd_b $(BUILD)/test_cheevr_b $(BUILD)/test_cheevx_b $(BUILD)/test_chegv_b $(BUILD)/test_chegvd_b $(BUILD)/test_chegvx_b $(BUILD)/test_chesv_b $(BUILD)/test_chesvx_b $(BUILD)/test_chpev_b $(BUILD)/test_chpevd_b $(BUILD)/test_chpevx_b $(BUILD)/test_chpgv_b $(BUILD)/test_chpgvd_b $(BUILD)/test_chpgvx_b $(BUILD)/test_chpsv_b $(BUILD)/test_chpsvx_b $(BUILD)/test_cpbsv_b $(BUILD)/test_cpbsvx_b $(BUILD)/test_cposv_b $(BUILD)/test_cposvx_b $(BUILD)/test_cpotrf_b $(BUILD)/test_cpotri_b $(BUILD)/test_cpotrs_b $(BUILD)/test_cppsv_b $(BUILD)/test_cppsvx_b $(BUILD)/test_cptsv_b $(BUILD)/test_cptsvx_b $(BUILD)/test_cspsv_b $(BUILD)/test_cspsvx_b $(BUILD)/test_csysv_b $(BUILD)/test_csysvx_b $(BUILD)/test_ctrtrs_b $(BUILD)/test_dgbsv_b $(BUILD)/test_dgbsvx_b $(BUILD)/test_dgees_b $(BUILD)/test_dgeesx_b $(BUILD)/test_dgeev_b $(BUILD)/test_dgeevx_b $(BUILD)/test_dgesdd_b $(BUILD)/test_dgesv_b $(BUILD)/test_dgesvd_b $(BUILD)/test_dgesvx_b $(BUILD)/test_dgetrf_b $(BUILD)/test_dgetri_b $(BUILD)/test_dgetrs_b $(BUILD)/test_dggev3_b $(BUILD)/test_dggev_b $(BUILD)/test_dggevx_b $(BUILD)/test_dgtsv_b $(BUILD)/test_dgtsvx_b $(BUILD)/test_dpbsv_b $(BUILD)/test_dpbsvx_b $(BUILD)/test_dposv_b $(BUILD)/test_dposvx_b $(BUILD)/test_dpotrf_b $(BUILD)/test_dpotri_b $(BUILD)/test_dpotrs_b $(BUILD)/test_dppsv_b $(BUILD)/test_dppsvx_b $(BUILD)/test_dpteqr_b $(BUILD)/test_dptsv_b $(BUILD)/test_dptsvx_b $(BUILD)/test_dsbev_b $(BUILD)/test_dsbevd_b $(BUILD)/test_dsbevx_b $(BUILD)/test_dsbgv_b $(BUILD)/test_dsbgvd_b $(BUILD)/test_dsbgvx_b $(BUILD)/test_dspev_b $(BUILD)/test_dspevd_b $(BUILD)/test_dspevx_b $(BUILD)/test_dspgv_b $(BUILD)/test_dspgvd_b $(BUILD)/test_dspgvx_b $(BUILD)/test_dspsv_b $(BUILD)/test_dspsvx_b $(BUILD)/test_dstebz_b $(BUILD)/test_dstedc_b $(BUILD)/test_dstegr_b $(BUILD)/test_dstein_b $(BUILD)/test_dstemr_b $(BUILD)/test_dsteqr_b $(BUILD)/test_dsterf_b $(BUILD)/test_dstev_b $(BUILD)/test_dstevd_b $(BUILD)/test_dstevx_b $(BUILD)/test_dsyev_b $(BUILD)/test_dsyevd_b $(BUILD)/test_dsyevr_b $(BUILD)/test_dsyevx_b $(BUILD)/test_dsygv_b $(BUILD)/test_dsygvd_b $(BUILD)/test_dsygvx_b $(BUILD)/test_dsysv_b $(BUILD)/test_dsysvx_b $(BUILD)/test_dsytrf_b $(BUILD)/test_dsytri_b $(BUILD)/test_dtrtrs_b $(BUILD)/test_sgbsv_b $(BUILD)/test_sgbsvx_b $(BUILD)/test_sgees_b $(BUILD)/test_sgeesx_b $(BUILD)/test_sgeev_b $(BUILD)/test_sgeevx_b $(BUILD)/test_sgesdd_b $(BUILD)/test_sgesv_b $(BUILD)/test_sgesvd_b $(BUILD)/test_sgesvx_b $(BUILD)/test_sgetrf_b $(BUILD)/test_sgetri_b $(BUILD)/test_sgetrs_b $(BUILD)/test_sggev3_b $(BUILD)/test_sggev_b $(BUILD)/test_sggevx_b $(BUILD)/test_sgtsv_b $(BUILD)/test_sgtsvx_b $(BUILD)/test_spbsv_b $(BUILD)/test_spbsvx_b $(BUILD)/test_sposv_b $(BUILD)/test_sposvx_b $(BUILD)/test_spotrf_b $(BUILD)/test_spotri_b $(BUILD)/test_spotrs_b $(BUILD)/test_sppsv_b $(BUILD)/test_sppsvx_b $(BUILD)/test_spteqr_b $(BUILD)/test_sptsv_b $(BUILD)/test_sptsvx_b $(BUILD)/test_ssbev_b $(BUILD)/test_ssbevd_b $(BUILD)/test_ssbevx_b $(BUILD)/test_ssbgv_b $(BUILD)/test_ssbgvd_b $(BUILD)/test_ssbgvx_b $(BUILD)/test_sspev_b $(BUILD)/test_sspevd_b $(BUILD)/test_sspevx_b $(BUILD)/test_sspgv_b $(BUILD)/test_sspgvd_b $(BUILD)/test_sspgvx_b $(BUILD)/test_sspsv_b $(BUILD)/test_sspsvx_b $(BUILD)/test_sstebz_b $(BUILD)/test_sstedc_b $(BUILD)/test_sstegr_b $(BUILD)/test_sstein_b $(BUILD)/test_sstemr_b $(BUILD)/test_ssteqr_b $(BUILD)/test_ssterf_b $(BUILD)/test_sstev_b $(BUILD)/test_sstevd_b $(BUILD)/test_sstevx_b $(BUILD)/test_ssyev_b $(BUILD)/test_ssyevd_b $(BUILD)/test_ssyevr_b $(BUILD)/test_ssyevx_b $(BUILD)/test_ssygv_b $(BUILD)/test_ssygvd_b $(BUILD)/test_ssygvx_b $(BUILD)/test_ssysv_b $(BUILD)/test_ssysvx_b $(BUILD)/test_strtrs_b $(BUILD)/test_zgbsv_b $(BUILD)/test_zgbsvx_b $(BUILD)/test_zgees_b $(BUILD)/test_zgeesx_b $(BUILD)/test_zgeev_b $(BUILD)/test_zgeevx_b $(BUILD)/test_zgesdd_b $(BUILD)/test_zgesv_b $(BUILD)/test_zgesvd_b $(BUILD)/test_zgesvx_b $(BUILD)/test_zgetrf_b $(BUILD)/test_zgetri_b $(BUILD)/test_zgetrs_b $(BUILD)/test_zggev3_b $(BUILD)/test_zggev_b $(BUILD)/test_zggevx_b $(BUILD)/test_zgtsv_b $(BUILD)/test_zgtsvx_b $(BUILD)/test_zhbev_b $(BUILD)/test_zhbevd_b $(BUILD)/test_zhbevx_b $(BUILD)/test_zhbgv_b $(BUILD)/test_zhbgvd_b $(BUILD)/test_zhbgvx_b $(BUILD)/test_zheev_b $(BUILD)/test_zheevd_b $(BUILD)/test_zheevr_b $(BUILD)/test_zheevx_b $(BUILD)/test_zhegv_b $(BUILD)/test_zhegvd_b $(BUILD)/test_zhegvx_b $(BUILD)/test_zhesv_b $(BUILD)/test_zhesvx_b $(BUILD)/test_zhpev_b $(BUILD)/test_zhpevd_b $(BUILD)/test_zhpevx_b $(BUILD)/test_zhpgv_b $(BUILD)/test_zhpgvd_b $(BUILD)/test_zhpgvx_b $(BUILD)/test_zhpsv_b $(BUILD)/test_zhpsvx_b $(BUILD)/test_zpbsv_b $(BUILD)/test_zpbsvx_b $(BUILD)/test_zposv_b $(BUILD)/test_zposvx_b $(BUILD)/test_zpotrf_b $(BUILD)/test_zpotri_b $(BUILD)/test_zpotrs_b $(BUILD)/test_zppsv_b $(BUILD)/test_zppsvx_b $(BUILD)/test_zptsv_b $(BUILD)/test_zptsvx_b $(BUILD)/test_zspsv_b $(BUILD)/test_zspsvx_b $(BUILD)/test_zsysv_b $(BUILD)/test_zsysvx_b $(BUILD)/test_ztrtrs_b $(BUILD)/test_cgbsv_bv $(BUILD)/test_cgbsvx_bv $(BUILD)/test_cgees_bv $(BUILD)/test_cgeesx_bv $(BUILD)/test_cgeev_bv $(BUILD)/test_cgeevx_bv $(BUILD)/test_cgesdd_bv $(BUILD)/test_cgesv_bv $(BUILD)/test_cgesvd_bv $(BUILD)/test_cgesvx_bv $(BUILD)/test_cgetrf_bv $(BUILD)/test_cgetri_bv $(BUILD)/test_cgetrs_bv $(BUILD)/test_cggev3_bv $(BUILD)/test_cggev_bv $(BUILD)/test_cggevx_bv $(BUILD)/test_cgtsv_bv $(BUILD)/test_cgtsvx_bv $(BUILD)/test_chbev_bv $(BUILD)/test_chbevd_bv $(BUILD)/test_chbevx_bv $(BUILD)/test_chbgv_bv $(BUILD)/test_chbgvd_bv $(BUILD)/test_chbgvx_bv $(BUILD)/test_cheev_bv $(BUILD)/test_cheevd_bv $(BUILD)/test_cheevr_bv $(BUILD)/test_cheevx_bv $(BUILD)/test_chegv_bv $(BUILD)/test_chegvd_bv $(BUILD)/test_chegvx_bv $(BUILD)/test_chesv_bv $(BUILD)/test_chesvx_bv $(BUILD)/test_chpev_bv $(BUILD)/test_chpevd_bv $(BUILD)/test_chpevx_bv $(BUILD)/test_chpgv_bv $(BUILD)/test_chpgvd_bv $(BUILD)/test_chpgvx_bv $(BUILD)/test_chpsv_bv $(BUILD)/test_chpsvx_bv $(BUILD)/test_cpbsv_bv $(BUILD)/test_cpbsvx_bv $(BUILD)/test_cposv_bv $(BUILD)/test_cposvx_bv $(BUILD)/test_cpotrf_bv $(BUILD)/test_cpotri_bv $(BUILD)/test_cpotrs_bv $(BUILD)/test_cppsv_bv $(BUILD)/test_cppsvx_bv $(BUILD)/test_cptsv_bv $(BUILD)/test_cptsvx_bv $(BUILD)/test_cspsv_bv $(BUILD)/test_cspsvx_bv $(BUILD)/test_csysv_bv $(BUILD)/test_csysvx_bv $(BUILD)/test_ctrtrs_bv $(BUILD)/test_dgbsv_bv $(BUILD)/test_dgbsvx_bv $(BUILD)/test_dgees_bv $(BUILD)/test_dgeesx_bv $(BUILD)/test_dgeev_bv $(BUILD)/test_dgeevx_bv $(BUILD)/test_dgesdd_bv $(BUILD)/test_dgesv_bv $(BUILD)/test_dgesvd_bv $(BUILD)/test_dgesvx_bv $(BUILD)/test_dgetrf_bv $(BUILD)/test_dgetri_bv $(BUILD)/test_dgetrs_bv $(BUILD)/test_dggev3_bv $(BUILD)/test_dggev_bv $(BUILD)/test_dggevx_bv $(BUILD)/test_dgtsv_bv $(BUILD)/test_dgtsvx_bv $(BUILD)/test_dpbsv_bv $(BUILD)/test_dpbsvx_bv $(BUILD)/test_dposv_bv $(BUILD)/test_dposvx_bv $(BUILD)/test_dpotrf_bv $(BUILD)/test_dpotri_bv $(BUILD)/test_dpotrs_bv $(BUILD)/test_dppsv_bv $(BUILD)/test_dppsvx_bv $(BUILD)/test_dpteqr_bv $(BUILD)/test_dptsv_bv $(BUILD)/test_dptsvx_bv $(BUILD)/test_dsbev_bv $(BUILD)/test_dsbevd_bv $(BUILD)/test_dsbevx_bv $(BUILD)/test_dsbgv_bv $(BUILD)/test_dsbgvd_bv $(BUILD)/test_dsbgvx_bv $(BUILD)/test_dspev_bv $(BUILD)/test_dspevd_bv $(BUILD)/test_dspevx_bv $(BUILD)/test_dspgv_bv $(BUILD)/test_dspgvd_bv $(BUILD)/test_dspgvx_bv $(BUILD)/test_dspsv_bv $(BUILD)/test_dspsvx_bv $(BUILD)/test_dstebz_bv $(BUILD)/test_dstedc_bv $(BUILD)/test_dstegr_bv $(BUILD)/test_dstein_bv $(BUILD)/test_dstemr_bv $(BUILD)/test_dsteqr_bv $(BUILD)/test_dsterf_bv $(BUILD)/test_dstev_bv $(BUILD)/test_dstevd_bv $(BUILD)/test_dstevx_bv $(BUILD)/test_dsyev_bv $(BUILD)/test_dsyevd_bv $(BUILD)/test_dsyevr_bv $(BUILD)/test_dsyevx_bv $(BUILD)/test_dsygv_bv $(BUILD)/test_dsygvd_bv $(BUILD)/test_dsygvx_bv $(BUILD)/test_dsysv_bv $(BUILD)/test_dsysvx_bv $(BUILD)/test_dsytrf_bv $(BUILD)/test_dsytri_bv $(BUILD)/test_dtrtrs_bv $(BUILD)/test_sgbsv_bv $(BUILD)/test_sgbsvx_bv $(BUILD)/test_sgees_bv $(BUILD)/test_sgeesx_bv $(BUILD)/test_sgeev_bv $(BUILD)/test_sgeevx_bv $(BUILD)/test_sgesdd_bv $(BUILD)/test_sgesv_bv $(BUILD)/test_sgesvd_bv $(BUILD)/test_sgesvx_bv $(BUILD)/test_sgetrf_bv $(BUILD)/test_sgetri_bv $(BUILD)/test_sgetrs_bv $(BUILD)/test_sggev3_bv $(BUILD)/test_sggev_bv $(BUILD)/test_sggevx_bv $(BUILD)/test_sgtsv_bv $(BUILD)/test_sgtsvx_bv $(BUILD)/test_spbsv_bv $(BUILD)/test_spbsvx_bv $(BUILD)/test_sposv_bv $(BUILD)/test_sposvx_bv $(BUILD)/test_spotrf_bv $(BUILD)/test_spotri_bv $(BUILD)/test_spotrs_bv $(BUILD)/test_sppsv_bv $(BUILD)/test_sppsvx_bv $(BUILD)/test_spteqr_bv $(BUILD)/test_sptsv_bv $(BUILD)/test_sptsvx_bv $(BUILD)/test_ssbev_bv $(BUILD)/test_ssbevd_bv $(BUILD)/test_ssbevx_bv $(BUILD)/test_ssbgv_bv $(BUILD)/test_ssbgvd_bv $(BUILD)/test_ssbgvx_bv $(BUILD)/test_sspev_bv $(BUILD)/test_sspevd_bv $(BUILD)/test_sspevx_bv $(BUILD)/test_sspgv_bv $(BUILD)/test_sspgvd_bv $(BUILD)/test_sspgvx_bv $(BUILD)/test_sspsv_bv $(BUILD)/test_sspsvx_bv $(BUILD)/test_sstebz_bv $(BUILD)/test_sstedc_bv $(BUILD)/test_sstegr_bv $(BUILD)/test_sstein_bv $(BUILD)/test_sstemr_bv $(BUILD)/test_ssteqr_bv $(BUILD)/test_ssterf_bv $(BUILD)/test_sstev_bv $(BUILD)/test_sstevd_bv $(BUILD)/test_sstevx_bv $(BUILD)/test_ssyev_bv $(BUILD)/test_ssyevd_bv $(BUILD)/test_ssyevr_bv $(BUILD)/test_ssyevx_bv $(BUILD)/test_ssygv_bv $(BUILD)/test_ssygvd_bv $(BUILD)/test_ssygvx_bv $(BUILD)/test_ssysv_bv $(BUILD)/test_ssysvx_bv $(BUILD)/test_strtrs_bv $(BUILD)/test_zgbsv_bv $(BUILD)/test_zgbsvx_bv $(BUILD)/test_zgees_bv $(BUILD)/test_zgeesx_bv $(BUILD)/test_zgeev_bv $(BUILD)/test_zgeevx_bv $(BUILD)/test_zgesdd_bv $(BUILD)/test_zgesv_bv $(BUILD)/test_zgesvd_bv $(BUILD)/test_zgesvx_bv $(BUILD)/test_zgetrf_bv $(BUILD)/test_zgetri_bv $(BUILD)/test_zgetrs_bv $(BUILD)/test_zggev3_bv $(BUILD)/test_zggev_bv $(BUILD)/test_zggevx_bv $(BUILD)/test_zgtsv_bv $(BUILD)/test_zgtsvx_bv $(BUILD)/test_zhbev_bv $(BUILD)/test_zhbevd_bv $(BUILD)/test_zhbevx_bv $(BUILD)/test_zhbgv_bv $(BUILD)/test_zhbgvd_bv $(BUILD)/test_zhbgvx_bv $(BUILD)/test_zheev_bv $(BUILD)/test_zheevd_bv $(BUILD)/test_zheevr_bv $(BUILD)/test_zheevx_bv $(BUILD)/test_zhegv_bv $(BUILD)/test_zhegvd_bv $(BUILD)/test_zhegvx_bv $(BUILD)/test_zhesv_bv $(BUILD)/test_zhesvx_bv $(BUILD)/test_zhpev_bv $(BUILD)/test_zhpevd_bv $(BUILD)/test_zhpevx_bv $(BUILD)/test_zhpgv_bv $(BUILD)/test_zhpgvd_bv $(BUILD)/test_zhpgvx_bv $(BUILD)/test_zhpsv_bv $(BUILD)/test_zhpsvx_bv $(BUILD)/test_zpbsv_bv $(BUILD)/test_zpbsvx_bv $(BUILD)/test_zposv_bv $(BUILD)/test_zposvx_bv $(BUILD)/test_zpotrf_bv $(BUILD)/test_zpotri_bv $(BUILD)/test_zpotrs_bv $(BUILD)/test_zppsv_bv $(BUILD)/test_zppsvx_bv $(BUILD)/test_zptsv_bv $(BUILD)/test_zptsvx_bv $(BUILD)/test_zspsv_bv $(BUILD)/test_zspsvx_bv $(BUILD)/test_zsysv_bv $(BUILD)/test_zsysvx_bv $(BUILD)/test_ztrtrs_bv
-
-.PHONY: all clean test status help vector
+.PHONY: all clean test status help
 
 all: $(ALL_TARGETS)
 
@@ -3063,4 +2391,5 @@ help:
 	@echo "make clean   - remove $(BUILD)/"
 	@echo "make test    - build and run every test executable"
 	@echo "Requires: LAPACKDIR (and FC/FFLAGS optional)"
+	@echo "Regenerate: python3 generate_lapack_makefile.py"
 
