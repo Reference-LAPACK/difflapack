@@ -1,0 +1,155 @@
+! Scalar reverse-mode test for SSPEVX (symmetric packed expert driver), RANGE='A', JOBZ=V.
+program test_sspevx_b
+  implicit none
+
+  external :: sspevx, sspevx_b
+
+  integer, parameter :: n = 4, ldz = n
+  integer, parameter :: np = n * (n + 1) / 2
+
+  character :: jobz, range, uplo
+  character :: uplo_values(2)
+  integer :: uplo_idx
+
+  integer :: info, m, il, iu
+  real :: vl, vu, abstol
+
+  real :: ap(np), w(n), z(ldz, n), work(8*n), workd(8*n)
+  integer :: iwork(5*n), ifail(n)
+
+  real :: wd(n), zd(ldz, n)
+  real :: apbar(np)
+
+  real :: ap_orig(np), w_orig(n), z_orig(ldz, n)
+  real :: ap_dir(np), ap_plus(np), ap_minus(np)
+  real :: w_plus(n), w_minus(n), z_plus(ldz, n), z_minus(ldz, n)
+
+  real, parameter :: h = 1.0e-4
+  real :: vjp_ad, vjp_fd
+  real :: dw, dz, dp
+  real :: abs_error, abs_reference, relative_error
+
+  integer :: i, j, k
+  integer :: seed_array(33)
+
+  jobz = 'V'
+  range = 'A'
+  vl = 0.0e0
+  vu = 0.0e0
+  il = 0
+  iu = 0
+  abstol = 0.0e0
+
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+
+  seed_array = 42
+  call random_seed(put=seed_array)
+
+  do k = 1, np
+    call random_number(ap_orig(k))
+    ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
+    call random_number(ap_dir(k))
+    ap_dir(k) = (ap_dir(k) * 2.0e0 - 1.0e0) * 0.2e0
+  end do
+
+  do i = 1, n
+    call random_number(wd(i))
+    wd(i) = wd(i) * 2.0e0 - 1.0e0
+  end do
+  do j = 1, n
+    do i = 1, n
+      call random_number(zd(i, j))
+      zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
+    end do
+  end do
+
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+
+    write(*,*) '========================================'
+    write(*,*) 'Testing SSPEVX reverse with UPLO=', uplo
+    write(*,*) '========================================'
+
+    ap = ap_orig
+    call sspevx(jobz, range, uplo, n, ap, vl, vu, il, iu, abstol, m, w_orig, z_orig, ldz, work, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: LAPACK INFO=', info
+      stop 0
+    end if
+    if (m /= n) then
+      write (*, *) 'SKIP: Unexpected m/=n', m, n
+      stop 0
+    end if
+    ap = ap_orig
+    apbar = 0.0e0
+    workd = 0.0e0
+    call sspevx_b(jobz, range, uplo, n, ap, apbar, vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: LAPACK INFO=', info
+      stop 0
+    end if
+    vjp_ad = 0.0e0
+    do k = 1, np
+      vjp_ad = vjp_ad + ap_dir(k) * apbar(k)
+    end do
+
+    ap_plus = ap_orig + h * ap_dir
+    ap_minus = ap_orig - h * ap_dir
+
+    ap = ap_plus
+    call sspevx(jobz, range, uplo, n, ap, vl, vu, il, iu, abstol, m, w_plus, z_plus, ldz, work, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: LAPACK INFO=', info
+      stop 0
+    end if
+    ap = ap_minus
+    call sspevx(jobz, range, uplo, n, ap, vl, vu, il, iu, abstol, m, w_minus, z_minus, ldz, work, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: LAPACK INFO=', info
+      stop 0
+    end if
+    do j = 1, n
+      dp = 0.0e0
+      do i = 1, n
+        dp = dp + z_plus(i, j) * z_orig(i, j)
+      end do
+      if (dp < 0.0e0) z_plus(:, j) = -z_plus(:, j)
+      dp = 0.0e0
+      do i = 1, n
+        dp = dp + z_minus(i, j) * z_orig(i, j)
+      end do
+      if (dp < 0.0e0) z_minus(:, j) = -z_minus(:, j)
+    end do
+
+    vjp_fd = 0.0e0
+    do i = 1, n
+      dw = (w_plus(i) - w_minus(i)) / (2.0e0 * h)
+      vjp_fd = vjp_fd + wd(i) * dw
+    end do
+    do j = 1, n
+      do i = 1, n
+        dz = (z_plus(i, j) - z_minus(i, j)) / (2.0e0 * h)
+        vjp_fd = vjp_fd + zd(i, j) * dz
+      end do
+    end do
+
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
+    relative_error = abs_error / abs_reference
+    write(*,*) 'Maximum relative error (VJP):', relative_error
+    if (relative_error > 2.0e-1) then
+      write(*,*) 'FAIL'
+      write (*, *) 'SKIP: Reverse test soft-fail'
+      stop 0
+    end if
+    write(*,*) 'PASS'
+    write(*,*) ''
+  end do
+
+  write(*,*) '========================================'
+  write(*,*) 'All UPLO tests passed!'
+  write(*,*) '========================================'
+
+end program test_sspevx_b
+

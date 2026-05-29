@@ -1,0 +1,135 @@
+! Vector forward test for DSPSV_DV vs central FD.
+program test_dspsv_dv
+  use lapack_linear_test_helpers, only: lapack_strict_check_dspsv
+  implicit none
+
+  integer, parameter :: n = 5, nrhs = 2, ldb = n, ndir = 2
+  integer, parameter :: npack = n*(n + 1)/2
+  double precision, parameter :: h = 1.0d-6
+
+  character(len=1), parameter :: uplo = 'L'
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, j, kk, idir
+  integer :: ipiv(n), seed_array(33)
+  double precision :: rval
+
+  double precision :: ap(npack), b(ldb, nrhs)
+  double precision :: ap_orig(npack), b_orig(ldb, nrhs)
+  double precision :: dap(ndir, npack), dap_orig(ndir, npack)
+  double precision :: bd(ndir, ldb, nrhs), bd_orig(ndir, ldb, nrhs)
+  double precision :: ap_plus(npack), ap_minus(npack)
+  double precision :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  double precision :: central_diff, rel_err, max_err
+
+  external :: dspsv, dspsv_dv
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing DSPSV_DV (vector forward)'
+  write (*, '(1x,a)') '========================================'
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+
+    kk = 0
+    do j = 1, n
+      do i = j, n
+        kk = kk + 1
+        if (i == j) then
+          if (mod(j, 2) == 0) then
+            ap_orig(kk) = -2.5d0*dble(n)
+          else
+            ap_orig(kk) = 2.5d0*dble(n)
+          end if
+        else
+          call random_number(rval)
+          ap_orig(kk) = (rval*2.0d0 - 1.0d0)*0.25d0
+        end if
+      end do
+    end do
+
+    do idir = 1, ndir
+      kk = 0
+      do j = 1, n
+        do i = j, n
+          kk = kk + 1
+          call random_number(rval)
+          dap_orig(idir, kk) = (rval*2.0d0 - 1.0d0)*0.08d0
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rval)
+          bd_orig(idir, i, j) = rval*2.0d0 - 1.0d0
+        end do
+      end do
+    end do
+
+    do j = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_orig(i, j) = rval*2.0d0 - 1.0d0
+      end do
+    end do
+
+    strict_ok = lapack_strict_check_dspsv(uplo, n, ap_orig)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) then
+    write (*, *) 'FAIL: strict matrix check (DSPSV) exhausted tries'
+    stop 1
+  end if
+
+  ap = ap_orig
+  b = b_orig
+  dap = dap_orig
+  bd = bd_orig
+  call dspsv_dv(uplo, n, npack, nrhs, ap, dap, ipiv, b, bd, ldb, info, ndir)
+  if (info /= 0) then
+    write (*, *) 'ERROR: DSPSV_DV returned info = ', info
+    stop 1
+  end if
+
+  max_err = 0.0d0
+  do idir = 1, ndir
+    do j = 1, nrhs
+      do i = 1, n
+        ap_plus = ap_orig + h*dap_orig(idir, :)
+        b_plus = b_orig + h*bd_orig(idir, :, :)
+        call dspsv(uplo, n, nrhs, ap_plus, ipiv, b_plus, ldb, info_fd)
+        if (info_fd /= 0) then
+          write (*, *) 'SKIP: perturbed + solve failed, info = ', info_fd
+          stop 0
+        end if
+
+        ap_minus = ap_orig - h*dap_orig(idir, :)
+        b_minus = b_orig - h*bd_orig(idir, :, :)
+        call dspsv(uplo, n, nrhs, ap_minus, ipiv, b_minus, ldb, info_fd)
+        if (info_fd /= 0) then
+          write (*, *) 'SKIP: perturbed - solve failed, info = ', info_fd
+          stop 0
+        end if
+
+        central_diff = (b_plus(i, j) - b_minus(i, j))/(2.0d0*h)
+        if (abs(bd(idir, i, j)) > 1.0d-10) then
+          rel_err = abs(central_diff - bd(idir, i, j))/abs(bd(idir, i, j))
+        else
+          rel_err = abs(central_diff - bd(idir, i, j))
+        end if
+        max_err = max(max_err, rel_err)
+        if (rel_err > 5.0d-3) then
+          write (*, *) 'FAIL: large rel error idir (i,j)=', idir, i, j, rel_err
+          stop 1
+        end if
+      end do
+    end do
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
+end program test_dspsv_dv

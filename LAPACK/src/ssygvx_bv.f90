@@ -1,0 +1,87 @@
+!  SSYGVX_BV: Vector reverse for SSYGVX (ITYPE=1, JOBZ=V, RANGE=A, M=N).
+!  =====================================================================
+SUBROUTINE SSYGVX_BV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, abstol, m, w, &
+     wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: itype, n, lda, ldb, il, iu, ldz, lwork, ndir
+  CHARACTER, INTENT(IN) :: jobz, range, uplo
+  REAL, INTENT(IN) :: vl, vu, abstol
+  INTEGER, INTENT(OUT) :: m, info
+  REAL, INTENT(IN) :: a(lda, *), b(ldb, *)
+  REAL, INTENT(OUT) :: ad(ndir, lda, n), bd(ndir, ldb, n)
+  REAL, INTENT(OUT) :: w(*)
+  REAL, INTENT(IN) :: wd(ndir, n)
+  REAL, INTENT(OUT) :: z(ldz, *)
+  REAL, INTENT(IN) :: zd(ndir, ldz, n)
+  REAL :: work(lwork), workd(ndir, lwork)
+  INTEGER, INTENT(INOUT) :: iwork(*), ifail(*)
+  LOGICAL :: LSAME
+  EXTERNAL :: SSYGVX, SSYMM_EIG_GEN_REVERSE_CORE, LSAME
+  REAL, ALLOCATABLE :: alocal(:, :), blocal(:, :)
+  INTEGER :: i, j, idir, info_core
+
+  info = 0
+  m = 0
+  IF (itype /= 1) THEN
+    info = -1
+    RETURN
+  END IF
+  IF (.NOT. LSAME(jobz, 'V')) THEN
+    info = -2
+    RETURN
+  END IF
+  IF (.NOT. LSAME(range, 'A')) THEN
+    info = -3
+    RETURN
+  END IF
+
+  ALLOCATE(alocal(n, n), blocal(n, n))
+  IF (LSAME(uplo, 'L')) THEN
+    DO j = 1, n
+      DO i = 1, n
+        IF (i >= j) THEN
+          alocal(i, j) = a(i, j)
+          blocal(i, j) = b(i, j)
+        ELSE
+          alocal(i, j) = a(j, i)
+          blocal(i, j) = b(j, i)
+        END IF
+      END DO
+    END DO
+  ELSE
+    DO j = 1, n
+      DO i = 1, n
+        IF (i <= j) THEN
+          alocal(i, j) = a(i, j)
+          blocal(i, j) = b(i, j)
+        ELSE
+          alocal(i, j) = a(j, i)
+          blocal(i, j) = b(j, i)
+        END IF
+      END DO
+    END DO
+  END IF
+
+  CALL SSYGVX(itype, jobz, range, uplo, n, alocal, n, blocal, n, vl, vu, il, iu, abstol, m, w, z, ldz, &
+       work, lwork, iwork, ifail, info)
+  IF (info /= 0) THEN
+    DEALLOCATE(alocal, blocal)
+    RETURN
+  END IF
+  IF (m /= n) THEN
+    info = -17
+    DEALLOCATE(alocal, blocal)
+    RETURN
+  END IF
+  DEALLOCATE(alocal, blocal)
+
+  DO idir = 1, ndir
+    CALL SSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), &
+         ldz, ad(idir, 1, 1), lda, bd(idir, 1, 1), ldb, info_core)
+    IF (info_core /= 0) THEN
+      info = info_core
+      RETURN
+    END IF
+  END DO
+
+END SUBROUTINE SSYGVX_BV

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Emit src/*.f90 paths that Makefile references (same set as make all links).
 
-Includes objects named *_giles_d, *_giles_dv, *_giles_b, *_giles_bv when listed as
+Includes objects named *_d, *_dv, *_b, *_bv when listed as
 $(BUILD)/<stem>.o and src/<stem>.f90 exists.
 """
 import os
@@ -17,7 +17,7 @@ def main() -> None:
     objs = set(pat.findall(mk))
     paths: list[str] = []
     for o in sorted(objs):
-        if o.endswith("_giles_d") or o.endswith("_giles_dv") or o.endswith("_giles_b") or o.endswith("_giles_bv"):
+        if o.endswith("_d") or o.endswith("_dv") or o.endswith("_b") or o.endswith("_bv") or o.endswith("_b_core") or o.endswith("_gen_b_core"):
             rel = f"src/{o}.f90"
         elif o == "hadamard":
             # hadamard.f90 was renamed to dhadamard.f90 (routine DHADAMARD).

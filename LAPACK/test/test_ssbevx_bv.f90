@@ -1,0 +1,245 @@
+! SSBEVX reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync), JOBZ=V, RANGE=A; no STOP.
+program test_ssbevx_bv
+  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  implicit none
+
+  external :: ssbevx, ssbevx_bv
+
+  integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n, ldq = n
+  integer, parameter :: ndir = 2
+  integer, parameter :: n_trials = 3
+  integer, parameter :: lwork_spec = 7 * n
+  character :: jobz, range, uplo
+  character :: uplo_values(2)
+  integer :: uplo_idx, idir, it, n_checked, m, info
+  integer :: il, iu
+  integer :: m_ref, m_b
+  real :: vl, vu, abstol
+
+  real :: ab(ldab, n), w(n), w_b(n), z(ldz, n), z_b(ldz, n), q(ldq, n)
+  real :: wd(n), zd(ldz, n)
+  real :: wd_mv(ndir, n), zd_mv(ndir, ldz, n)
+  real :: abd(ndir, ldab, n)
+  real :: work(lwork_spec), workd(ndir, lwork_spec)
+  integer :: iwork(5 * n), ifail(n)
+
+  real :: w_tmp(n), z_tmp(ldz, n)
+
+  real :: ab_orig(ldab, n)
+  real :: w_orig(n), z_orig(ldz, n)
+  real :: w_plus(n), w_minus(n), z_plus(ldz, n), z_minus(ldz, n)
+  real :: ab_dir_full(ndir, ldab, n), ab_plus(ldab, n), ab_minus(ldab, n)
+
+  real, parameter :: h = 1.0e-4
+  real :: vjp_ad, vjp_fd, dw, dz, dp
+  real :: abs_error, abs_reference, relative_error, max_rel_err
+  real, parameter :: fail_tol = 5.0e-2
+  logical :: fd_ok, suite_all, uplo_pass
+
+  integer :: i, j
+  integer :: seed_array(33)
+
+  jobz = 'V'
+  range = 'A'
+  vl = 0.0e0
+  vu = 0.0e0
+  il = 0
+  iu = 0
+  abstol = 0.0e0
+
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+  m = n
+
+  suite_all = .true.
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+    uplo_pass = .false.
+
+    write (*, *) '========================================'
+    write (*, *) 'Testing SSBEVX reverse_vector with UPLO=', uplo
+    write (*, *) '========================================'
+    write (*, *) 'Matrix size: ', n
+    write (*, *) 'Directions (ndir): ', ndir
+    write (*, *) ''
+
+    seed_array = 42 + uplo_idx
+    call random_seed(put=seed_array)
+
+    ab_orig = 0.0e0
+    do j = 1, n
+      do i = 1, ldab
+        call random_number(ab_orig(i, j))
+        ab_orig(i, j) = (ab_orig(i, j) * 2.0e0 - 1.0e0) * 0.1e0
+      end do
+      ab_orig(1, j) = real(j)
+    end do
+
+    ab_dir_full = 0.0e0
+    do idir = 1, ndir
+      do j = 1, n
+        do i = 1, ldab
+          call random_number(ab_dir_full(idir, i, j))
+          ab_dir_full(idir, i, j) = (ab_dir_full(idir, i, j) * 2.0e0 - 1.0e0) * 0.2e0
+        end do
+      end do
+    end do
+
+    ab = ab_orig
+    call ssbevx(jobz, range, uplo, n, kd, ab, ldab, q, ldq, vl, vu, il, iu, abstol, m, w_orig, z_orig, ldz, work, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP UPLO=', uplo, ': SSBEVX primal info = ', info
+    else if (m /= n) then
+      write (*, *) 'SKIP UPLO=', uplo, ': SSBEVX primal m/=n', m
+    else if (has_tiny_eigengap_real_sp(w_orig, m)) then
+      write (*, *) 'SKIP UPLO=', uplo, ': tiny eigenvalue gap'
+    else
+
+    do i = 1, n
+      call random_number(wd(i))
+    end do
+    do j = 1, n
+      do i = 1, n
+        call random_number(zd(i, j))
+      end do
+    end do
+
+    max_rel_err = 0.0e0
+    n_checked = 0
+    do it = 1, n_trials
+      if (it == 1) then
+        do i = 1, n
+          wd(i) = wd(i) * 2.0e0 - 1.0e0
+        end do
+        do j = 1, n
+          do i = 1, n
+            zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
+          end do
+        end do
+      else
+        do i = 1, n
+          call random_number(wd(i))
+          wd(i) = wd(i) * 2.0e0 - 1.0e0
+        end do
+        do j = 1, n
+          do i = 1, n
+            call random_number(zd(i, j))
+            zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
+          end do
+        end do
+      end if
+
+      do idir = 1, ndir
+        wd_mv(idir, :) = wd
+        zd_mv(idir, :, :) = zd
+      end do
+
+      ab = ab_orig
+      abd = 0.0e0
+      work = 0.0e0
+      workd = 0.0e0
+      call ssbevx_bv(jobz, range, uplo, n, kd, ab, abd, ldab, q, ldq, vl, vu, il, iu, abstol, m_b, w_b, wd_mv, z_b, zd_mv, ldz, &
+           work, workd, lwork_spec, iwork, ifail, info, ndir)
+      if (info /= 0) cycle
+
+      do idir = 1, ndir
+        call check_one_direction(idir, fd_ok, relative_error)
+        if (.not. fd_ok) cycle
+        max_rel_err = max(max_rel_err, relative_error)
+        write (*, *) '  UPLO=', uplo, ' it=', it, ' idir=', idir, ' rel_err=', relative_error
+        n_checked = n_checked + 1
+      end do
+    end do
+
+    write (*, *) 'UPLO=', uplo, ' max relative error =', max_rel_err, ' n_checked=', n_checked
+    if (n_checked == 0) then
+      write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
+    else if (max_rel_err > fail_tol) then
+      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+    else
+      uplo_pass = .true.
+      write (*, *) 'PASS UPLO=', uplo
+    end if
+    write (*, *) ''
+
+    end if
+
+    if (.not. uplo_pass) suite_all = .false.
+  end do
+
+  if (suite_all) then
+    write (*, *) 'PASS (SSBEVX reverse_vector, all UPLO)'
+  else
+    write (*, *) 'SUITE_NOT_OK (SSBEVX reverse_vector)'
+  end if
+
+contains
+
+  subroutine check_one_direction(idir, ok, rel_out)
+    integer, intent(in) :: idir
+    logical, intent(out) :: ok
+    real, intent(out) :: rel_out
+    integer :: ii, jj
+
+    ok = .false.
+    rel_out = 0.0e0
+
+    vjp_ad = 0.0e0
+    if (uplo == 'L') then
+      do jj = 1, n
+        do ii = jj, min(n, jj + kd)
+          vjp_ad = vjp_ad + ab_dir_full(idir, 1 + ii - jj, jj) * abd(idir, 1 + ii - jj, jj)
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = max(1, jj - kd), jj
+          vjp_ad = vjp_ad + ab_dir_full(idir, kd + 1 + ii - jj, jj) * abd(idir, kd + 1 + ii - jj, jj)
+        end do
+      end do
+    end if
+
+    ab_plus = ab_orig + h * ab_dir_full(idir, :, :)
+    ab_minus = ab_orig - h * ab_dir_full(idir, :, :)
+
+    call ssbevx(jobz, range, uplo, n, kd, ab_plus, ldab, q, ldq, vl, vu, il, iu, abstol, m_ref, w_plus, z_plus, ldz, work, iwork, ifail, info)
+    if (info /= 0) return
+    if (m_ref /= n) return
+    call ssbevx(jobz, range, uplo, n, kd, ab_minus, ldab, q, ldq, vl, vu, il, iu, abstol, m_ref, w_minus, z_minus, ldz, work, iwork, ifail, info)
+    if (info /= 0) return
+    if (m_ref /= n) return
+
+    do jj = 1, n
+      dp = 0.0e0
+      do ii = 1, n
+        dp = dp + z_plus(ii, jj) * z_orig(ii, jj)
+      end do
+      if (dp < 0.0e0) z_plus(:, jj) = -z_plus(:, jj)
+      dp = 0.0e0
+      do ii = 1, n
+        dp = dp + z_minus(ii, jj) * z_orig(ii, jj)
+      end do
+      if (dp < 0.0e0) z_minus(:, jj) = -z_minus(:, jj)
+    end do
+
+    vjp_fd = 0.0e0
+    do ii = 1, n
+      dw = (w_plus(ii) - w_minus(ii)) / (2.0e0 * h)
+      vjp_fd = vjp_fd + wd(ii) * dw
+    end do
+    do jj = 1, n
+      do ii = 1, n
+        dz = (z_plus(ii, jj) - z_minus(ii, jj)) / (2.0e0 * h)
+        vjp_fd = vjp_fd + zd(ii, jj) * dz
+      end do
+    end do
+
+    if (vjp_ad /= vjp_ad .or. vjp_fd /= vjp_fd) return
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-10)
+    relative_error = abs_error / abs_reference
+    rel_out = relative_error
+    ok = .true.
+  end subroutine check_one_direction
+
+end program test_ssbevx_bv

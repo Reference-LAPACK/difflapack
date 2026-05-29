@@ -39,4 +39,4 @@ program test_zhpgv_direct
   else
     write(*,*) 'ERROR: ZHPGV failed'
   end if
-end program
+end program test_zhpgv_direct

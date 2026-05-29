@@ -12,7 +12,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Default settings
-FC="${FC:-ifort}"
+# CI and the repo Makefile default to gfortran; keep the script consistent.
+FC="${FC:-gfortran}"
 FFLAGS="${FFLAGS:--O2 -g}"
 # Strip sanitizer flags (-fsanitize=*) so we don't get undefined __msan_* at link
 # (static LAPACK/BLAS and external hadamard make full sanitizer builds fragile)
@@ -25,6 +26,8 @@ LDLIBS="${LDLIBS:--lm -lpthread}"
 # Script directory (LOGFILE set after parsing -o)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGFILE=""
+RESULTS_DIR="$SCRIPT_DIR/results"
+RESULTS_LOG="$RESULTS_DIR/results.log"
 
 # Shared SKIP/WARNING/unstable classification.
 # Semantics and vector-vs-reverse differences: ../docs/TEST_OUTCOME_CLASSIFICATION.md
@@ -200,6 +203,24 @@ run_and_classify_test() {
     local outcome
     outcome=$(classify_labeled_run_outcome "$label" "$run_out" "$rc")
 
+    # Emit a stable machine-readable line for the dashboard.
+    # Format: routine:mode:status  (mode ∈ {d,dv,b,bv})
+    # Status values are specific to this script.
+    local routine="${label%%:*}"
+    local dash_mode="${label#*:}"
+    local dash_status=""
+    case "$outcome" in
+        pass) dash_status="PASS" ;;
+        warn) dash_status="WARN" ;;
+        unstable) dash_status="UNSTABLE" ;;
+        skip) dash_status="SKIP" ;;
+        fail) dash_status="FAIL" ;;
+        exec_fail) dash_status="EXEC_FAIL" ;;
+        *) dash_status="UNKNOWN" ;;
+    esac
+    mkdir -p "$RESULTS_DIR"
+    echo "${routine}:${dash_mode}:${dash_status}" >> "$RESULTS_LOG"
+
     case "$outcome" in
         skip)
             TEST_SKIP+=("$label")
@@ -363,7 +384,7 @@ collect_linear_equation_make_targets() {
     local r suf
     local -a out=()
     for r in "${LAPACK_LUG_LINEAR_EQUATION_ROUTINES[@]}"; do
-        for suf in "" "_vector" "_reverse" "_reverse_vector"; do
+        for suf in "_d" "_dv" "_b" "_bv"; do
             if [[ -f "test/test_${r}${suf}.f90" ]]; then
                 out+=("build/test_${r}${suf}")
             fi
@@ -396,7 +417,7 @@ collect_svd_make_targets() {
     local r suf
     local -a out=()
     for r in "${SVD_TEST_ROUTINES[@]}"; do
-        for suf in "" "_vector" "_reverse" "_reverse_vector"; do
+        for suf in "_d" "_dv" "_b" "_bv"; do
             if [[ -f "test/test_${r}${suf}.f90" ]]; then
                 out+=("build/test_${r}${suf}")
             fi
@@ -443,7 +464,7 @@ show_usage() {
     echo "  $0 -o my.log                # Run tests, save full output to my.log"
     echo "  $0 test --linear-equations  # Build and run only linear-equation (+GETRF/GETRI) tests"
     echo "  $0 test --svd               # Build and run only DGESVD/SGESVD tests"
-    echo "  $0 dsyevr                   # Build and run dsyevr test"
+    echo "  $0 dsyevr                   # Build+run dsyevr_d (+ dsyevr_dv if present)"
 }
 
 # Parse command line arguments
@@ -567,6 +588,8 @@ case "$COMMAND" in
         fi
         echo ""
         : > "$LOGFILE"
+        mkdir -p "$RESULTS_DIR"
+        : > "$RESULTS_LOG"
 
         # Result buckets
         TEST_PASS=()
@@ -643,24 +666,32 @@ case "$COMMAND" in
         for exe in "$BUILDDIR"/test_*; do
             [ -x "$exe" ] || continue
             base=$(basename "$exe")
-            if [[ "$base" == *_reverse_vector ]]; then
+            # Dashboard mode suffixes (d/dv/b/bv) are part of the executable name.
+            # Internally we still bucket as forward_scalar/vector/reverse/reverse_vector.
+            if [[ "$base" == *_bv ]]; then
                 routine="${base#test_}"
-                routine="${routine%_reverse_vector}"
-                label="${routine}:reverse_vector"
+                routine="${routine%_bv}"
+                label="${routine}:bv"
                 mode="reverse_vector"
-            elif [[ "$base" == *_reverse ]]; then
+            elif [[ "$base" == *_b ]]; then
                 routine="${base#test_}"
-                routine="${routine%_reverse}"
-                label="${routine}:reverse"
+                routine="${routine%_b}"
+                label="${routine}:b"
                 mode="reverse"
-            elif [[ "$base" == *_vector ]]; then
+            elif [[ "$base" == *_dv ]]; then
                 routine="${base#test_}"
-                routine="${routine%_vector}"
-                label="${routine}:vector"
+                routine="${routine%_dv}"
+                label="${routine}:dv"
                 mode="vector"
-            else
+            elif [[ "$base" == *_d ]]; then
                 routine="${base#test_}"
-                label="${routine}:forward"
+                routine="${routine%_d}"
+                label="${routine}:d"
+                mode="forward_scalar"
+            else
+                # Backward compatibility: treat unsuffixed executables as forward scalar.
+                routine="${base#test_}"
+                label="${routine}:d"
                 mode="forward_scalar"
             fi
             if [ "$LINEAR_EQUATIONS_ONLY" = true ] && ! is_lapack_lug_linear_equation_routine "$routine"; then
@@ -674,112 +705,114 @@ case "$COMMAND" in
         done
         shopt -u nullglob
 
-        echo ""
-        echo "=========================================="
-        echo "TEST SUMMARY"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN[@]}"
-        echo "  Failed: ${#TEST_FAIL[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL[@]}"
-        echo "  Missing: ${#TEST_MISSING[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL[@]}"
-        print_metrics_compact "${#TEST_PASS[@]}" "${#TEST_SKIP[@]}" "${#TEST_UNSTABLE[@]}" "${#TEST_WARN[@]}" "${#TEST_FAIL[@]}" "${#TEST_EXEC_FAIL[@]}" "${#TEST_MISSING[@]}" "${#BUILD_FAIL[@]}"
-        echo ""
-        print_summary_line_full "Passed" "${TEST_PASS[@]}"
-        print_summary_line_full "Ill-conditioned (SKIP)" "${TEST_SKIP[@]}"
-        print_summary_line_full "Unstable" "${TEST_UNSTABLE[@]}"
-        print_summary_line_full "Warnings" "${TEST_WARN[@]}"
-        print_summary_line_full "Failed" "${TEST_FAIL[@]}"
-        print_summary_line_full "Execution Failed" "${TEST_EXEC_FAIL[@]}"
-        print_summary_line_full "Missing" "${TEST_MISSING[@]}"
-        print_summary_line_full "Build Failed" "${BUILD_FAIL[@]}"
-        echo ""
-        echo "=========================================="
-        echo "FORWARD SCALAR (test_<routine>)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_FORWARD_SCALAR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_SCALAR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_SCALAR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_FORWARD_SCALAR[@]}"
-        echo "  Failed: ${#TEST_FAIL_FORWARD_SCALAR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
-        echo "  Missing: ${#TEST_MISSING_FORWARD_SCALAR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_FORWARD_SCALAR[@]}"
-        print_metrics_compact "${#TEST_PASS_FORWARD_SCALAR[@]}" "${#TEST_SKIP_FORWARD_SCALAR[@]}" "${#TEST_UNSTABLE_FORWARD_SCALAR[@]}" "${#TEST_WARN_FORWARD_SCALAR[@]}" "${#TEST_FAIL_FORWARD_SCALAR[@]}" "${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}" "${#TEST_MISSING_FORWARD_SCALAR[@]}" "${#BUILD_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_FORWARD_SCALAR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_SCALAR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_SCALAR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_FORWARD_SCALAR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_FORWARD_SCALAR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_SCALAR[@]}"
-        echo ""
-        echo "=========================================="
-        echo "FORWARD VECTOR (test_<routine>_vector)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_FORWARD_VECTOR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_VECTOR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_VECTOR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_FORWARD_VECTOR[@]}"
-        echo "  Failed: ${#TEST_FAIL_FORWARD_VECTOR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
-        echo "  Missing: ${#TEST_MISSING_FORWARD_VECTOR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_FORWARD_VECTOR[@]}"
-        print_metrics_compact "${#TEST_PASS_FORWARD_VECTOR[@]}" "${#TEST_SKIP_FORWARD_VECTOR[@]}" "${#TEST_UNSTABLE_FORWARD_VECTOR[@]}" "${#TEST_WARN_FORWARD_VECTOR[@]}" "${#TEST_FAIL_FORWARD_VECTOR[@]}" "${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}" "${#TEST_MISSING_FORWARD_VECTOR[@]}" "${#BUILD_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_FORWARD_VECTOR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_VECTOR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_VECTOR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_FORWARD_VECTOR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_FORWARD_VECTOR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_VECTOR[@]}"
-        echo ""
-        echo "=========================================="
-        echo "SCALAR REVERSE (test_<routine>_reverse)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_SCALAR_REVERSE[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_SCALAR_REVERSE[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_SCALAR_REVERSE[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_SCALAR_REVERSE[@]}"
-        echo "  Failed: ${#TEST_FAIL_SCALAR_REVERSE[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
-        echo "  Missing: ${#TEST_MISSING_SCALAR_REVERSE[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_SCALAR_REVERSE[@]}"
-        print_metrics_compact "${#TEST_PASS_SCALAR_REVERSE[@]}" "${#TEST_SKIP_SCALAR_REVERSE[@]}" "${#TEST_UNSTABLE_SCALAR_REVERSE[@]}" "${#TEST_WARN_SCALAR_REVERSE[@]}" "${#TEST_FAIL_SCALAR_REVERSE[@]}" "${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}" "${#TEST_MISSING_SCALAR_REVERSE[@]}" "${#BUILD_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Passed" "${TEST_PASS_SCALAR_REVERSE[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_SCALAR_REVERSE[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_SCALAR_REVERSE[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_SCALAR_REVERSE[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_SCALAR_REVERSE[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_SCALAR_REVERSE[@]}"
-        echo ""
-        echo "=========================================="
-        echo "REVERSE VECTOR (test_<routine>_reverse_vector)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_REVERSE_VECTOR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_REVERSE_VECTOR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_REVERSE_VECTOR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_REVERSE_VECTOR[@]}"
-        echo "  Failed: ${#TEST_FAIL_REVERSE_VECTOR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
-        echo "  Missing: ${#TEST_MISSING_REVERSE_VECTOR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_REVERSE_VECTOR[@]}"
-        print_metrics_compact "${#TEST_PASS_REVERSE_VECTOR[@]}" "${#TEST_SKIP_REVERSE_VECTOR[@]}" "${#TEST_UNSTABLE_REVERSE_VECTOR[@]}" "${#TEST_WARN_REVERSE_VECTOR[@]}" "${#TEST_FAIL_REVERSE_VECTOR[@]}" "${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}" "${#TEST_MISSING_REVERSE_VECTOR[@]}" "${#BUILD_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_REVERSE_VECTOR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_REVERSE_VECTOR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_REVERSE_VECTOR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_REVERSE_VECTOR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_REVERSE_VECTOR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_REVERSE_VECTOR[@]}"
+        {
+            echo ""
+            echo "=========================================="
+            echo "TEST SUMMARY"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN[@]}"
+            echo "  Failed: ${#TEST_FAIL[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL[@]}"
+            echo "  Missing: ${#TEST_MISSING[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL[@]}"
+            print_metrics_compact "${#TEST_PASS[@]}" "${#TEST_SKIP[@]}" "${#TEST_UNSTABLE[@]}" "${#TEST_WARN[@]}" "${#TEST_FAIL[@]}" "${#TEST_EXEC_FAIL[@]}" "${#TEST_MISSING[@]}" "${#BUILD_FAIL[@]}"
+            echo ""
+            print_summary_line_full "Passed" "${TEST_PASS[@]}"
+            print_summary_line_full "Ill-conditioned (SKIP)" "${TEST_SKIP[@]}"
+            print_summary_line_full "Unstable" "${TEST_UNSTABLE[@]}"
+            print_summary_line_full "Warnings" "${TEST_WARN[@]}"
+            print_summary_line_full "Failed" "${TEST_FAIL[@]}"
+            print_summary_line_full "Execution Failed" "${TEST_EXEC_FAIL[@]}"
+            print_summary_line_full "Missing" "${TEST_MISSING[@]}"
+            print_summary_line_full "Build Failed" "${BUILD_FAIL[@]}"
+            echo ""
+            echo "=========================================="
+            echo "FORWARD SCALAR (test_<routine>_d)"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS_FORWARD_SCALAR[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_SCALAR[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_SCALAR[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN_FORWARD_SCALAR[@]}"
+            echo "  Failed: ${#TEST_FAIL_FORWARD_SCALAR[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
+            echo "  Missing: ${#TEST_MISSING_FORWARD_SCALAR[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL_FORWARD_SCALAR[@]}"
+            print_metrics_compact "${#TEST_PASS_FORWARD_SCALAR[@]}" "${#TEST_SKIP_FORWARD_SCALAR[@]}" "${#TEST_UNSTABLE_FORWARD_SCALAR[@]}" "${#TEST_WARN_FORWARD_SCALAR[@]}" "${#TEST_FAIL_FORWARD_SCALAR[@]}" "${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}" "${#TEST_MISSING_FORWARD_SCALAR[@]}" "${#BUILD_FAIL_FORWARD_SCALAR[@]}"
+            print_summary_line "Passed" "${TEST_PASS_FORWARD_SCALAR[@]}"
+            print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_SCALAR[@]}"
+            print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_SCALAR[@]}"
+            print_summary_line "Warnings" "${TEST_WARN_FORWARD_SCALAR[@]}"
+            print_summary_line "Failed" "${TEST_FAIL_FORWARD_SCALAR[@]}"
+            print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
+            print_summary_line "Missing" "${TEST_MISSING_FORWARD_SCALAR[@]}"
+            print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_SCALAR[@]}"
+            echo ""
+            echo "=========================================="
+            echo "FORWARD VECTOR (test_<routine>_dv)"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS_FORWARD_VECTOR[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_VECTOR[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_VECTOR[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN_FORWARD_VECTOR[@]}"
+            echo "  Failed: ${#TEST_FAIL_FORWARD_VECTOR[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
+            echo "  Missing: ${#TEST_MISSING_FORWARD_VECTOR[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL_FORWARD_VECTOR[@]}"
+            print_metrics_compact "${#TEST_PASS_FORWARD_VECTOR[@]}" "${#TEST_SKIP_FORWARD_VECTOR[@]}" "${#TEST_UNSTABLE_FORWARD_VECTOR[@]}" "${#TEST_WARN_FORWARD_VECTOR[@]}" "${#TEST_FAIL_FORWARD_VECTOR[@]}" "${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}" "${#TEST_MISSING_FORWARD_VECTOR[@]}" "${#BUILD_FAIL_FORWARD_VECTOR[@]}"
+            print_summary_line "Passed" "${TEST_PASS_FORWARD_VECTOR[@]}"
+            print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_VECTOR[@]}"
+            print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_VECTOR[@]}"
+            print_summary_line "Warnings" "${TEST_WARN_FORWARD_VECTOR[@]}"
+            print_summary_line "Failed" "${TEST_FAIL_FORWARD_VECTOR[@]}"
+            print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
+            print_summary_line "Missing" "${TEST_MISSING_FORWARD_VECTOR[@]}"
+            print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_VECTOR[@]}"
+            echo ""
+            echo "=========================================="
+            echo "SCALAR REVERSE (test_<routine>_b)"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS_SCALAR_REVERSE[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_SCALAR_REVERSE[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_SCALAR_REVERSE[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN_SCALAR_REVERSE[@]}"
+            echo "  Failed: ${#TEST_FAIL_SCALAR_REVERSE[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
+            echo "  Missing: ${#TEST_MISSING_SCALAR_REVERSE[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL_SCALAR_REVERSE[@]}"
+            print_metrics_compact "${#TEST_PASS_SCALAR_REVERSE[@]}" "${#TEST_SKIP_SCALAR_REVERSE[@]}" "${#TEST_UNSTABLE_SCALAR_REVERSE[@]}" "${#TEST_WARN_SCALAR_REVERSE[@]}" "${#TEST_FAIL_SCALAR_REVERSE[@]}" "${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}" "${#TEST_MISSING_SCALAR_REVERSE[@]}" "${#BUILD_FAIL_SCALAR_REVERSE[@]}"
+            print_summary_line "Passed" "${TEST_PASS_SCALAR_REVERSE[@]}"
+            print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_SCALAR_REVERSE[@]}"
+            print_summary_line "Unstable" "${TEST_UNSTABLE_SCALAR_REVERSE[@]}"
+            print_summary_line "Warnings" "${TEST_WARN_SCALAR_REVERSE[@]}"
+            print_summary_line "Failed" "${TEST_FAIL_SCALAR_REVERSE[@]}"
+            print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
+            print_summary_line "Missing" "${TEST_MISSING_SCALAR_REVERSE[@]}"
+            print_summary_line "Build Failed" "${BUILD_FAIL_SCALAR_REVERSE[@]}"
+            echo ""
+            echo "=========================================="
+            echo "REVERSE VECTOR (test_<routine>_bv)"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS_REVERSE_VECTOR[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_REVERSE_VECTOR[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_REVERSE_VECTOR[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN_REVERSE_VECTOR[@]}"
+            echo "  Failed: ${#TEST_FAIL_REVERSE_VECTOR[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
+            echo "  Missing: ${#TEST_MISSING_REVERSE_VECTOR[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL_REVERSE_VECTOR[@]}"
+            print_metrics_compact "${#TEST_PASS_REVERSE_VECTOR[@]}" "${#TEST_SKIP_REVERSE_VECTOR[@]}" "${#TEST_UNSTABLE_REVERSE_VECTOR[@]}" "${#TEST_WARN_REVERSE_VECTOR[@]}" "${#TEST_FAIL_REVERSE_VECTOR[@]}" "${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}" "${#TEST_MISSING_REVERSE_VECTOR[@]}" "${#BUILD_FAIL_REVERSE_VECTOR[@]}"
+            print_summary_line "Passed" "${TEST_PASS_REVERSE_VECTOR[@]}"
+            print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_REVERSE_VECTOR[@]}"
+            print_summary_line "Unstable" "${TEST_UNSTABLE_REVERSE_VECTOR[@]}"
+            print_summary_line "Warnings" "${TEST_WARN_REVERSE_VECTOR[@]}"
+            print_summary_line "Failed" "${TEST_FAIL_REVERSE_VECTOR[@]}"
+            print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
+            print_summary_line "Missing" "${TEST_MISSING_REVERSE_VECTOR[@]}"
+            print_summary_line "Build Failed" "${BUILD_FAIL_REVERSE_VECTOR[@]}"
+        } | tee -a "$LOGFILE"
 
         print_success "Tests completed. Full output in $LOGFILE"
         ;;
@@ -807,18 +840,18 @@ case "$COMMAND" in
         echo ""
         routine_name="$SPECIFIC_ROUTINE"
         {
-            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}"
-            if [ -x "build/test_${routine_name}" ]; then
-                print_info "Running build/test_${routine_name}..."
-                ./build/test_${routine_name}
+            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_d"
+            if [ -x "build/test_${routine_name}_d" ]; then
+                print_info "Running build/test_${routine_name}_d..."
+                ./build/test_${routine_name}_d
             else
                 print_warning "Scalar test executable not found for ${routine_name}"
             fi
-            if [ -f "test/test_${routine_name}_vector.f90" ]; then
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_vector"
-                if [ -x "build/test_${routine_name}_vector" ]; then
-                    print_info "Running build/test_${routine_name}_vector..."
-                    ./build/test_${routine_name}_vector
+            if [ -f "test/test_${routine_name}_dv.f90" ]; then
+                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_dv"
+                if [ -x "build/test_${routine_name}_dv" ]; then
+                    print_info "Running build/test_${routine_name}_dv..."
+                    ./build/test_${routine_name}_dv
                 else
                     print_info "Vector test not built for ${routine_name} (skipping)"
                 fi

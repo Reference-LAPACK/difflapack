@@ -8,8 +8,8 @@ const ORANGE  = "🟠"
 const CYAN    = "⚪"
 const MAGENTA = "🟣"
 
-# --- Modes ---
-modes = ["forward", "vector-forward", "reverse", "vector-reverse"]
+# --- Modes (match LAPACK/runscript.sh suffix scheme) ---
+modes = ["d", "dv", "b", "bv"]
 
 RESULTS_DIR = joinpath(@__DIR__, "..", "..", "results")
 
@@ -49,12 +49,15 @@ routines = sort(collect(keys(results)))
 # ---------------------------
 
 status_to_dot = Dict(
-    "MACHINE_PRECISION" => GREEN,
-    "ACCEPTABLE" => GREEN,
-    "OUTSIDE_TOLERANCE" => ORANGE,
-    "EXECUTION_FAILED" => RED,
-    "SKIPPED" => CYAN,
-    "TAPENADE_FAILED" => MAGENTA
+    "PASS" => GREEN,
+    "WARN" => YELLOW,
+    "UNSTABLE" => ORANGE,
+    "FAIL" => RED,
+    "EXEC_FAIL" => RED,
+    "SKIP" => CYAN,
+    "MISSING" => MAGENTA,
+    "BUILD_FAIL" => MAGENTA,
+    "UNKNOWN" => MAGENTA,
 )
 
 # ---------------------------
@@ -65,12 +68,12 @@ open("dashboard.md", "w") do io
     # -------- Legend --------
     println(io, "## Legend")
     println(io, "")
-    println(io, "- $(GREEN) MACHINE_PRECISION")
-    println(io, "- $(GREEN) ACCEPTABLE")
-    println(io, "- $(ORANGE) OUTSIDE_TOLERANCE")
-    println(io, "- $(RED) EXECUTION_FAILED")
-    println(io, "- $(CYAN) SKIPPED")
-    println(io, "- $(MAGENTA) TAPENADE_FAILED")
+    println(io, "- $(GREEN) PASS")
+    println(io, "- $(YELLOW) WARN")
+    println(io, "- $(ORANGE) UNSTABLE")
+    println(io, "- $(RED) FAIL / EXEC_FAIL")
+    println(io, "- $(CYAN) SKIP")
+    println(io, "- $(MAGENTA) UNKNOWN / BUILD_FAIL / MISSING")
     println(io, "")
     println(io, "---")
     println(io, "")
@@ -78,19 +81,26 @@ open("dashboard.md", "w") do io
     # -------- Summary per mode --------
     println(io, "## Summary by Mode")
     for m in modes
-        counts = Dict("MACHINE_PRECISION"=>0, "ACCEPTABLE"=>0, "OUTSIDE_TOLERANCE"=>0,
-                      "EXECUTION_FAILED"=>0, "SKIPPED"=>0, "TAPENADE_FAILED"=>0)
+        counts = Dict(
+            "PASS"=>0,
+            "WARN"=>0,
+            "UNSTABLE"=>0,
+            "FAIL"=>0,
+            "EXEC_FAIL"=>0,
+            "SKIP"=>0,
+            "UNKNOWN"=>0,
+        )
         for r in routines
-            status = get(results[r], m, "SKIPPED")
+            status = get(results[r], m, "SKIP")
             counts[status] = get(counts, status, 0) + 1
         end
         println(io, "- **$m**: " *
-            "$(GREEN) $(counts["MACHINE_PRECISION"]) " *
-            "$(GREEN) $(counts["ACCEPTABLE"]) " *
-            "$(ORANGE) $(counts["OUTSIDE_TOLERANCE"]) " *
-            "$(RED) $(counts["EXECUTION_FAILED"]) " *
-            "$(CYAN) $(counts["SKIPPED"]) " *
-            "$(MAGENTA) $(counts["TAPENADE_FAILED"])")
+            "$(GREEN) $(counts["PASS"]) " *
+            "$(YELLOW) $(counts["WARN"]) " *
+            "$(ORANGE) $(counts["UNSTABLE"]) " *
+            "$(RED) $(counts["FAIL"] + counts["EXEC_FAIL"]) " *
+            "$(CYAN) $(counts["SKIP"]) " *
+            "$(MAGENTA) $(counts["UNKNOWN"])")
     end
     println(io, "")
     println(io, "---")
@@ -105,7 +115,7 @@ open("dashboard.md", "w") do io
         line = "| $r "
 
         for m in modes
-            status = get(results[r], m, "SKIPPED")
+            status = get(results[r], m, "SKIP")
             dot = get(status_to_dot, status, CYAN)
             line *= "| $dot "
         end

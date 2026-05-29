@@ -16,7 +16,7 @@ jobs:
   lapack-tests:
     name: LAPACK / gfortran
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
 
     env:
       FC: gfortran
@@ -53,14 +53,12 @@ jobs:
           cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
           echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
 
-      - name: Build and run tests (SVD drivers — bounded runtime)
-        # For broader coverage, switch to: ./runscript.sh test ... --linear-equations
-        # Full suite: drop --linear-equations / --svd (very long, not recommended in default CI).
+      - name: Build and run full test suite
         working-directory: LAPACK
         run: |
           set -euo pipefail
           chmod +x runscript.sh
-          ./runscript.sh test -c gfortran -l "$LAPACKDIR" -o test_results.log --svd
+          ./runscript.sh test -c gfortran -l "$LAPACKDIR" -o test_results.log
 
       - name: Fail on reported test failures
         working-directory: LAPACK
@@ -78,5 +76,39 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lapack-svd-test-log
+          name: lapack-test-log
           path: LAPACK/test_results.log
+
+      - name: Upload dashboard results log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lapack-results
+          path: LAPACK/results/*.log
+
+  dashboard-summary:
+    name: Dashboard
+    needs: lapack-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lapack-results
+          path: results/
+
+      - name: Install Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1"
+          arch: x64
+
+      - name: Run Julia dashboard
+        run: julia ./.github/julia/make_dashboard.jl
+
+      - name: Display dashboard
+        run: |
+          echo "### Dashboard" >> $GITHUB_STEP_SUMMARY
+          cat dashboard.md >> $GITHUB_STEP_SUMMARY

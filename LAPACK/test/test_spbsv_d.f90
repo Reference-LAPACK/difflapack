@@ -1,0 +1,131 @@
+! Test SPBSV_D vs central FD (SPD band, UPLO='L').
+program test_spbsv_d
+  use lapack_linear_test_helpers, only: lapack_strict_check_spbsv
+  implicit none
+
+  integer, parameter :: n = 10, kd = 2, nrhs = 2
+  integer, parameter :: ldab = kd + 1
+  integer, parameter :: ldb = n
+  real, parameter :: h = 1.0e-4
+
+  character(len=1), parameter :: uplo = 'L'
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, ir, jj, ii, kr
+  integer :: seed_array(33)
+  real :: rval
+  real :: ab(ldab, n), dab(ldab, n)
+  real :: ab_orig(ldab, n), dab_orig(ldab, n)
+  real :: b(ldb, nrhs), bd(ldb, nrhs)
+  real :: b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
+  real :: ab_plus(ldab, n), ab_minus(ldab, n)
+  real :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  real :: x_plus(ldb, nrhs), x_minus(ldb, nrhs)
+  real :: max_err, rel_err, central_diff
+
+  external :: spbsv, spbsv_d
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing SPBSV_D (forward implicit solve)'
+  write (*, '(1x,a)') '========================================'
+
+  strict_ok = .false.
+  do strict_try = 1, strict_mat_max_try
+    seed_array = 42 + strict_try - 1
+    call random_seed(put=seed_array)
+
+    ab_orig = 0.0e0
+    do jj = 1, n
+      do ii = jj, min(n, jj + kd)
+        kr = 1 + ii - jj
+        if (ii == jj) then
+          ab_orig(kr, jj) = 5.0e0 * real(n)
+        else
+          call random_number(rval)
+          ab_orig(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+        end if
+      end do
+    end do
+
+    dab_orig = 0.0e0
+    do jj = 1, n
+      do ii = jj, min(n, jj + kd)
+        call random_number(rval)
+        kr = 1 + ii - jj
+        dab_orig(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.06e0
+      end do
+    end do
+
+    do ir = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+      end do
+    end do
+
+    do ir = 1, nrhs
+      do i = 1, n
+        call random_number(rval)
+        bd_orig(i, ir) = rval * 2.0e0 - 1.0e0
+      end do
+    end do
+
+    strict_ok = lapack_strict_check_spbsv(uplo, n, kd, ab_orig, ldab)
+    if (strict_ok) exit
+  end do
+  if (.not. strict_ok) then
+    write (*, *) 'FAIL: strict matrix check (SPBSV) exhausted tries'
+    stop 1
+  end if
+
+  ab = ab_orig
+  b = b_orig
+  dab = dab_orig
+  bd = bd_orig
+  call spbsv_d(uplo, n, kd, nrhs, ab, dab, ldab, b, bd, ldb, info)
+  if (info /= 0) then
+    write (*, *) 'ERROR: SPBSV_D returned info = ', info
+    stop 1
+  end if
+
+  max_err = 0.0e0
+  do ir = 1, nrhs
+    do i = 1, n
+      ab_plus = ab_orig + h * dab_orig
+      b_plus = b_orig + h * bd_orig
+      call spbsv(uplo, n, kd, nrhs, ab_plus, ldab, b_plus, ldb, info_fd)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: perturbed + solve failed, info = ', info_fd
+        stop 0
+      end if
+
+      ab_minus = ab_orig - h * dab_orig
+      b_minus = b_orig - h * bd_orig
+      call spbsv(uplo, n, kd, nrhs, ab_minus, ldab, b_minus, ldb, info_fd)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: perturbed - solve failed, info = ', info_fd
+        stop 0
+      end if
+
+      x_plus = b_plus
+      x_minus = b_minus
+      central_diff = (x_plus(i, ir) - x_minus(i, ir)) / (2.0e0 * h)
+      if (abs(bd(i, ir)) > 1.0e-10) then
+        rel_err = abs(central_diff - bd(i, ir)) / abs(bd(i, ir))
+      else
+        rel_err = abs(central_diff - bd(i, ir))
+      end if
+      max_err = max(max_err, rel_err)
+      if (rel_err > 2.0e-1) then
+        write (*, *) 'FAIL: large rel error at (i,ir)=', i, ir, ' rel_err=', rel_err
+        stop 1
+      end if
+    end do
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
+end program test_spbsv_d
