@@ -8,34 +8,35 @@ const ORANGE  = "🟠"
 const CYAN    = "⚪"
 const MAGENTA = "🟣"
 
-# --- Modes (match LAPACK/runscript.sh suffix scheme) ---
-modes = ["d", "dv", "b", "bv"]
+# --- Modes (match LAPACK/runscript.sh --mode and results/results-*.log) ---
+const MODES = ["d", "dv", "b", "bv"]
 
-RESULTS_DIR = joinpath(@__DIR__, "..", "..", "results")
+RESULTS_DIR = get(ENV, "RESULTS_DIR", joinpath(@__DIR__, "..", "..", "results"))
 
 # ---------------------------
-# Load logs
+# Load logs (results.log and/or results-d.log, results-dv.log, ...)
+# Each line: routine:mode:status
 # ---------------------------
 
-results = Dict{String,Dict{String,String}}()
+results = Dict{String, Dict{String, String}}()
+logfiles = String[]
 
-logfiles = filter(f -> endswith(f, ".log"), readdir(RESULTS_DIR; join=true))
+if isdir(RESULTS_DIR)
+    logfiles = filter(f -> endswith(f, ".log"), readdir(RESULTS_DIR; join=true))
+    sort!(logfiles)
+end
 
 for file in logfiles
     for line in eachline(file)
-
         isempty(strip(line)) && continue
-
-        parts = split(line, ":")
-
-        if length(parts) != 3
-            continue
-        end
+        parts = split(line, ":", limit=3)
+        length(parts) != 3 && continue
 
         routine, mode, status = parts
+        mode in MODES || continue
 
         if !haskey(results, routine)
-            results[routine] = Dict(m => "SKIPPED" for m in modes)
+            results[routine] = Dict(m => "SKIP" for m in MODES)
         end
 
         results[routine][mode] = status
@@ -48,7 +49,7 @@ routines = sort(collect(keys(results)))
 # Status → dot
 # ---------------------------
 
-status_to_dot = Dict(
+const STATUS_TO_DOT = Dict(
     "PASS" => GREEN,
     "WARN" => YELLOW,
     "UNSTABLE" => ORANGE,
@@ -65,7 +66,6 @@ status_to_dot = Dict(
 # ---------------------------
 
 open("dashboard.md", "w") do io
-    # -------- Legend --------
     println(io, "## Legend")
     println(io, "")
     println(io, "- $(GREEN) PASS")
@@ -78,21 +78,37 @@ open("dashboard.md", "w") do io
     println(io, "---")
     println(io, "")
 
-    # -------- Summary per mode --------
+    println(io, "## Result logs")
+    if isempty(logfiles)
+        println(io, "")
+        println(io, "_No results logs found under `$RESULTS_DIR`._")
+    else
+        for f in logfiles
+            println(io, "- $(basename(f))")
+        end
+    end
+    println(io, "")
+    println(io, "---")
+    println(io, "")
+
     println(io, "## Summary by Mode")
-    for m in modes
+    for m in MODES
         counts = Dict(
-            "PASS"=>0,
-            "WARN"=>0,
-            "UNSTABLE"=>0,
-            "FAIL"=>0,
-            "EXEC_FAIL"=>0,
-            "SKIP"=>0,
-            "UNKNOWN"=>0,
+            "PASS" => 0,
+            "WARN" => 0,
+            "UNSTABLE" => 0,
+            "FAIL" => 0,
+            "EXEC_FAIL" => 0,
+            "SKIP" => 0,
+            "UNKNOWN" => 0,
         )
         for r in routines
             status = get(results[r], m, "SKIP")
-            counts[status] = get(counts, status, 0) + 1
+            if haskey(counts, status)
+                counts[status] += 1
+            else
+                counts["UNKNOWN"] += 1
+            end
         end
         println(io, "- **$m**: " *
             "$(GREEN) $(counts["PASS"]) " *
@@ -106,23 +122,26 @@ open("dashboard.md", "w") do io
     println(io, "---")
     println(io, "")
 
-    # -------- Table header --------
-    println(io, "| Routine | " * join(modes, " | ") * " |")
-    println(io, "|---------|" * repeat("------|", length(modes)))
+    if isempty(routines)
+        println(io, "_No test results to display._")
+    else
+        println(io, "| Routine | " * join(MODES, " | ") * " |")
+        println(io, "|---------|" * repeat("------|", length(MODES)))
 
-    # -------- Table rows --------
-    for r in routines
-        line = "| $r "
-
-        for m in modes
-            status = get(results[r], m, "SKIP")
-            dot = get(status_to_dot, status, CYAN)
-            line *= "| $dot "
+        for r in routines
+            line = "| $r "
+            for m in MODES
+                status = get(results[r], m, "SKIP")
+                dot = get(STATUS_TO_DOT, status, CYAN)
+                line *= "| $dot "
+            end
+            line *= "|"
+            println(io, line)
         end
-
-        line *= "|"
-        println(io, line)
     end
 end
 
 println("Dashboard written to dashboard.md ✅")
+if !isempty(logfiles)
+    println("Loaded $(length(logfiles)) log file(s) from $RESULTS_DIR")
+end

@@ -1,5 +1,5 @@
-# Build Reference LAPACK, then build and run a bounded subset of differentiated LAPACK tests
-# via LAPACK/runscript.sh (not the old diff-BLAS/BLAS layout).
+# Build Reference LAPACK, then run differentiated LAPACK tests per mode (d/dv/b/bv)
+# via LAPACK/runscript.sh --mode. Dashboard merges results/results-*.log files.
 name: difflapack
 
 on:
@@ -14,9 +14,14 @@ concurrency:
 
 jobs:
   lapack-tests:
-    name: LAPACK / gfortran
+    name: "Mode ${{ matrix.mode }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
+
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [d, dv, b, bv]
 
     env:
       FC: gfortran
@@ -48,27 +53,34 @@ jobs:
             -DTEST_FORTRAN_COMPILER=OFF
           cmake --build build
           cmake --install build
-          # Makefile expects $(LAPACKDIR)/liblapack.a and $(LAPACKDIR)/librefblas.a (flat names)
           cp -f "$GITHUB_WORKSPACE/lapack/lib/liblapack.a" "$GITHUB_WORKSPACE/lapack/liblapack.a"
           cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
           echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
 
-      - name: Build and run full test suite
+      - name: Build and run tests (mode ${{ matrix.mode }})
         working-directory: LAPACK
         run: |
           set -euo pipefail
           chmod +x runscript.sh
-          ./runscript.sh test -c gfortran -l "$LAPACKDIR" -o test_results.log
+          ./runscript.sh test --mode "${{ matrix.mode }}" \
+            -c gfortran -l "$LAPACKDIR" \
+            -o "test_results_${{ matrix.mode }}.log"
 
       - name: Fail on reported test failures
         working-directory: LAPACK
         run: |
-          if grep -E '^  Failed: [1-9][0-9]*' test_results.log; then
-            echo "One or more tests failed (see log)."
+          set -euo pipefail
+          results_log="results/results-${{ matrix.mode }}.log"
+          if [ ! -f "$results_log" ]; then
+            echo "Missing dashboard log: $results_log"
             exit 1
           fi
-          if grep -Ei 'Build Failed: [1-9][0-9]*' test_results.log; then
-            echo "Build failures reported in summary."
+          if grep -E ':(FAIL|EXEC_FAIL)$' "$results_log"; then
+            echo "One or more tests failed for mode ${{ matrix.mode }} (see $results_log)."
+            exit 1
+          fi
+          if grep -E '^  Failed: [1-9][0-9]*' "test_results_${{ matrix.mode }}.log"; then
+            echo "Test summary reports failures for mode ${{ matrix.mode }}."
             exit 1
           fi
 
@@ -76,19 +88,20 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lapack-test-log
-          path: LAPACK/test_results.log
+          name: lapack-test-log-${{ matrix.mode }}
+          path: LAPACK/test_results_${{ matrix.mode }}.log
 
       - name: Upload dashboard results log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lapack-results
-          path: LAPACK/results/*.log
+          name: lapack-results-${{ matrix.mode }}
+          path: LAPACK/results/results-${{ matrix.mode }}.log
 
   dashboard-summary:
     name: Dashboard
     needs: lapack-tests
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -96,8 +109,27 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: lapack-results
+          name: lapack-results-d
           path: results/
+        continue-on-error: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lapack-results-dv
+          path: results/
+        continue-on-error: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lapack-results-b
+          path: results/
+        continue-on-error: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lapack-results-bv
+          path: results/
+        continue-on-error: true
 
       - name: Install Julia
         uses: julia-actions/setup-julia@v2
@@ -105,10 +137,28 @@ jobs:
           version: "1"
           arch: x64
 
+      - name: Verify result logs
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          logs=(results/results-*.log)
+          if [ ${#logs[@]} -eq 0 ]; then
+            echo "No results/results-{d,dv,b,bv}.log files (test jobs may have failed before upload)."
+            exit 1
+          fi
+          echo "Found ${#logs[@]} result log(s): ${logs[*]}"
+
       - name: Run Julia dashboard
         run: julia ./.github/julia/make_dashboard.jl
 
       - name: Display dashboard
         run: |
-          echo "### Dashboard" >> $GITHUB_STEP_SUMMARY
-          cat dashboard.md >> $GITHUB_STEP_SUMMARY
+          echo "### Dashboard" >> "$GITHUB_STEP_SUMMARY"
+          cat dashboard.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dashboard markdown
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lapack-dashboard
+          path: dashboard.md
