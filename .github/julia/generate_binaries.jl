@@ -1,8 +1,8 @@
 # Version
-haskey(ENV, "DIFFBLAS_RELEASE") || error("The environment variable DIFFBLAS_RELEASE is not defined.")
-version = VersionNumber(ENV["DIFFBLAS_RELEASE"])
-version2 = ENV["DIFFBLAS_RELEASE"]
-package = "diffblas"
+haskey(ENV, "DIFFLAPACK_RELEASE") || error("The environment variable DIFFLAPACK_RELEASE is not defined.")
+version = VersionNumber(ENV["DIFFLAPACK_RELEASE"])
+version2 = ENV["DIFFLAPACK_RELEASE"]
+package = "difflapack"
 
 platforms = [
    ("aarch64-apple-darwin-libgfortran5"  , "lib", "dylib"),

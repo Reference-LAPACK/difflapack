@@ -1,4 +1,3 @@
-# Meson build of libdifflapack (tests off by default). Requires static Reference LAPACK.
 name: Meson
 
 on:
@@ -7,11 +6,24 @@ on:
       - main
   pull_request:
 
-concurrency:
-  group: meson-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  run-mode:
+    name: "Mode ${{ matrix.mode_name }}"
+    runs-on: ubuntu-latest
+  
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode_name: forward
+            mode_option: -d
+          - mode_name: reverse
+            mode_option: -b
+          - mode_name: vector-forward
+            mode_option: -dv
+          - mode_name: vector-reverse
+            mode_option: -bv  
+            
   build:
     name: Ubuntu / gfortran / static
     runs-on: ubuntu-latest
@@ -21,40 +33,37 @@ jobs:
       - name: Check out difflapack
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Meson and Ninja
-        run: |
-          pip install meson ninja
-
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran cmake ninja-build
+          sudo apt-get install -y gfortran make ninja-build
 
-      - name: Build and install Reference-LAPACK (static)
+      - name: Clone BLAS / LAPACK
         run: |
-          set -euo pipefail
-          git clone --depth 1 --branch v3.12.1 https://github.com/Reference-LAPACK/lapack.git "$GITHUB_WORKSPACE/lapack"
-          cd "$GITHUB_WORKSPACE/lapack"
-          cmake -S . -B build \
-            -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lapack" \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DBUILD_TESTING=OFF \
-            -DCBLAS=OFF \
-            -DLAPACKE=OFF \
-            -DLAPACKE_WITH_TMG=OFF \
-            -DTEST_FORTRAN_COMPILER=OFF
-          cmake --build build
-          cmake --install build
-          cp -f "$GITHUB_WORKSPACE/lapack/lib/liblapack.a" "$GITHUB_WORKSPACE/lapack/liblapack.a"
-          cp -f "$GITHUB_WORKSPACE/lapack/lib/libblas.a"   "$GITHUB_WORKSPACE/lapack/librefblas.a"
-          echo "LAPACKDIR=$GITHUB_WORKSPACE/lapack" >> "$GITHUB_ENV"
+          git clone https://github.com/Reference-LAPACK/lapack.git
+          cd lapack
+          git checkout v3.12.1
+          echo "LAPACKDIR=$PWD" >> $GITHUB_ENV
+
+      - name: Compile BLAS / LAPACK
+        run: |
+          cd $LAPACKDIR
+          mkdir build && cd build
+          cmake .. \
+             -DCBLAS=ON \
+             -DLAPACKE=ON \
+             -DCMAKE_INSTALL_PREFIX=$LAPACKDIR \
+             -DCMAKE_BUILD_TYPE=Debug \
+             -DBUILD_SHARED_LIBS=OFF \
+             -DBUILD_INDEX64_EXT_API=OFF \
+             -DTEST_FORTRAN_COMPILER=OFF \
+             -DLAPACKE_WITH_TMG=OFF
+          make -j$(nproc)
+          make install
+          cp $LAPACKDIR/lib/libblas.a $LAPACKDIR/librefblas.a
+          cp $LAPACKDIR/lib/libcblas.a $LAPACKDIR/librefcblas.a
+          cp $LAPACKDIR/lib/liblapack.a $LAPACKDIR/libreflapack.a
+          cp $LAPACKDIR/lib/liblapacke.a $LAPACKDIR/libreflapacke.a
 
       - name: Meson setup
         run: |
@@ -73,3 +82,65 @@ jobs:
         with:
           name: meson-log
           path: builddir/meson-logs/
+
+      - name: Build tests for mode ${{ matrix.mode_name }}
+        run: |
+          cd LAPACK
+          make ${{ matrix.mode_name }}
+
+      - name: Run tests for mode ${{ matrix.mode_name }}
+        run: |
+          cd LAPACK
+          chmod +x run_tests.sh
+          ./run_tests.sh ${{ matrix.mode_option }}
+
+      - name: Dashboard for mode ${{ matrix.mode_name }}
+        run: |
+          cd LAPACK
+          chmod +x dashboard.sh
+          ./dashboard.sh ${{ matrix.mode_option }}
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.mode_name }}
+          path: LAPACK/results-${{ matrix.mode_name }}.log
+          
+dashboard-summary:
+    name: "Dashboard"
+    needs: run-mode
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-forward
+          path: results/
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-vector-forward
+          path: results/
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-reverse
+          path: results/
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-vector-reverse
+          path: results/
+
+      - name: Install Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1"
+          arch: x64
+
+      - name: Run Julia dashboard
+        run: julia ./.github/julia/make_dashboard.jl
+
+      - name: Display dashboard
+        run: |
+          echo "### Dashboard" >> $GITHUB_STEP_SUMMARY
+          cat dashboard.md >> $GITHUB_STEP_SUMMARY
