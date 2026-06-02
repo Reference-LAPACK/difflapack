@@ -51,3 +51,7 @@ build*
 # Meson out-of-tree build (see BUILD.md)
 build-meson/
 
+# CI / local dashboard output (not source)
+dashboard.md
+LAPACK/out.txt
+

@@ -1,5 +1,5 @@
 # Hand-coded differentiated LAPACK — same Fortran sources as LAPACK/Makefile (objects listed as
-# $(BUILD)/…_giles_d.o, …_giles_dv.o, …_giles_b.o, …_giles_bv.o, and hadamard*.o). Omits src files that no test links.
+# $(BUILD)/…_d.o, …_dv.o, …_b.o, …_bv.o, and hadamard*.o). Omits src files that no test links.
 
 py = find_program('python3')
 lapack_root = meson.current_source_dir()

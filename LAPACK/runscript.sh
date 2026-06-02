@@ -12,7 +12,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Default settings
-FC="${FC:-ifort}"
+# CI and the repo Makefile default to gfortran; keep the script consistent.
+FC="${FC:-gfortran}"
 FFLAGS="${FFLAGS:--O2 -g}"
 # Strip sanitizer flags (-fsanitize=*) so we don't get undefined __msan_* at link
 # (static LAPACK/BLAS and external hadamard make full sanitizer builds fragile)
@@ -25,6 +26,8 @@ LDLIBS="${LDLIBS:--lm -lpthread}"
 # Script directory (LOGFILE set after parsing -o)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGFILE=""
+RESULTS_DIR="$SCRIPT_DIR/results"
+RESULTS_LOG="$RESULTS_DIR/results.log"
 
 # Shared SKIP/WARNING/unstable classification.
 # Semantics and vector-vs-reverse differences: ../docs/TEST_OUTCOME_CLASSIFICATION.md
@@ -72,7 +75,7 @@ classify_labeled_run_outcome() {
         echo warn
     elif [ "$rc" -eq 0 ]; then
         echo pass
-    elif is_known_unstable_label "$label"; then
+    elif is_known_unstable_label "$(normalize_unstable_label "$label")"; then
         echo unstable
     elif [ "$rc" -ge 128 ] || [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ]; then
         echo exec_fail
@@ -98,9 +101,214 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
-# Remove :forward / :vector / :reverse from run labels (e.g. dsyev:forward (exit=1) -> dsyev (exit=1))
+# Map dashboard labels (d/dv/b/bv) to legacy unstable keys (forward/vector/...).
+normalize_unstable_label() {
+    echo "$1" | sed -e 's/:d$/:forward/' -e 's/:dv$/:vector/' -e 's/:b$/:reverse/' -e 's/:bv$/:reverse_vector/'
+}
+
+# Remove mode suffix from run labels.
 strip_test_label_suffix() {
-    echo "$1" | sed -e 's/:forward//' -e 's/:vector//' -e 's/:reverse_vector//' -e 's/:reverse//'
+    echo "$1" | sed -e 's/:d$//' -e 's/:dv$//' -e 's/:b$//' -e 's/:bv$//' \
+        -e 's/:forward//' -e 's/:vector//' -e 's/:reverse_vector//' -e 's/:reverse//'
+}
+
+is_valid_mode_filter() {
+    case "$1" in
+        d|dv|b|bv) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+mode_to_make_suffix() {
+    case "$1" in
+        d) echo "_d" ;;
+        dv) echo "_dv" ;;
+        b) echo "_b" ;;
+        bv) echo "_bv" ;;
+        *) return 1 ;;
+    esac
+}
+
+mode_to_title() {
+    case "$1" in
+        d) echo "MODE d — forward (test_<routine>_d)" ;;
+        dv) echo "MODE dv — vector forward (test_<routine>_dv)" ;;
+        b) echo "MODE b — reverse (test_<routine>_b)" ;;
+        bv) echo "MODE bv — vector reverse (test_<routine>_bv)" ;;
+        *) echo "MODE $1" ;;
+    esac
+}
+
+# Parse build/test_<routine>_<mode> executable basename.
+parse_test_executable() {
+    local base="$1"
+
+    PARSE_ROUTINE=""
+    PARSE_DASH_MODE=""
+    PARSE_INTERNAL_MODE=""
+    PARSE_LABEL=""
+
+    if [[ "$base" == *_bv ]]; then
+        PARSE_ROUTINE="${base#test_}"
+        PARSE_ROUTINE="${PARSE_ROUTINE%_bv}"
+        PARSE_DASH_MODE="bv"
+        PARSE_INTERNAL_MODE="reverse_vector"
+    elif [[ "$base" == *_b ]]; then
+        PARSE_ROUTINE="${base#test_}"
+        PARSE_ROUTINE="${PARSE_ROUTINE%_b}"
+        PARSE_DASH_MODE="b"
+        PARSE_INTERNAL_MODE="reverse"
+    elif [[ "$base" == *_dv ]]; then
+        PARSE_ROUTINE="${base#test_}"
+        PARSE_ROUTINE="${PARSE_ROUTINE%_dv}"
+        PARSE_DASH_MODE="dv"
+        PARSE_INTERNAL_MODE="vector"
+    elif [[ "$base" == *_d ]]; then
+        PARSE_ROUTINE="${base#test_}"
+        PARSE_ROUTINE="${PARSE_ROUTINE%_d}"
+        PARSE_DASH_MODE="d"
+        PARSE_INTERNAL_MODE="forward_scalar"
+    else
+        PARSE_ROUTINE="${base#test_}"
+        PARSE_DASH_MODE="d"
+        PARSE_INTERNAL_MODE="forward_scalar"
+    fi
+    PARSE_LABEL="${PARSE_ROUTINE}:${PARSE_DASH_MODE}"
+}
+
+print_one_mode_summary() {
+    local dash_mode="$1"
+    local title
+    title=$(mode_to_title "$dash_mode")
+
+    local -a pass_arr=() skip_arr=() unstable_arr=() warn_arr=()
+    local -a fail_arr=() exec_fail_arr=() missing_arr=() build_fail_arr=()
+
+    case "$dash_mode" in
+        d)
+            pass_arr=("${TEST_PASS_FORWARD_SCALAR[@]}")
+            skip_arr=("${TEST_SKIP_FORWARD_SCALAR[@]}")
+            unstable_arr=("${TEST_UNSTABLE_FORWARD_SCALAR[@]}")
+            warn_arr=("${TEST_WARN_FORWARD_SCALAR[@]}")
+            fail_arr=("${TEST_FAIL_FORWARD_SCALAR[@]}")
+            exec_fail_arr=("${TEST_EXEC_FAIL_FORWARD_SCALAR[@]}")
+            missing_arr=("${TEST_MISSING_FORWARD_SCALAR[@]}")
+            build_fail_arr=("${BUILD_FAIL_FORWARD_SCALAR[@]}")
+            ;;
+        dv)
+            pass_arr=("${TEST_PASS_FORWARD_VECTOR[@]}")
+            skip_arr=("${TEST_SKIP_FORWARD_VECTOR[@]}")
+            unstable_arr=("${TEST_UNSTABLE_FORWARD_VECTOR[@]}")
+            warn_arr=("${TEST_WARN_FORWARD_VECTOR[@]}")
+            fail_arr=("${TEST_FAIL_FORWARD_VECTOR[@]}")
+            exec_fail_arr=("${TEST_EXEC_FAIL_FORWARD_VECTOR[@]}")
+            missing_arr=("${TEST_MISSING_FORWARD_VECTOR[@]}")
+            build_fail_arr=("${BUILD_FAIL_FORWARD_VECTOR[@]}")
+            ;;
+        b)
+            pass_arr=("${TEST_PASS_SCALAR_REVERSE[@]}")
+            skip_arr=("${TEST_SKIP_SCALAR_REVERSE[@]}")
+            unstable_arr=("${TEST_UNSTABLE_SCALAR_REVERSE[@]}")
+            warn_arr=("${TEST_WARN_SCALAR_REVERSE[@]}")
+            fail_arr=("${TEST_FAIL_SCALAR_REVERSE[@]}")
+            exec_fail_arr=("${TEST_EXEC_FAIL_SCALAR_REVERSE[@]}")
+            missing_arr=("${TEST_MISSING_SCALAR_REVERSE[@]}")
+            build_fail_arr=("${BUILD_FAIL_SCALAR_REVERSE[@]}")
+            ;;
+        bv)
+            pass_arr=("${TEST_PASS_REVERSE_VECTOR[@]}")
+            skip_arr=("${TEST_SKIP_REVERSE_VECTOR[@]}")
+            unstable_arr=("${TEST_UNSTABLE_REVERSE_VECTOR[@]}")
+            warn_arr=("${TEST_WARN_REVERSE_VECTOR[@]}")
+            fail_arr=("${TEST_FAIL_REVERSE_VECTOR[@]}")
+            exec_fail_arr=("${TEST_EXEC_FAIL_REVERSE_VECTOR[@]}")
+            missing_arr=("${TEST_MISSING_REVERSE_VECTOR[@]}")
+            build_fail_arr=("${BUILD_FAIL_REVERSE_VECTOR[@]}")
+            ;;
+    esac
+
+    echo ""
+    echo "=========================================="
+    echo "$title"
+    echo "=========================================="
+    echo "  Passed: ${#pass_arr[@]}"
+    echo "  Ill-conditioned (SKIP in log): ${#skip_arr[@]}"
+    echo "  Unstable (setup-sensitive): ${#unstable_arr[@]}"
+    echo "  Numerical warnings: ${#warn_arr[@]}"
+    echo "  Failed: ${#fail_arr[@]}"
+    echo "  Execution Failed: ${#exec_fail_arr[@]}"
+    echo "  Missing: ${#missing_arr[@]}"
+    echo "  Build Failed: ${#build_fail_arr[@]}"
+    print_metrics_compact "${#pass_arr[@]}" "${#skip_arr[@]}" "${#unstable_arr[@]}" "${#warn_arr[@]}" \
+        "${#fail_arr[@]}" "${#exec_fail_arr[@]}" "${#missing_arr[@]}" "${#build_fail_arr[@]}"
+    print_summary_line "Passed" "${pass_arr[@]}"
+    print_summary_line "Ill-conditioned (SKIP)" "${skip_arr[@]}"
+    print_summary_line "Unstable" "${unstable_arr[@]}"
+    print_summary_line "Warnings" "${warn_arr[@]}"
+    print_summary_line "Failed" "${fail_arr[@]}"
+    print_summary_line "Execution Failed" "${exec_fail_arr[@]}"
+    print_summary_line "Missing" "${missing_arr[@]}"
+    print_summary_line "Build Failed" "${build_fail_arr[@]}"
+}
+
+collect_make_targets_for_mode() {
+    local ms="$1"
+    local sfx
+    sfx=$(mode_to_make_suffix "$ms") || return 1
+    local f
+    shopt -s nullglob
+    for f in test/test_*"${sfx}".f90; do
+        echo "build/$(basename "$f" .f90)"
+    done
+    shopt -u nullglob
+}
+
+resolve_make_targets() {
+    MAKE_ALL=false
+    MAKE_TARGETS=()
+    if [ "$LINEAR_EQUATIONS_ONLY" = true ]; then
+        mapfile -t MAKE_TARGETS < <(collect_linear_equation_make_targets "$MODE_FILTER")
+    elif [ "$SVD_ONLY" = true ]; then
+        mapfile -t MAKE_TARGETS < <(collect_svd_make_targets "$MODE_FILTER")
+    elif [ -n "$MODE_FILTER" ]; then
+        mapfile -t MAKE_TARGETS < <(collect_make_targets_for_mode "$MODE_FILTER")
+    else
+        MAKE_ALL=true
+    fi
+}
+
+run_make_targets() {
+    local verbose="$1"
+    local logfile="$2"
+    local build_rc=0
+
+    resolve_make_targets
+    if [ "$MAKE_ALL" = true ]; then
+        if [ -n "$logfile" ]; then
+            make -k FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all >>"$logfile" 2>&1
+            build_rc=$?
+        elif [ "$verbose" = true ]; then
+            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all
+        else
+            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all 2>&1 | grep -E "(Building|WARNING|ERROR|==)" || true
+        fi
+        return "$build_rc"
+    fi
+
+    if [ ${#MAKE_TARGETS[@]} -eq 0 ]; then
+        print_warning "No make targets match the current filters."
+        return 0
+    fi
+
+    if [ -n "$logfile" ]; then
+        make -k FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${MAKE_TARGETS[@]}" >>"$logfile" 2>&1
+        build_rc=$?
+    elif [ "$verbose" = true ]; then
+        make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${MAKE_TARGETS[@]}"
+    else
+        make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${MAKE_TARGETS[@]}" 2>&1 | grep -E "(Building|WARNING|ERROR|==)" || true
+    fi
+    return "$build_rc"
 }
 
 # One line per title: space-separated routine names (suffixes stripped)
@@ -199,6 +407,24 @@ run_and_classify_test() {
 
     local outcome
     outcome=$(classify_labeled_run_outcome "$label" "$run_out" "$rc")
+
+    # Emit a stable machine-readable line for the dashboard.
+    # Format: routine:mode:status  (mode ∈ {d,dv,b,bv})
+    # Status values are specific to this script.
+    local routine="${label%%:*}"
+    local dash_mode="${label#*:}"
+    local dash_status=""
+    case "$outcome" in
+        pass) dash_status="PASS" ;;
+        warn) dash_status="WARN" ;;
+        unstable) dash_status="UNSTABLE" ;;
+        skip) dash_status="SKIP" ;;
+        fail) dash_status="FAIL" ;;
+        exec_fail) dash_status="EXEC_FAIL" ;;
+        *) dash_status="UNKNOWN" ;;
+    esac
+    mkdir -p "$RESULTS_DIR"
+    echo "${routine}:${dash_mode}:${dash_status}" >> "$RESULTS_LOG"
 
     case "$outcome" in
         skip)
@@ -360,10 +586,15 @@ is_lapack_lug_linear_equation_routine() {
 
 # Emit make targets build/test_<name>... for linear-equation drivers that have a test source.
 collect_linear_equation_make_targets() {
+    local mode_filter="${1:-}"
     local r suf
+    local -a suffixes=("_d" "_dv" "_b" "_bv")
+    if [ -n "$mode_filter" ]; then
+        suffixes=("$(mode_to_make_suffix "$mode_filter")")
+    fi
     local -a out=()
     for r in "${LAPACK_LUG_LINEAR_EQUATION_ROUTINES[@]}"; do
-        for suf in "" "_vector" "_reverse" "_reverse_vector"; do
+        for suf in "${suffixes[@]}"; do
             if [[ -f "test/test_${r}${suf}.f90" ]]; then
                 out+=("build/test_${r}${suf}")
             fi
@@ -393,10 +624,15 @@ is_svd_test_routine() {
 }
 
 collect_svd_make_targets() {
+    local mode_filter="${1:-}"
     local r suf
+    local -a suffixes=("_d" "_dv" "_b" "_bv")
+    if [ -n "$mode_filter" ]; then
+        suffixes=("$(mode_to_make_suffix "$mode_filter")")
+    fi
     local -a out=()
     for r in "${SVD_TEST_ROUTINES[@]}"; do
-        for suf in "" "_vector" "_reverse" "_reverse_vector"; do
+        for suf in "${suffixes[@]}"; do
             if [[ -f "test/test_${r}${suf}.f90" ]]; then
                 out+=("build/test_${r}${suf}")
             fi
@@ -427,6 +663,9 @@ show_usage() {
     echo "                         https://www.netlib.org/lapack/lug/node26.html"
     echo "      --svd               With build|test: only DGESVD/SGESVD derivative tests"
     echo "                         (scalar/vector forward, scalar/vector reverse)"
+    echo "      --mode MODE         With build|test: only one differentiation mode"
+    echo "                         (d=forward, dv=vector forward, b=reverse, bv=vector reverse)"
+    echo "                         Writes dashboard log to results/results-MODE.log"
     echo ""
     echo "Environment variables:"
     echo "  FC            Fortran compiler (default: ifort)"
@@ -443,7 +682,8 @@ show_usage() {
     echo "  $0 -o my.log                # Run tests, save full output to my.log"
     echo "  $0 test --linear-equations  # Build and run only linear-equation (+GETRF/GETRI) tests"
     echo "  $0 test --svd               # Build and run only DGESVD/SGESVD tests"
-    echo "  $0 dsyevr                   # Build and run dsyevr test"
+    echo "  $0 test --mode d            # Forward mode only; dashboard log in results/results-d.log"
+    echo "  $0 dsyevr                   # Build+run dsyevr_d (+ dsyevr_dv if present)"
 }
 
 # Parse command line arguments
@@ -452,6 +692,7 @@ COMMAND="test"
 SPECIFIC_ROUTINE=""
 LINEAR_EQUATIONS_ONLY=false
 SVD_ONLY=false
+MODE_FILTER=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -470,6 +711,22 @@ while [[ $# -gt 0 ]]; do
         --svd)
             SVD_ONLY=true
             shift
+            ;;
+        --mode=*)
+            MODE_FILTER="${1#*=}"
+            if ! is_valid_mode_filter "$MODE_FILTER"; then
+                print_error "Invalid --mode '$MODE_FILTER' (expected d, dv, b, or bv)"
+                exit 1
+            fi
+            shift
+            ;;
+        --mode)
+            MODE_FILTER="$2"
+            if ! is_valid_mode_filter "$MODE_FILTER"; then
+                print_error "Invalid --mode '$MODE_FILTER' (expected d, dv, b, or bv)"
+                exit 1
+            fi
+            shift 2
             ;;
         -o|--output)
             LOGFILE="$2"
@@ -516,6 +773,12 @@ cd "$SCRIPT_DIR"
 # Default log file for test/routine when -o not given
 [[ -z "$LOGFILE" ]] && LOGFILE="$SCRIPT_DIR/test_results.log"
 
+if [ -n "$MODE_FILTER" ]; then
+    RESULTS_LOG="$RESULTS_DIR/results-${MODE_FILTER}.log"
+else
+    RESULTS_LOG="$RESULTS_DIR/results.log"
+fi
+
 # Execute command
 case "$COMMAND" in
     build)
@@ -528,45 +791,36 @@ case "$COMMAND" in
         elif [ "$SVD_ONLY" = true ]; then
             print_info "Filter: DGESVD / SGESVD tests only (--svd)"
         fi
-        echo ""
-        if [ "$LINEAR_EQUATIONS_ONLY" = true ]; then
-            mapfile -t _le_mk_targets < <(collect_linear_equation_make_targets)
-            if [ ${#_le_mk_targets[@]} -eq 0 ]; then
-                print_warning "No test/test_<routine>.f90 sources match Table 2.2 drivers; nothing to build."
-            elif [ "$VERBOSE" = true ]; then
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_le_mk_targets[@]}"
-            else
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_le_mk_targets[@]}" 2>&1 | grep -E "(Building|WARNING|ERROR|==)" || true
-            fi
-        elif [ "$SVD_ONLY" = true ]; then
-            mapfile -t _svd_mk_targets < <(collect_svd_make_targets)
-            if [ ${#_svd_mk_targets[@]} -eq 0 ]; then
-                print_warning "No test/test_{d,s}gesvd*.f90 / test_{d,s}gesdd*.f90 sources found; nothing to build."
-            elif [ "$VERBOSE" = true ]; then
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_svd_mk_targets[@]}"
-            else
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_svd_mk_targets[@]}" 2>&1 | grep -E "(Building|WARNING|ERROR|==)" || true
-            fi
-        elif [ "$VERBOSE" = true ]; then
-            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all
-        else
-            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all 2>&1 | grep -E "(Building|WARNING|ERROR|==)" || true
+        if [ -n "$MODE_FILTER" ]; then
+            print_info "Mode filter: ${MODE_FILTER}"
         fi
+        echo ""
+        run_make_targets "$VERBOSE" ""
         print_success "Build completed"
         ;;
     test)
-        print_info "Building and running all tests..."
+        if [ -n "$MODE_FILTER" ]; then
+            print_info "Building and running tests (mode=${MODE_FILTER})..."
+        else
+            print_info "Building and running all tests..."
+        fi
         print_info "Compiler: $FC"
         print_info "Flags: $FFLAGS"
         print_info "LAPACK directory: $LAPACKDIR"
         print_info "Log file: $LOGFILE"
+        print_info "Dashboard log: $RESULTS_LOG"
         if [ "$LINEAR_EQUATIONS_ONLY" = true ]; then
             print_info "Filter: LAPACK Users' Guide Table 2.2 linear equations only"
         elif [ "$SVD_ONLY" = true ]; then
             print_info "Filter: DGESVD / SGESVD tests only (--svd)"
         fi
+        if [ -n "$MODE_FILTER" ]; then
+            print_info "Mode filter: ${MODE_FILTER}"
+        fi
         echo ""
         : > "$LOGFILE"
+        mkdir -p "$RESULTS_DIR"
+        : > "$RESULTS_LOG"
 
         # Result buckets
         TEST_PASS=()
@@ -611,28 +865,8 @@ case "$COMMAND" in
         BUILD_FAIL_REVERSE_VECTOR=()
 
         set +e
-        if [ "$LINEAR_EQUATIONS_ONLY" = true ]; then
-            mapfile -t _le_mk_targets < <(collect_linear_equation_make_targets)
-            if [ ${#_le_mk_targets[@]} -eq 0 ]; then
-                print_warning "No test/test_<routine>.f90 sources match Table 2.2 drivers; skipping make."
-                build_rc=0
-            else
-                make -k FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_le_mk_targets[@]}" >>"$LOGFILE" 2>&1
-                build_rc=$?
-            fi
-        elif [ "$SVD_ONLY" = true ]; then
-            mapfile -t _svd_mk_targets < <(collect_svd_make_targets)
-            if [ ${#_svd_mk_targets[@]} -eq 0 ]; then
-                print_warning "No SVD test sources found; skipping make."
-                build_rc=0
-            else
-                make -k FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "${_svd_mk_targets[@]}" >>"$LOGFILE" 2>&1
-                build_rc=$?
-            fi
-        else
-            make -k FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" all >>"$LOGFILE" 2>&1
-            build_rc=$?
-        fi
+        run_make_targets "$VERBOSE" "$LOGFILE"
+        build_rc=$?
         set -e
         if [ $build_rc -ne 0 ]; then
             print_warning "Top-level make failed (exit=${build_rc}); see $LOGFILE"
@@ -640,28 +874,20 @@ case "$COMMAND" in
 
         BUILDDIR="$SCRIPT_DIR/build"
         shopt -s nullglob
-        for exe in "$BUILDDIR"/test_*; do
+        if [ -n "$MODE_FILTER" ]; then
+            _exe_list=( "$BUILDDIR"/test_*_"${MODE_FILTER}" )
+        else
+            _exe_list=( "$BUILDDIR"/test_* )
+        fi
+        for exe in "${_exe_list[@]}"; do
             [ -x "$exe" ] || continue
             base=$(basename "$exe")
-            if [[ "$base" == *_reverse_vector ]]; then
-                routine="${base#test_}"
-                routine="${routine%_reverse_vector}"
-                label="${routine}:reverse_vector"
-                mode="reverse_vector"
-            elif [[ "$base" == *_reverse ]]; then
-                routine="${base#test_}"
-                routine="${routine%_reverse}"
-                label="${routine}:reverse"
-                mode="reverse"
-            elif [[ "$base" == *_vector ]]; then
-                routine="${base#test_}"
-                routine="${routine%_vector}"
-                label="${routine}:vector"
-                mode="vector"
-            else
-                routine="${base#test_}"
-                label="${routine}:forward"
-                mode="forward_scalar"
+            parse_test_executable "$base"
+            routine="$PARSE_ROUTINE"
+            label="$PARSE_LABEL"
+            mode="$PARSE_INTERNAL_MODE"
+            if [ -n "$MODE_FILTER" ] && [ "$PARSE_DASH_MODE" != "$MODE_FILTER" ]; then
+                continue
             fi
             if [ "$LINEAR_EQUATIONS_ONLY" = true ] && ! is_lapack_lug_linear_equation_routine "$routine"; then
                 continue
@@ -674,112 +900,38 @@ case "$COMMAND" in
         done
         shopt -u nullglob
 
-        echo ""
-        echo "=========================================="
-        echo "TEST SUMMARY"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN[@]}"
-        echo "  Failed: ${#TEST_FAIL[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL[@]}"
-        echo "  Missing: ${#TEST_MISSING[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL[@]}"
-        print_metrics_compact "${#TEST_PASS[@]}" "${#TEST_SKIP[@]}" "${#TEST_UNSTABLE[@]}" "${#TEST_WARN[@]}" "${#TEST_FAIL[@]}" "${#TEST_EXEC_FAIL[@]}" "${#TEST_MISSING[@]}" "${#BUILD_FAIL[@]}"
-        echo ""
-        print_summary_line_full "Passed" "${TEST_PASS[@]}"
-        print_summary_line_full "Ill-conditioned (SKIP)" "${TEST_SKIP[@]}"
-        print_summary_line_full "Unstable" "${TEST_UNSTABLE[@]}"
-        print_summary_line_full "Warnings" "${TEST_WARN[@]}"
-        print_summary_line_full "Failed" "${TEST_FAIL[@]}"
-        print_summary_line_full "Execution Failed" "${TEST_EXEC_FAIL[@]}"
-        print_summary_line_full "Missing" "${TEST_MISSING[@]}"
-        print_summary_line_full "Build Failed" "${BUILD_FAIL[@]}"
-        echo ""
-        echo "=========================================="
-        echo "FORWARD SCALAR (test_<routine>)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_FORWARD_SCALAR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_SCALAR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_SCALAR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_FORWARD_SCALAR[@]}"
-        echo "  Failed: ${#TEST_FAIL_FORWARD_SCALAR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
-        echo "  Missing: ${#TEST_MISSING_FORWARD_SCALAR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_FORWARD_SCALAR[@]}"
-        print_metrics_compact "${#TEST_PASS_FORWARD_SCALAR[@]}" "${#TEST_SKIP_FORWARD_SCALAR[@]}" "${#TEST_UNSTABLE_FORWARD_SCALAR[@]}" "${#TEST_WARN_FORWARD_SCALAR[@]}" "${#TEST_FAIL_FORWARD_SCALAR[@]}" "${#TEST_EXEC_FAIL_FORWARD_SCALAR[@]}" "${#TEST_MISSING_FORWARD_SCALAR[@]}" "${#BUILD_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_FORWARD_SCALAR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_SCALAR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_SCALAR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_FORWARD_SCALAR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_SCALAR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_FORWARD_SCALAR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_SCALAR[@]}"
-        echo ""
-        echo "=========================================="
-        echo "FORWARD VECTOR (test_<routine>_vector)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_FORWARD_VECTOR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_FORWARD_VECTOR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_FORWARD_VECTOR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_FORWARD_VECTOR[@]}"
-        echo "  Failed: ${#TEST_FAIL_FORWARD_VECTOR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
-        echo "  Missing: ${#TEST_MISSING_FORWARD_VECTOR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_FORWARD_VECTOR[@]}"
-        print_metrics_compact "${#TEST_PASS_FORWARD_VECTOR[@]}" "${#TEST_SKIP_FORWARD_VECTOR[@]}" "${#TEST_UNSTABLE_FORWARD_VECTOR[@]}" "${#TEST_WARN_FORWARD_VECTOR[@]}" "${#TEST_FAIL_FORWARD_VECTOR[@]}" "${#TEST_EXEC_FAIL_FORWARD_VECTOR[@]}" "${#TEST_MISSING_FORWARD_VECTOR[@]}" "${#BUILD_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_FORWARD_VECTOR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_FORWARD_VECTOR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_FORWARD_VECTOR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_FORWARD_VECTOR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_FORWARD_VECTOR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_FORWARD_VECTOR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_FORWARD_VECTOR[@]}"
-        echo ""
-        echo "=========================================="
-        echo "SCALAR REVERSE (test_<routine>_reverse)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_SCALAR_REVERSE[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_SCALAR_REVERSE[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_SCALAR_REVERSE[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_SCALAR_REVERSE[@]}"
-        echo "  Failed: ${#TEST_FAIL_SCALAR_REVERSE[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
-        echo "  Missing: ${#TEST_MISSING_SCALAR_REVERSE[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_SCALAR_REVERSE[@]}"
-        print_metrics_compact "${#TEST_PASS_SCALAR_REVERSE[@]}" "${#TEST_SKIP_SCALAR_REVERSE[@]}" "${#TEST_UNSTABLE_SCALAR_REVERSE[@]}" "${#TEST_WARN_SCALAR_REVERSE[@]}" "${#TEST_FAIL_SCALAR_REVERSE[@]}" "${#TEST_EXEC_FAIL_SCALAR_REVERSE[@]}" "${#TEST_MISSING_SCALAR_REVERSE[@]}" "${#BUILD_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Passed" "${TEST_PASS_SCALAR_REVERSE[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_SCALAR_REVERSE[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_SCALAR_REVERSE[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_SCALAR_REVERSE[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_SCALAR_REVERSE[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_SCALAR_REVERSE[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_SCALAR_REVERSE[@]}"
-        echo ""
-        echo "=========================================="
-        echo "REVERSE VECTOR (test_<routine>_reverse_vector)"
-        echo "=========================================="
-        echo "  Passed: ${#TEST_PASS_REVERSE_VECTOR[@]}"
-        echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP_REVERSE_VECTOR[@]}"
-        echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE_REVERSE_VECTOR[@]}"
-        echo "  Numerical warnings: ${#TEST_WARN_REVERSE_VECTOR[@]}"
-        echo "  Failed: ${#TEST_FAIL_REVERSE_VECTOR[@]}"
-        echo "  Execution Failed: ${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
-        echo "  Missing: ${#TEST_MISSING_REVERSE_VECTOR[@]}"
-        echo "  Build Failed: ${#BUILD_FAIL_REVERSE_VECTOR[@]}"
-        print_metrics_compact "${#TEST_PASS_REVERSE_VECTOR[@]}" "${#TEST_SKIP_REVERSE_VECTOR[@]}" "${#TEST_UNSTABLE_REVERSE_VECTOR[@]}" "${#TEST_WARN_REVERSE_VECTOR[@]}" "${#TEST_FAIL_REVERSE_VECTOR[@]}" "${#TEST_EXEC_FAIL_REVERSE_VECTOR[@]}" "${#TEST_MISSING_REVERSE_VECTOR[@]}" "${#BUILD_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Passed" "${TEST_PASS_REVERSE_VECTOR[@]}"
-        print_summary_line "Ill-conditioned (SKIP)" "${TEST_SKIP_REVERSE_VECTOR[@]}"
-        print_summary_line "Unstable" "${TEST_UNSTABLE_REVERSE_VECTOR[@]}"
-        print_summary_line "Warnings" "${TEST_WARN_REVERSE_VECTOR[@]}"
-        print_summary_line "Failed" "${TEST_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Execution Failed" "${TEST_EXEC_FAIL_REVERSE_VECTOR[@]}"
-        print_summary_line "Missing" "${TEST_MISSING_REVERSE_VECTOR[@]}"
-        print_summary_line "Build Failed" "${BUILD_FAIL_REVERSE_VECTOR[@]}"
+        {
+            echo ""
+            echo "=========================================="
+            echo "TEST SUMMARY"
+            echo "=========================================="
+            echo "  Passed: ${#TEST_PASS[@]}"
+            echo "  Ill-conditioned (SKIP in log): ${#TEST_SKIP[@]}"
+            echo "  Unstable (setup-sensitive): ${#TEST_UNSTABLE[@]}"
+            echo "  Numerical warnings: ${#TEST_WARN[@]}"
+            echo "  Failed: ${#TEST_FAIL[@]}"
+            echo "  Execution Failed: ${#TEST_EXEC_FAIL[@]}"
+            echo "  Missing: ${#TEST_MISSING[@]}"
+            echo "  Build Failed: ${#BUILD_FAIL[@]}"
+            print_metrics_compact "${#TEST_PASS[@]}" "${#TEST_SKIP[@]}" "${#TEST_UNSTABLE[@]}" "${#TEST_WARN[@]}" "${#TEST_FAIL[@]}" "${#TEST_EXEC_FAIL[@]}" "${#TEST_MISSING[@]}" "${#BUILD_FAIL[@]}"
+            echo ""
+            print_summary_line_full "Passed" "${TEST_PASS[@]}"
+            print_summary_line_full "Ill-conditioned (SKIP)" "${TEST_SKIP[@]}"
+            print_summary_line_full "Unstable" "${TEST_UNSTABLE[@]}"
+            print_summary_line_full "Warnings" "${TEST_WARN[@]}"
+            print_summary_line_full "Failed" "${TEST_FAIL[@]}"
+            print_summary_line_full "Execution Failed" "${TEST_EXEC_FAIL[@]}"
+            print_summary_line_full "Missing" "${TEST_MISSING[@]}"
+            print_summary_line_full "Build Failed" "${BUILD_FAIL[@]}"
+            if [ -n "$MODE_FILTER" ]; then
+                print_one_mode_summary "$MODE_FILTER"
+            else
+                print_one_mode_summary "d"
+                print_one_mode_summary "dv"
+                print_one_mode_summary "b"
+                print_one_mode_summary "bv"
+            fi
+        } | tee -a "$LOGFILE"
 
         print_success "Tests completed. Full output in $LOGFILE"
         ;;
@@ -807,18 +959,18 @@ case "$COMMAND" in
         echo ""
         routine_name="$SPECIFIC_ROUTINE"
         {
-            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}"
-            if [ -x "build/test_${routine_name}" ]; then
-                print_info "Running build/test_${routine_name}..."
-                ./build/test_${routine_name}
+            make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_d"
+            if [ -x "build/test_${routine_name}_d" ]; then
+                print_info "Running build/test_${routine_name}_d..."
+                ./build/test_${routine_name}_d
             else
                 print_warning "Scalar test executable not found for ${routine_name}"
             fi
-            if [ -f "test/test_${routine_name}_vector.f90" ]; then
-                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_vector"
-                if [ -x "build/test_${routine_name}_vector" ]; then
-                    print_info "Running build/test_${routine_name}_vector..."
-                    ./build/test_${routine_name}_vector
+            if [ -f "test/test_${routine_name}_dv.f90" ]; then
+                make FC="$FC" FFLAGS="$FFLAGS" LAPACKDIR="$LAPACKDIR" LDFLAGS="$LDFLAGS" LDLIBS="$LDLIBS" "build/test_${routine_name}_dv"
+                if [ -x "build/test_${routine_name}_dv" ]; then
+                    print_info "Running build/test_${routine_name}_dv..."
+                    ./build/test_${routine_name}_dv
                 else
                     print_info "Vector test not built for ${routine_name} (skipping)"
                 fi
