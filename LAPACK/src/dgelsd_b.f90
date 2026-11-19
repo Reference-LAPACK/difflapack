@@ -1,0 +1,188 @@
+!  DGELSD_B: Reverse-mode adjoint for DGELSD (SVD-based least squares).
+!
+!  Runs DGESDD internally to get the primal SVD (U, S, VT) and solution.
+!  Given cotangent X_bar on X and S_bar on S, computes A_bar, B_bar via:
+!    W  = V_r * S_r^{-2} * V_r^T * X_bar   (pseudoinverse solve)
+!    B_bar = A_orig * W
+!    A_bar = -B_bar * X^T + resid * W^T
+!  plus the SVD adjoint contribution from S_bar:
+!    A_bar += U * diag(S_bar) * VT
+!
+!  On entry BDB(1:n,:) = X_bar; on exit BDB = B_bar.
+!  On entry SBAR = S_bar; on exit SBAR is consumed.
+!  ADB is overwritten with A_bar.
+!
+!  =====================================================================
+SUBROUTINE DGELSD_B(m, n, nrhs, a, adb, lda, b, bdb, ldb, s, sbar, rcond, rank, info)
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN) :: m, n, nrhs, lda, ldb
+  INTEGER, INTENT(OUT) :: rank, info
+  DOUBLE PRECISION, INTENT(IN) :: rcond
+  DOUBLE PRECISION, INTENT(INOUT) :: a(lda, *), b(ldb, *)
+  DOUBLE PRECISION, INTENT(OUT) :: adb(lda, *)
+  DOUBLE PRECISION, INTENT(INOUT) :: bdb(ldb, *)
+  DOUBLE PRECISION, INTENT(OUT) :: s(*)
+  DOUBLE PRECISION, INTENT(IN) :: sbar(*)
+
+  INTEGER :: k, r, i, j, lwk, info_sv
+  DOUBLE PRECISION :: rcond_use, smin, wq(1)
+  INTEGER :: iwork_q(1)
+  INTEGER, ALLOCATABLE :: iwork_svd(:)
+  DOUBLE PRECISION, ALLOCATABLE :: work(:), a_save(:,:), b_save(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: u(:,:), vt(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: c(:,:), d(:,:), resid(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: w(:,:), bbar(:,:), tmp(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: sdiag(:,:)
+
+  EXTERNAL :: DGESDD, DGEMM, DLAMCH
+  DOUBLE PRECISION :: DLAMCH
+
+  info = 0
+  k = MIN(m, n)
+
+  ALLOCATE(a_save(lda, n), b_save(ldb, nrhs))
+  DO j = 1, n
+    DO i = 1, m
+      a_save(i, j) = a(i, j)
+    END DO
+  END DO
+  DO j = 1, nrhs
+    DO i = 1, m
+      b_save(i, j) = b(i, j)
+    END DO
+  END DO
+
+  ! Run primal SVD
+  ALLOCATE(u(m, k), vt(k, n))
+  DO j = 1, n
+    DO i = 1, m
+      a(i, j) = a_save(i, j)
+    END DO
+  END DO
+  CALL DGESDD('S', m, n, a, lda, s, u, m, vt, k, wq, -1, iwork_q, info_sv)
+  IF (info_sv /= 0) THEN
+    info = info_sv
+    DEALLOCATE(a_save, b_save, u, vt)
+    RETURN
+  END IF
+  lwk = MAX(1, INT(wq(1)))
+  ALLOCATE(work(lwk), iwork_svd(8*k))
+  DO j = 1, n
+    DO i = 1, m
+      a(i, j) = a_save(i, j)
+    END DO
+  END DO
+  CALL DGESDD('S', m, n, a, lda, s, u, m, vt, k, work, lwk, iwork_svd, info_sv)
+  DEALLOCATE(work, iwork_svd)
+  IF (info_sv /= 0) THEN
+    info = info_sv
+    DEALLOCATE(a_save, b_save, u, vt)
+    RETURN
+  END IF
+
+  ! Determine rank
+  IF (rcond < 0.0d0) THEN
+    rcond_use = DLAMCH('E') * MAX(m, n)
+  ELSE
+    rcond_use = rcond
+  END IF
+  IF (k > 0) THEN
+    smin = rcond_use * s(1)
+  ELSE
+    smin = 0.0d0
+  END IF
+  rank = 0
+  DO i = 1, k
+    IF (s(i) > smin) THEN
+      rank = rank + 1
+    ELSE
+      EXIT
+    END IF
+  END DO
+  r = rank
+
+  IF (r == 0) THEN
+    DO j = 1, n
+      DO i = 1, m
+        adb(i, j) = 0.0d0
+      END DO
+    END DO
+    DO j = 1, nrhs
+      DO i = 1, m
+        bdb(i, j) = 0.0d0
+        b(i, j) = 0.0d0
+      END DO
+    END DO
+    DEALLOCATE(a_save, b_save, u, vt)
+    RETURN
+  END IF
+
+  ! Compute primal X = V_r * S_r^{-1} * U_r^T * B
+  ALLOCATE(c(r, nrhs), d(r, nrhs))
+  CALL DGEMM('T', 'N', r, nrhs, m, 1.0d0, u, m, b_save, ldb, 0.0d0, c, r)
+  DO j = 1, nrhs
+    DO i = 1, r
+      d(i, j) = c(i, j) / s(i)
+    END DO
+  END DO
+  CALL DGEMM('T', 'N', n, nrhs, r, 1.0d0, vt, k, d, r, 0.0d0, b, ldb)
+
+  ! Compute residual: resid = B_orig - A_orig * X
+  ALLOCATE(resid(m, nrhs))
+  DO j = 1, nrhs
+    DO i = 1, m
+      resid(i, j) = b_save(i, j)
+    END DO
+  END DO
+  CALL DGEMM('N', 'N', m, nrhs, n, -1.0d0, a_save, lda, b, ldb, 1.0d0, resid, m)
+
+  DEALLOCATE(b_save, c, d)
+
+  ! W = V_r * S_r^{-2} * V_r^T * X_bar
+  ALLOCATE(w(n, nrhs), tmp(r, nrhs))
+  ! tmp = VT(1:r,:) * X_bar(1:n,:) — only first n rows of bdb are X_bar
+  CALL DGEMM('N', 'N', r, nrhs, n, 1.0d0, vt, k, bdb, ldb, 0.0d0, tmp, r)
+  DO j = 1, nrhs
+    DO i = 1, r
+      tmp(i, j) = tmp(i, j) / (s(i) * s(i))
+    END DO
+  END DO
+  CALL DGEMM('T', 'N', n, nrhs, r, 1.0d0, vt, k, tmp, r, 0.0d0, w, n)
+  DEALLOCATE(tmp)
+
+  ! B_bar = A_orig * W
+  ALLOCATE(bbar(m, nrhs))
+  CALL DGEMM('N', 'N', m, nrhs, n, 1.0d0, a_save, lda, w, n, 0.0d0, bbar, m)
+
+  ! A_bar = -B_bar * X^T + resid * W^T
+  CALL DGEMM('N', 'T', m, n, nrhs, -1.0d0, bbar, m, b, ldb, 0.0d0, adb, lda)
+  CALL DGEMM('N', 'T', m, n, nrhs, 1.0d0, resid, m, w, n, 1.0d0, adb, lda)
+
+  ! Add S_bar contribution: A_bar += U * diag(S_bar) * VT
+  ALLOCATE(sdiag(k, n))
+  DO j = 1, n
+    DO i = 1, k
+      sdiag(i, j) = sbar(i) * vt(i, j)
+    END DO
+  END DO
+  CALL DGEMM('N', 'N', m, n, k, 1.0d0, u, m, sdiag, k, 1.0d0, adb, lda)
+  DEALLOCATE(sdiag)
+
+  ! Copy B_bar to output
+  DO j = 1, nrhs
+    DO i = 1, m
+      bdb(i, j) = bbar(i, j)
+    END DO
+  END DO
+
+  ! Zero X in B(n+1:m,:)
+  DO j = 1, nrhs
+    DO i = n + 1, m
+      b(i, j) = 0.0d0
+    END DO
+  END DO
+
+  DEALLOCATE(a_save, resid, u, vt, w, bbar)
+
+END SUBROUTINE DGELSD_B

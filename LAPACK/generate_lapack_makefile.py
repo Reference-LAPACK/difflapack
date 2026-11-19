@@ -22,12 +22,20 @@ HADAMARD_OBJ_TO_SRC = {
 
 MODE_SUFFIXES = ("dv", "bv", "d", "b")
 
+SVD_LS_DEPS: dict[str, str] = {
+}
+
 NO_HADAMARD = frozenset(
     {
         "cgees",
         "cgeesx",
         "cgeev",
         "cgeevx",
+        "cgels",
+        "cgelsd",
+        "cgelss",
+        "cgelst",
+        "cgelsy",
         "cggev",
         "cggev3",
         "cggevx",
@@ -44,6 +52,11 @@ NO_HADAMARD = frozenset(
         "dgeesx",
         "dgeev",
         "dgeevx",
+        "dgels",
+        "dgelsd",
+        "dgelss",
+        "dgelst",
+        "dgelsy",
         "dgesv",
         "dgetrf",
         "dgetri",
@@ -98,6 +111,11 @@ NO_HADAMARD = frozenset(
         "sptsvx",
         "ssysvx",
         "sspsvx",
+        "sgels",
+        "sgelsd",
+        "sgelss",
+        "sgelst",
+        "sgelsy",
         "sgesv",
         "sgetrs",
         "sgesvd",
@@ -153,6 +171,11 @@ NO_HADAMARD = frozenset(
         "zhpgv",
         "zhpgvd",
         "zhpgvx",
+        "zgels",
+        "zgelsd",
+        "zgelss",
+        "zgelst",
+        "zgelsy",
         "zgesv",
         "zgbsv",
         "zgtsv",
@@ -393,6 +416,12 @@ def src_exists(src_dir: Path, name: str) -> bool:
 
 def forward_extra_objs(routine: str, mode: str, src_dir: Path) -> list[str]:
     extras: list[str] = []
+    svd_dep = SVD_LS_DEPS.get(routine)
+    if svd_dep is not None:
+        if mode == "d" and src_exists(src_dir, f"{svd_dep}_d"):
+            extras.append(obj(f"{svd_dep}_d"))
+        elif mode == "dv" and src_exists(src_dir, f"{svd_dep}_d"):
+            extras.append(obj(f"{svd_dep}_d"))
     if routine == "dgetri" or routine.endswith("getri"):
         trf = f"{routine[0]}getrf"
         if mode == "d" and src_exists(src_dir, f"{trf}_d"):
@@ -427,6 +456,12 @@ def forward_extra_objs(routine: str, mode: str, src_dir: Path) -> list[str]:
 
 def reverse_extra_objs(routine: str, mode: str, src_dir: Path) -> list[str]:
     extras: list[str] = []
+    svd_dep = SVD_LS_DEPS.get(routine)
+    if svd_dep is not None:
+        if mode == "b" and src_exists(src_dir, f"{svd_dep}_b"):
+            extras.append(obj(f"{svd_dep}_b"))
+        elif mode == "bv" and src_exists(src_dir, f"{svd_dep}_b"):
+            extras.append(obj(f"{svd_dep}_b"))
     if routine == "dgetri" or routine.endswith("getri"):
         trf = f"{routine[0]}getrf"
         if mode == "b" and src_exists(src_dir, f"{trf}_b"):

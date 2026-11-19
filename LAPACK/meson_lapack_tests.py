@@ -20,13 +20,19 @@ COMMON_STEMS = (
 )
 
 
+STEM_RENAMES = {
+    "hadamard": "dhadamard",
+}
+
+
 def stem_to_source(root: str, stem: str) -> str | None:
     if stem.startswith("test_"):
         rel = f"test/{stem}.f90"
     elif stem in COMMON_STEMS:
         rel = f"test/{stem}.f90"
     else:
-        rel = f"src/{stem}.f90"
+        actual = STEM_RENAMES.get(stem, stem)
+        rel = f"src/{actual}.f90"
     if os.path.isfile(os.path.join(root, rel)):
         return rel
     return None
