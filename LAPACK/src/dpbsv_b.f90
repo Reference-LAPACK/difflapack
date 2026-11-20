@@ -39,7 +39,11 @@ SUBROUTINE DPBSV_B(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info)
         DO k = 1, nrhs
           adb(kr, j) = adb(kr, j) + bdb(i, k)*b(j, k) + bdb(j, k)*b(i, k)
         END DO
-        adb(kr, j) = -0.5d0 * adb(kr, j)
+        IF (i == j) THEN
+          adb(kr, j) = -0.5d0 * adb(kr, j)
+        ELSE
+          adb(kr, j) = -adb(kr, j)
+        END IF
       END DO
     END DO
   ELSE
@@ -50,7 +54,11 @@ SUBROUTINE DPBSV_B(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info)
         DO k = 1, nrhs
           adb(kr, j) = adb(kr, j) + bdb(i, k)*b(j, k) + bdb(j, k)*b(i, k)
         END DO
-        adb(kr, j) = -0.5d0 * adb(kr, j)
+        IF (i == j) THEN
+          adb(kr, j) = -0.5d0 * adb(kr, j)
+        ELSE
+          adb(kr, j) = -adb(kr, j)
+        END IF
       END DO
     END DO
   END IF

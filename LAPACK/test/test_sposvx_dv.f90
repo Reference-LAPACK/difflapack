@@ -5,7 +5,10 @@ program test_sposvx_dv
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 2
   real, parameter :: h = 1.0e-4
-  character(len=1), parameter :: fact = 'N', uplo = 'L'
+  character(len=1), parameter :: fact = 'N'
+  character(len=1) :: uplo
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
@@ -21,95 +24,103 @@ program test_sposvx_dv
 
   external :: sposvx, sposvx_dv
 
-  strict_ok = .false.
-  do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
-    do j = 1, n
-      do i = 1, j
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
-      end do
-    end do
-    do j = 1, n
-      do i = j + 1, n
-        a_orig(i, j) = a_orig(j, i)
-      end do
-    end do
-    do j = 1, n
-      a_orig(j, j) = a_orig(j, j) + real(n)
-    end do
-    do idir = 1, ndir
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
       do j = 1, n
         do i = 1, j
           call random_number(rval)
-          ad_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
         end do
       end do
       do j = 1, n
         do i = j + 1, n
-          ad_orig(idir, i, j) = ad_orig(idir, j, i)
+          a_orig(i, j) = a_orig(j, i)
         end do
       end do
-    end do
-    do j = 1, nrhs
-      do i = 1, n
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      do j = 1, n
+        a_orig(j, j) = a_orig(j, j) + real(n)
       end do
-    end do
-    do idir = 1, ndir
+      do idir = 1, ndir
+        do j = 1, n
+          do i = 1, j
+            call random_number(rval)
+            ad_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          end do
+        end do
+        do j = 1, n
+          do i = j + 1, n
+            ad_orig(idir, i, j) = ad_orig(idir, j, i)
+          end do
+        end do
+      end do
       do j = 1, nrhs
         do i = 1, n
           call random_number(rval)
-          bd_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        end do
+      end do
+      do idir = 1, ndir
+        do j = 1, nrhs
+          do i = 1, n
+            call random_number(rval)
+            bd_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          end do
+        end do
+      end do
+      strict_ok = lapack_strict_check_sposvx(n, a_orig, lda)
+      if (strict_ok) exit
+    end do
+    if (.not. strict_ok) stop 1
+
+    a = a_orig
+    af = 0.0e0
+    b = b_orig
+    ad = ad_orig
+    bd = bd_orig
+    equed = 'N'
+    call sposvx_dv(fact, uplo, n, nrhs, a, lda, ad, af, ldaf, equed, s, b, ldb, x, ldx, rcond, ferr, berr, work, iwork, bd, ndir, &
+        info)
+    if (info /= 0) stop 1
+
+    max_err = 0.0e0
+    do idir = 1, ndir
+      do j = 1, nrhs
+        do i = 1, n
+          a_p = a_orig + h * ad_orig(idir, :, :)
+          b_p = b_orig + h * bd_orig(idir, :, :)
+          af_w = 0.0e0
+          equed = 'N'
+          call sposvx(fact, uplo, n, nrhs, a_p, lda, af_w, ldaf, equed, s, b_p, ldb, x_p, ldx, rcond, ferr, berr, work, iwork, &
+              info_fd)
+          if (info_fd /= 0) stop 0
+          a_m = a_orig - h * ad_orig(idir, :, :)
+          b_m = b_orig - h * bd_orig(idir, :, :)
+          af_w = 0.0e0
+          equed = 'N'
+          call sposvx(fact, uplo, n, nrhs, a_m, lda, af_w, ldaf, equed, s, b_m, ldb, x_m, ldx, rcond, ferr, berr, work, iwork, &
+              info_fd)
+          if (info_fd /= 0) stop 0
+          central_diff = (x_p(i, j) - x_m(i, j)) / (2.0e0 * h)
+          if (abs(bd(idir, i, j)) > 1.0e-10) then
+            rel_err = abs(central_diff - bd(idir, i, j)) / abs(bd(idir, i, j))
+          else
+            rel_err = abs(central_diff - bd(idir, i, j))
+          end if
+          max_err = max(max_err, rel_err)
+          if (rel_err > 5.0e-2) stop 1
         end do
       end do
     end do
-    strict_ok = lapack_strict_check_sposvx(n, a_orig, lda)
-    if (strict_ok) exit
-  end do
-  if (.not. strict_ok) stop 1
+    write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+    write (*, '(1x,a)') 'PASS.'
+  end do  ! uplo loop
 
-  a = a_orig
-  af = 0.0e0
-  b = b_orig
-  ad = ad_orig
-  bd = bd_orig
-  equed = 'N'
-  call sposvx_dv(fact, uplo, n, nrhs, a, lda, ad, af, ldaf, equed, s, b, ldb, x, ldx, rcond, ferr, berr, work, iwork, bd, ndir, &
-      info)
-  if (info /= 0) stop 1
-
-  max_err = 0.0e0
-  do idir = 1, ndir
-    do j = 1, nrhs
-      do i = 1, n
-        a_p = a_orig + h * ad_orig(idir, :, :)
-        b_p = b_orig + h * bd_orig(idir, :, :)
-        af_w = 0.0e0
-        equed = 'N'
-        call sposvx(fact, uplo, n, nrhs, a_p, lda, af_w, ldaf, equed, s, b_p, ldb, x_p, ldx, rcond, ferr, berr, work, iwork, &
-            info_fd)
-        if (info_fd /= 0) stop 0
-        a_m = a_orig - h * ad_orig(idir, :, :)
-        b_m = b_orig - h * bd_orig(idir, :, :)
-        af_w = 0.0e0
-        equed = 'N'
-        call sposvx(fact, uplo, n, nrhs, a_m, lda, af_w, ldaf, equed, s, b_m, ldb, x_m, ldx, rcond, ferr, berr, work, iwork, &
-            info_fd)
-        if (info_fd /= 0) stop 0
-        central_diff = (x_p(i, j) - x_m(i, j)) / (2.0e0 * h)
-        if (abs(bd(idir, i, j)) > 1.0e-10) then
-          rel_err = abs(central_diff - bd(idir, i, j)) / abs(bd(idir, i, j))
-        else
-          rel_err = abs(central_diff - bd(idir, i, j))
-        end if
-        max_err = max(max_err, rel_err)
-        if (rel_err > 5.0e-2) stop 1
-      end do
-    end do
-  end do
-  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
-  write (*, '(1x,a)') 'PASS.'
 end program test_sposvx_dv

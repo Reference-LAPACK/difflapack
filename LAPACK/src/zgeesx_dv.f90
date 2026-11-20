@@ -17,24 +17,49 @@ SUBROUTINE ZGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs,
   LOGICAL :: bwork(*)
   LOGICAL, EXTERNAL :: select
 
-  INTEGER :: idir
+  INTEGER :: idir, i, j
   COMPLEX*16, ALLOCATABLE :: a_base(:, :)
+  COMPLEX*16, ALLOCATABLE :: ad_tmp(:, :), vsd_tmp(:, :)
+  COMPLEX*16 :: wd_tmp(n)
   EXTERNAL :: ZGEESX_D, ZLACPY
 
   ALLOCATE(a_base(lda, n))
+  ALLOCATE(ad_tmp(n, lda), vsd_tmp(ldvs, n))
   CALL ZLACPY('A', n, n, a, lda, a_base, lda)
   IF (LWORK == -1) THEN
     CALL ZLACPY('A', n, n, a_base, lda, a, lda)
-    CALL ZGEESX_D(jobvs, sort, select, sense, n, a, ad(1, 1, 1), lda, sdim, w, wd(1, 1), &
-         vs, vsd(1, 1, 1), ldvs, rconde, rcondv, work, workd(1, 1), lwork, rwork, rworkd(1, 1), bwork, info)
-    DEALLOCATE(a_base)
+    DO j = 1, lda
+      DO i = 1, n
+        ad_tmp(i, j) = ad(1, i, j)
+      END DO
+    END DO
+    CALL ZGEESX_D(jobvs, sort, select, sense, n, a, ad_tmp, lda, sdim, w, wd_tmp, &
+         vs, vsd_tmp, ldvs, rconde, rcondv, work, workd(1, 1), lwork, rwork, rworkd(1, 1), bwork, info)
+    wd(1, 1:n) = wd_tmp(1:n)
+    DO j = 1, n
+      DO i = 1, ldvs
+        vsd(1, i, j) = vsd_tmp(i, j)
+      END DO
+    END DO
+    DEALLOCATE(a_base, ad_tmp, vsd_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
     CALL ZLACPY('A', n, n, a_base, lda, a, lda)
-    CALL ZGEESX_D(jobvs, sort, select, sense, n, a, ad(idir, 1, 1), lda, sdim, w, wd(idir, 1), &
-         vs, vsd(idir, 1, 1), ldvs, rconde, rcondv, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), bwork, info)
+    DO j = 1, lda
+      DO i = 1, n
+        ad_tmp(i, j) = ad(idir, i, j)
+      END DO
+    END DO
+    CALL ZGEESX_D(jobvs, sort, select, sense, n, a, ad_tmp, lda, sdim, w, wd_tmp, &
+         vs, vsd_tmp, ldvs, rconde, rcondv, work, workd(1, idir), lwork, rwork, rworkd(1, idir), bwork, info)
+    wd(idir, 1:n) = wd_tmp(1:n)
+    DO j = 1, n
+      DO i = 1, ldvs
+        vsd(idir, i, j) = vsd_tmp(i, j)
+      END DO
+    END DO
   END DO
-  DEALLOCATE(a_base)
+  DEALLOCATE(a_base, ad_tmp, vsd_tmp)
 
 END SUBROUTINE ZGEESX_DV

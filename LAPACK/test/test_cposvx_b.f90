@@ -5,7 +5,10 @@ program test_cposvx_b
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n
   real, parameter :: h = 1.0e-4
-  character(len=1), parameter :: fact = 'N', uplo = 'L'
+  character(len=1), parameter :: fact = 'N'
+  character(len=1) :: uplo
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j
@@ -24,117 +27,125 @@ program test_cposvx_b
 
   external :: cposvx, cposvx_b
 
-  strict_ok = .false.
-  do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
-    do j = 1, n
-      do i = 1, j
-        if (i == j) then
-          call random_number(rr)
-          a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 4)
-        else
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
+      do j = 1, n
+        do i = 1, j
+          if (i == j) then
+            call random_number(rr)
+            a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 4)
+          else
+            call random_number(rr); call random_number(ri)
+            a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
+          end if
+        end do
+      end do
+      do j = 1, n
+        do i = j + 1, n
+          a_orig(i, j) = conjg(a_orig(j, i))
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, n
           call random_number(rr); call random_number(ri)
-          a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
-        end if
+          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        end do
       end do
-    end do
-    do j = 1, n
-      do i = j + 1, n
-        a_orig(i, j) = conjg(a_orig(j, i))
+      do j = 1, n
+        do i = 1, j
+          if (i == j) then
+            call random_number(rr)
+            a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, 0.0e0, 4)
+          else
+            call random_number(rr); call random_number(ri)
+            a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, (ri * 2.0e0 - 1.0e0) * 0.1e0, 4)
+          end if
+        end do
       end do
-    end do
-    do j = 1, nrhs
-      do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+      do j = 1, n
+        do i = j + 1, n
+          a_dir(i, j) = conjg(a_dir(j, i))
+        end do
       end do
-    end do
-    do j = 1, n
-      do i = 1, j
-        if (i == j) then
-          call random_number(rr)
-          a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, 0.0e0, 4)
-        else
+      do j = 1, nrhs
+        do i = 1, n
           call random_number(rr); call random_number(ri)
-          a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, (ri * 2.0e0 - 1.0e0) * 0.1e0, 4)
-        end if
+          b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        end do
       end do
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rr); call random_number(ri)
+          x_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        end do
+      end do
+      strict_ok = lapack_strict_check_cposvx(n, a_orig, lda)
+      if (strict_ok) exit
     end do
+    if (.not. strict_ok) stop 1
+
+    a = a_orig
+    af = (0.0e0, 0.0e0)
+    b = b_orig
+    equed = 'N'
+    call cposvx(fact, uplo, n, nrhs, a, lda, af, ldaf, equed, s, b, ldb, x, ldx, rcond, ferr, berr, work, rwork, info)
+    if (info /= 0) stop 0
+
+    bdb = x_bar
+    call cposvx_b(uplo, n, nrhs, af, adb, ldaf, x, bdb, ldx, ldb, info)
+    if (info /= 0) stop 0
+
+    vjp_ad = 0.0e0
     do j = 1, n
-      do i = j + 1, n
-        a_dir(i, j) = conjg(a_dir(j, i))
+      do i = 1, n
+        vjp_ad = vjp_ad + real(real(conjg(adb(i, j)) * a_dir(i, j)))
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        vjp_ad = vjp_ad + real(real(conjg(bdb(i, j)) * b_dir(i, j)))
       end do
     end do
+
+    a_p = a_orig + h * a_dir
+    b_p = b_orig + h * b_dir
+    af_w = (0.0e0, 0.0e0)
+    equed = 'N'
+    call cposvx(fact, uplo, n, nrhs, a_p, lda, af_w, ldaf, equed, s, b_p, ldb, x_fd, ldx, rcond, ferr, berr, work, rwork, info_fd)
+    if (info_fd /= 0) stop 0
+    j_p = 0.0e0
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        x_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        j_p = j_p + real(real(conjg(x_fd(i, j)) * x_bar(i, j)))
       end do
     end do
-    strict_ok = lapack_strict_check_cposvx(n, a_orig, lda)
-    if (strict_ok) exit
-  end do
-  if (.not. strict_ok) stop 1
 
-  a = a_orig
-  af = (0.0e0, 0.0e0)
-  b = b_orig
-  equed = 'N'
-  call cposvx(fact, uplo, n, nrhs, a, lda, af, ldaf, equed, s, b, ldb, x, ldx, rcond, ferr, berr, work, rwork, info)
-  if (info /= 0) stop 0
-
-  bdb = x_bar
-  call cposvx_b(uplo, n, nrhs, af, adb, ldaf, x, bdb, ldx, ldb, info)
-  if (info /= 0) stop 0
-
-  vjp_ad = 0.0e0
-  do j = 1, n
-    do i = 1, n
-      vjp_ad = vjp_ad + real(real(conjg(adb(i, j)) * a_dir(i, j)))
+    a_m = a_orig - h * a_dir
+    b_m = b_orig - h * b_dir
+    af_w = (0.0e0, 0.0e0)
+    equed = 'N'
+    call cposvx(fact, uplo, n, nrhs, a_m, lda, af_w, ldaf, equed, s, b_m, ldb, x_fd, ldx, rcond, ferr, berr, work, rwork, info_fd)
+    if (info_fd /= 0) stop 0
+    j_m = 0.0e0
+    do j = 1, nrhs
+      do i = 1, n
+        j_m = j_m + real(real(conjg(x_fd(i, j)) * x_bar(i, j)))
+      end do
     end do
-  end do
-  do j = 1, nrhs
-    do i = 1, n
-      vjp_ad = vjp_ad + real(real(conjg(bdb(i, j)) * b_dir(i, j)))
-    end do
-  end do
 
-  a_p = a_orig + h * a_dir
-  b_p = b_orig + h * b_dir
-  af_w = (0.0e0, 0.0e0)
-  equed = 'N'
-  call cposvx(fact, uplo, n, nrhs, a_p, lda, af_w, ldaf, equed, s, b_p, ldb, x_fd, ldx, rcond, ferr, berr, work, rwork, info_fd)
-  if (info_fd /= 0) stop 0
-  j_p = 0.0e0
-  do j = 1, nrhs
-    do i = 1, n
-      j_p = j_p + real(real(conjg(x_fd(i, j)) * x_bar(i, j)))
-    end do
-  end do
+    vjp_fd = (j_p - j_m) / (2.0e0 * h)
+    rel_err = abs(vjp_fd - vjp_ad) / max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+    write (*, '(1x,a,es12.4)') 'Rel err VJP: ', rel_err
+    if (rel_err > 2.0e-1) stop 1
+    write (*, '(1x,a)') 'PASS.'
+  end do  ! uplo loop
 
-  a_m = a_orig - h * a_dir
-  b_m = b_orig - h * b_dir
-  af_w = (0.0e0, 0.0e0)
-  equed = 'N'
-  call cposvx(fact, uplo, n, nrhs, a_m, lda, af_w, ldaf, equed, s, b_m, ldb, x_fd, ldx, rcond, ferr, berr, work, rwork, info_fd)
-  if (info_fd /= 0) stop 0
-  j_m = 0.0e0
-  do j = 1, nrhs
-    do i = 1, n
-      j_m = j_m + real(real(conjg(x_fd(i, j)) * x_bar(i, j)))
-    end do
-  end do
-
-  vjp_fd = (j_p - j_m) / (2.0e0 * h)
-  rel_err = abs(vjp_fd - vjp_ad) / max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
-  write (*, '(1x,a,es12.4)') 'Rel err VJP: ', rel_err
-  if (rel_err > 2.0e-1) stop 1
-  write (*, '(1x,a)') 'PASS.'
 end program test_cposvx_b

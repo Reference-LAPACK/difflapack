@@ -12,7 +12,10 @@ program test_spbsv_b
   ! fail_tol: see diff-lapack/docs/LINEAR_SOLVERS.md (Reverse-mode FD checks).
   real, parameter :: fail_tol = 1.0e-2
 
-  character(len=1), parameter :: uplo = 'L'
+  character(len=1) :: uplo
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
+  real :: ab_temp(ldab, n)
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try
@@ -36,129 +39,157 @@ program test_spbsv_b
   real :: abs_error, abs_reference, relative_error
   logical :: has_large_errors
 
-  write (*, '(1x,a)') '========================================'
-  write (*, '(1x,a)') 'Testing SPBSV_B (reverse / adjoint solve)'
-  write (*, '(1x,a)') '========================================'
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
 
-  strict_ok = .false.
-  do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
 
-    ab_orig = 0.0e0
-    do jj = 1, n
-      do ii = jj, min(n, jj + kd)
-        kr = 1 + ii - jj
-        if (ii == jj) then
-          ab_orig(kr, jj) = 5.0e0 * real(n)
-        else
+    write (*, '(1x,a)') '========================================'
+    write (*, '(1x,a)') 'Testing SPBSV_B (reverse / adjoint solve)'
+    write (*, '(1x,a)') '========================================'
+
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
+
+      ab_orig = 0.0e0
+      do jj = 1, n
+        do ii = jj, min(n, jj + kd)
+          kr = 1 + ii - jj
+          if (ii == jj) then
+            ab_orig(kr, jj) = 5.0e0 * real(n)
+          else
+            call random_number(rval)
+            ab_orig(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+          end if
+        end do
+      end do
+
+      ab_dir = 0.0e0
+      do jj = 1, n
+        do ii = jj, min(n, jj + kd)
           call random_number(rval)
-          ab_orig(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.2e0
-        end if
+          kr = 1 + ii - jj
+          ab_dir(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.06e0
+        end do
       end do
-    end do
+      ! Convert ab_dir from L to U format if needed
+      if (uplo == 'U') then
+        ab_temp = ab_dir
+        ab_dir = 0.0e0
+        do jj = 1, n
+          do ii = max(1, jj - kd), jj
+            ab_dir(kd + 1 + ii - jj, jj) = ab_temp(1 + jj - ii, ii)
+          end do
+        end do
+      end if
 
-    ab_dir = 0.0e0
+      do ir = 1, nrhs
+        do i = 1, n
+          call random_number(rval)
+          b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+          call random_number(rval)
+          b_dir(i, ir) = rval * 2.0e0 - 1.0e0
+          call random_number(rval)
+          x_bar(i, ir) = rval * 2.0e0 - 1.0e0
+        end do
+      end do
+
+    ! Convert banded storage from L to U format if needed
+    if (uplo == 'U') then
+      ab_temp = ab_orig
+      ab_orig = 0.0e0
+      do jj = 1, n
+        do ii = max(1, jj - kd), jj
+          ab_orig(kd + 1 + ii - jj, jj) = ab_temp(1 + jj - ii, ii)
+        end do
+      end do
+    end if
+
+      strict_ok = lapack_strict_check_spbsv(uplo, n, kd, ab_orig, ldab)
+      if (strict_ok) exit
+    end do
+    if (.not. strict_ok) then
+      write (*, *) 'FAIL: strict matrix check (SPBSV) exhausted tries'
+      stop 1
+    end if
+
+    ab = ab_orig
+    b = b_orig
+    call spbtrf(uplo, n, kd, ab, ldab, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: SPBTRF returned info = ', info
+      stop 0
+    end if
+    call spbtrs(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: SPBTRS returned info = ', info
+      stop 0
+    end if
+
+    bdb = x_bar
+    call spbsv_b(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: SPBSV_B returned info = ', info
+      stop 0
+    end if
+
+    vjp_ad = 0.0e0
     do jj = 1, n
-      do ii = jj, min(n, jj + kd)
-        call random_number(rval)
-        kr = 1 + ii - jj
-        ab_dir(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.06e0
+      do ii = 1, ldab
+        vjp_ad = vjp_ad + adb(ii, jj) * ab_dir(ii, jj)
       end do
     end do
-
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, ir) = rval * 2.0e0 - 1.0e0
-        call random_number(rval)
-        b_dir(i, ir) = rval * 2.0e0 - 1.0e0
-        call random_number(rval)
-        x_bar(i, ir) = rval * 2.0e0 - 1.0e0
+        vjp_ad = vjp_ad + bdb(i, ir) * b_dir(i, ir)
       end do
     end do
 
-    strict_ok = lapack_strict_check_spbsv(uplo, n, kd, ab_orig, ldab)
-    if (strict_ok) exit
-  end do
-  if (.not. strict_ok) then
-    write (*, *) 'FAIL: strict matrix check (SPBSV) exhausted tries'
-    stop 1
-  end if
-
-  ab = ab_orig
-  b = b_orig
-  call spbtrf(uplo, n, kd, ab, ldab, info)
-  if (info /= 0) then
-    write (*, *) 'SKIP: SPBTRF returned info = ', info
-    stop 0
-  end if
-  call spbtrs(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
-  if (info /= 0) then
-    write (*, *) 'SKIP: SPBTRS returned info = ', info
-    stop 0
-  end if
-
-  bdb = x_bar
-  call spbsv_b(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info)
-  if (info /= 0) then
-    write (*, *) 'SKIP: SPBSV_B returned info = ', info
-    stop 0
-  end if
-
-  vjp_ad = 0.0e0
-  do jj = 1, n
-    do ii = jj, min(n, jj + kd)
-      kr = 1 + ii - jj
-      vjp_ad = vjp_ad + adb(kr, jj) * ab_dir(kr, jj)
+    ab_plus = ab_orig + h * ab_dir
+    b_plus = b_orig + h * b_dir
+    call spbsv(uplo, n, kd, nrhs, ab_plus, ldab, b_plus, ldb, info_fd)
+    if (info_fd /= 0) then
+      write (*, *) 'SKIP: SPBSV (+h) info = ', info_fd
+      stop 0
+    end if
+    j_plus = 0.0e0
+    do ir = 1, nrhs
+      do i = 1, n
+        j_plus = j_plus + b_plus(i, ir) * x_bar(i, ir)
+      end do
     end do
-  end do
-  do ir = 1, nrhs
-    do i = 1, n
-      vjp_ad = vjp_ad + bdb(i, ir) * b_dir(i, ir)
+
+    ab_minus = ab_orig - h * ab_dir
+    b_minus = b_orig - h * b_dir
+    call spbsv(uplo, n, kd, nrhs, ab_minus, ldab, b_minus, ldb, info_fd)
+    if (info_fd /= 0) then
+      write (*, *) 'SKIP: SPBSV (-h) info = ', info_fd
+      stop 0
+    end if
+    j_minus = 0.0e0
+    do ir = 1, nrhs
+      do i = 1, n
+        j_minus = j_minus + b_minus(i, ir) * x_bar(i, ir)
+      end do
     end do
-  end do
 
-  ab_plus = ab_orig + h * ab_dir
-  b_plus = b_orig + h * b_dir
-  call spbsv(uplo, n, kd, nrhs, ab_plus, ldab, b_plus, ldb, info_fd)
-  if (info_fd /= 0) then
-    write (*, *) 'SKIP: SPBSV (+h) info = ', info_fd
-    stop 0
-  end if
-  j_plus = 0.0e0
-  do ir = 1, nrhs
-    do i = 1, n
-      j_plus = j_plus + b_plus(i, ir) * x_bar(i, ir)
-    end do
-  end do
+    vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
 
-  ab_minus = ab_orig - h * ab_dir
-  b_minus = b_orig - h * b_dir
-  call spbsv(uplo, n, kd, nrhs, ab_minus, ldab, b_minus, ldb, info_fd)
-  if (info_fd /= 0) then
-    write (*, *) 'SKIP: SPBSV (-h) info = ', info_fd
-    stop 0
-  end if
-  j_minus = 0.0e0
-  do ir = 1, nrhs
-    do i = 1, n
-      j_minus = j_minus + b_minus(i, ir) * x_bar(i, ir)
-    end do
-  end do
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
+    relative_error = abs_error / abs_reference
+    has_large_errors = relative_error > fail_tol
 
-  vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
+    write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', relative_error
+    if (has_large_errors) then
+      write (*, *) 'FAIL: VJP mismatch vs finite differences'
+      stop 1
+    end if
 
-  abs_error = abs(vjp_fd - vjp_ad)
-  abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
-  relative_error = abs_error / abs_reference
-  has_large_errors = relative_error > fail_tol
+    write (*, '(1x,a)') 'PASS: Adjoint matches finite differences.'
+  end do  ! uplo loop
 
-  write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', relative_error
-  if (has_large_errors) then
-    write (*, *) 'FAIL: VJP mismatch vs finite differences'
-    stop 1
-  end if
-
-  write (*, '(1x,a)') 'PASS: Adjoint matches finite differences.'
 end program test_spbsv_b

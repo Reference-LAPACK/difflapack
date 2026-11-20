@@ -1,44 +1,26 @@
-!  SSBEV_D: Forward-mode differentiated SSBEV (Single precision, Symmetric Banded)
+!  SSBEV_DV: vector forward mode — restore AB before each SSBEV_D (primal destroys AB).
 !
-!  =====================================================================
-!  OPTIMIZATION: Uses SSBMV for symmetric banded matrix-vector multiply.
-!
-!  Instead of expanding the banded derivative matrix to a full N×N
-!  dense matrix for SGEMM, this implementation uses SSBMV for the
-!  dA * V multiplication step directly on the banded storage.
-!
-!  Storage Benefits:
-!    - Original approach: O(N²) for full dense dA matrix
-!    - Optimized approach: O((KD+1)*N) for symmetric banded dA
-!    - Memory savings: ~N²/(KD+1) for large N with small KD
 !  =====================================================================
 SUBROUTINE SSBEV_DV(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, &
      work, workd, lwork, info, ndir)
   IMPLICIT NONE
 
-!     .. Scalar Arguments ..
   CHARACTER, INTENT(IN) :: jobz, uplo
   INTEGER, INTENT(IN) :: kd, ldab, ldz, lwork, n, ndir
   INTEGER, INTENT(OUT) :: info
 
-!     .. Array Arguments ..
   REAL, INTENT(INOUT) :: ab(ldab, n)
   REAL, INTENT(IN) :: abd(ndir, ldab, n)
   REAL, INTENT(OUT) :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, n, ldz)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
 
-  INTEGER :: idir
-!     .. Local Scalars ..
-  INTEGER :: i, j
+  INTEGER :: idir, i, j
 
-!     .. Local Arrays ..
-  REAL, DIMENSION(:,:), ALLOCATABLE :: Temp, Fmat, VtTdV, FVtTdV
   REAL, DIMENSION(:, :), ALLOCATABLE :: ab_save
+  REAL, DIMENSION(:, :), ALLOCATABLE :: abd_tmp, zd_tmp
+  REAL :: wd_tmp(n)
 
-!     .. External Subroutines ..
-  EXTERNAL :: SSBEV, SGEMM, SSBMV, SHADAMARD, SLACPY
-
-!     .. Executable Statements ..
+  EXTERNAL :: SSBEV_D, SLACPY
 
   IF (lwork == -1) THEN
     work(1) = REAL(max(1, 3*n - 2))
@@ -47,25 +29,24 @@ SUBROUTINE SSBEV_DV(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, &
   END IF
 
   ALLOCATE(ab_save(ldab, n))
+  ALLOCATE(abd_tmp(ldab, n), zd_tmp(n, ldz))
   CALL SLACPY('A', ldab, n, ab, ldab, ab_save, ldab)
   DO idir = 1, ndir
     CALL SLACPY('A', ldab, n, ab_save, ldab, ab, ldab)
-    CALL SSBEV_D(jobz, &
-&     uplo, &
-&     n, &
-&     kd, &
-&     ab, &
-&     abd(idir, 1, 1), &
-&     ldab, &
-&     w, &
-&     wd(idir, 1), &
-&     z, &
-&     zd(idir, 1, 1), &
-&     ldz, &
-&     work, &
-&     workd(idir, 1), &
-&     info)
+    DO j = 1, n
+      DO i = 1, ldab
+        abd_tmp(i, j) = abd(idir, i, j)
+      END DO
+    END DO
+    CALL SSBEV_D(jobz, uplo, n, kd, ab, abd_tmp, ldab, &
+         w, wd_tmp, z, zd_tmp, ldz, work, workd(1, idir), info)
+    wd(idir, 1:n) = wd_tmp(1:n)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
-  DEALLOCATE(ab_save)
+  DEALLOCATE(ab_save, abd_tmp, zd_tmp)
 
 END SUBROUTINE SSBEV_DV

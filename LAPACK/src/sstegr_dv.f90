@@ -20,9 +20,10 @@ SUBROUTINE SSTEGR_DV(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, abstol, &
   REAL, INTENT(OUT) :: zd(ndir, n, ldz)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
 
-  INTEGER :: idir
+  INTEGER :: idir, i, j
   REAL :: d0(n), e0(max(1, n - 1))
-  REAL, DIMENSION(:, :), ALLOCATABLE :: z_save
+  REAL :: dd_tmp(n), ed_tmp(max(1, n - 1)), wd_tmp(n)
+  REAL, DIMENSION(:, :), ALLOCATABLE :: z_save, zd_tmp
   LOGICAL, EXTERNAL :: LSAME
 
   EXTERNAL :: SSTEGR_D, SLACPY
@@ -39,6 +40,7 @@ SUBROUTINE SSTEGR_DV(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, abstol, &
     ALLOCATE(z_save(ldz, n))
     CALL SLACPY('A', ldz, n, z, ldz, z_save, ldz)
   END IF
+  ALLOCATE(zd_tmp(n, ldz))
 
   IF (LWORK == -1 .OR. LIWORK == -1) THEN
     d(1:n) = d0
@@ -46,28 +48,47 @@ SUBROUTINE SSTEGR_DV(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, abstol, &
     IF (LSAME(jobz, 'V')) THEN
       CALL SLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
-    CALL SSTEGR_D(jobz, range, n, d, dd(1, 1), e, ed(1, 1), vl, vu, il, iu, abstol, &
-         m, w, wd(1, 1), z, zd(1, 1, 1), ldz, isuppz, work, workd(1, 1), lwork, &
+    dd_tmp(1:n) = dd(1, 1:n)
+    IF (n > 1) ed_tmp(1:n-1) = ed(1, 1:n-1)
+    CALL SSTEGR_D(jobz, range, n, d, dd_tmp, e, ed_tmp, vl, vu, il, iu, abstol, &
+         m, w, wd_tmp, z, zd_tmp, ldz, isuppz, work, workd(1, 1), lwork, &
          iwork, liwork, info)
+    wd(1, 1:n) = wd_tmp(1:n)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(1, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
     IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+    DEALLOCATE(zd_tmp)
     RETURN
   END IF
 
   DO idir = 1, ndir
     d(1:n) = d0
     IF (n > 1) e(1:n-1) = e0
+    dd_tmp(1:n) = dd(idir, 1:n)
+    IF (n > 1) ed_tmp(1:n-1) = ed(idir, 1:n-1)
     IF (LSAME(jobz, 'V')) THEN
       CALL SLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
-    CALL SSTEGR_D(jobz, range, n, d, dd(idir, 1), e, ed(idir, 1), vl, vu, il, iu, abstol, &
-         m, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, isuppz, work, workd(idir, 1), lwork, &
+    CALL SSTEGR_D(jobz, range, n, d, dd_tmp, e, ed_tmp, vl, vu, il, iu, abstol, &
+         m, w, wd_tmp, z, zd_tmp, ldz, isuppz, work, workd(1, idir), lwork, &
          iwork, liwork, info)
     IF (info /= 0 .OR. m == 0) THEN
       IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+      DEALLOCATE(zd_tmp)
       RETURN
     END IF
+    wd(idir, 1:n) = wd_tmp(1:n)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
   IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+  DEALLOCATE(zd_tmp)
 
 END SUBROUTINE SSTEGR_DV
