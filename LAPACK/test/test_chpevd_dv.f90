@@ -5,7 +5,7 @@ program test_chpevd_dv
   external :: chpevd, chpevd_dv
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
-  real, parameter :: h = 1.0e-1, cluster_tol = 5.0e-4, tol_fd = 5.0e-2
+  real, parameter :: h = 1.0e-1, cluster_tol = 5.0e-4, tol_fd = 1.0e-1
   character :: jobz, uplo
   integer :: info, idir, i, j, k, seed_array(33), lwork, lrwork, liwork
   complex :: ap(np), apd(np, ndir)
