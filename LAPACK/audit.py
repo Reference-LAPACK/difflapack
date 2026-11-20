@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""DiffLAPACK Regression Audit.
+
+Three checks:
+  1) CODE: Array index ordering in _dv/_bv source files
+  2) CODE: Reasonable FD step sizes and tolerances in test files
+  3) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+
+Run:  python3 audit.py [--skip-results]
+"""
+
+import glob
+import os
+import re
+import subprocess
+import sys
+
+ISSUES = []
+
+
+def issue(category, path, line, msg):
+    ISSUES.append((category, path, line, msg))
+    rel = os.path.relpath(path) if path else "—"
+    loc = f"{rel}:{line}" if line else rel
+    print(f"  [{category}] {loc}: {msg}")
+
+
+# ---------------------------------------------------------------------------
+# 1. CODE: Index audit on source files
+# ---------------------------------------------------------------------------
+def audit_indices():
+    print("\n=== CODE: Index Audit (source files) ===")
+    src_files = sorted(glob.glob("src/*_dv.f90") + glob.glob("src/*_bv.f90"))
+    n_issues = 0
+
+    for sf in src_files:
+        with open(sf) as f:
+            lines = f.readlines()
+
+        # Detect APD declaration pattern and check accesses
+        apd_decl = None  # 'ndir_first' or 'ndir_last'
+        for i, line in enumerate(lines, 1):
+            ll = line.lower().strip()
+
+            # Detect apd/bpd declaration
+            m = re.search(r'(apd|bpd)\s*\(\s*(\w+)', ll)
+            if m and ('dimension' in ll or '::' in ll):
+                first_dim = m.group(2)
+                if first_dim in ('ndir', 'nvar', 'ndir_'):
+                    apd_decl = 'ndir_first'
+                elif first_dim in ('np', 'npack', 'n', 'lda'):
+                    apd_decl = 'ndir_last'
+
+            # Check GEMM/SYMM writing directly into zd/wd with ndir stride
+            if re.search(r'call\s+(s|d|c|z)?(gemm|symm|hemm)', ll, re.IGNORECASE):
+                # Check if output argument references zd(idir or wd(idir
+                if re.search(r'[wz]d\s*\(\s*idir', ll):
+                    issue("INDEX", sf, i,
+                          "GEMM/SYMM writes directly into zd/wd(idir,...) — stride bug. Use temp + copy.")
+                    n_issues += 1
+
+            # Check workd passed to scalar routines with ndir stride
+            if re.search(r'call\s+\w+.*workd\s*\(\s*idir\s*,', ll):
+                # This is passing workd(idir, ...) which is non-contiguous
+                if not re.search(r'_dv|_bv', ll):  # calling a non-vector routine
+                    issue("INDEX", sf, i,
+                          "workd(idir,...) passed to scalar routine — non-contiguous stride.")
+                    n_issues += 1
+
+    if n_issues == 0:
+        print("  [PASS] No index issues found")
+    else:
+        print(f"  [FAIL] {n_issues} index issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 2. CODE: Test parameter audit
+# ---------------------------------------------------------------------------
+def audit_test_params():
+    print("\n=== CODE: Test Parameter Audit (test files) ===")
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_critical = 0
+    n_warn = 0
+
+    for tf in test_files:
+        basename = os.path.basename(tf)
+        m = re.match(r'test_([sdcz])(\w+)_(\w+)', basename)
+        if not m:
+            continue
+        prec = m.group(1)
+        routine = m.group(2)
+        mode = m.group(3)
+        is_sp = prec in ('s', 'c')
+
+        # Classify as eigen or linear for h threshold
+        eigen_subs = {'syev','syevd','syevr','syevx','heev','heevd','heevr','heevx',
+                      'stev','stevd','stevx','stedc','stegr','stein','stemr','steqr',
+                      'sterf','stebz','sbev','sbevd','sbevx','sbgv','sbgvd','hbgv',
+                      'hbgvd','spgvd','spevx','spgv','spgvx','hpev','hpevd','hpevx',
+                      'hpgv','hpgvx','hpgvd','sygv','sygvd','sygvx','hegvx','chegvx',
+                      'pteqr','gees','geesx','geev','geevx','gesvd','gesdd'}
+        is_eigen = routine in eigen_subs
+
+        with open(tf) as f:
+            src = f.read()
+            lines_list = src.split('\n')
+
+        for i, line in enumerate(lines_list, 1):
+            ll = line.lower().strip()
+
+            # h too small for SP
+            for hm in re.finditer(r'\bh\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
+                h_val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+                if is_sp and h_val < 1e-4:
+                    # h < 1e-4 for ANY SP test is critical
+                    issue("PARAM", tf, i,
+                          f"SP test uses h={h_val:.0e} — catastrophic for SP. Use h >= 1e-3.")
+                    n_critical += 1
+                elif is_sp and h_val < 1e-3 and is_eigen:
+                    # h < 1e-3 for SP eigen is a warning (eigen are more sensitive)
+                    issue("WARN ", tf, i,
+                          f"SP eigen test uses h={h_val:.0e} — marginal for SP. Consider h >= 1e-3.")
+                    n_warn += 1
+
+            # Tolerance >= 1.0 is always critical (masks all bugs)
+            for tm in re.finditer(r'(fail_tol|tol_fd)\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
+                tol_name = tm.group(1)
+                tol_val = float(tm.group(2).replace('d', 'e').replace('D', 'e'))
+                if tol_val >= 1.0:
+                    issue("PARAM", tf, i,
+                          f"{tol_name}={tol_val:.0e} >= 1.0 is a no-op tolerance. Must be < 1.0.")
+                    n_critical += 1
+
+            # Error-skipping patterns are always critical
+            if re.search(r'rel_err\s*>\s*(100|1000|500).*cycle', ll):
+                issue("PARAM", tf, i,
+                      "Skips large errors with 'cycle' — masks bugs. Must flag as FAIL.")
+                n_critical += 1
+
+    total = n_critical + n_warn
+    if n_critical == 0 and n_warn == 0:
+        print("  [PASS] No parameter issues found")
+    elif n_critical == 0:
+        print(f"  [WARN] {n_warn} warnings (non-blocking)")
+    else:
+        print(f"  [FAIL] {n_critical} critical + {n_warn} warnings")
+    return n_critical
+
+
+# ---------------------------------------------------------------------------
+# 3. RESULTS: Accuracy audit (run test binaries)
+# ---------------------------------------------------------------------------
+def audit_results():
+    print("\n=== RESULTS: Accuracy Audit (run tests) ===")
+
+    if not os.path.exists("results/results.log"):
+        print("  [SKIP] No results/results.log — run 'bash runscript.sh' first")
+        return 0
+
+    with open("results/results.log") as f:
+        test_list = []
+        seen = set()
+        for line in f:
+            if ':' in line and line.strip().endswith('PASS'):
+                parts = line.strip().split(':')
+                if len(parts) >= 3:
+                    key = (parts[0], parts[1])
+                    if key not in seen:
+                        seen.add(key)
+                        test_list.append(parts)
+
+    n_issues = 0
+    n_checked = 0
+
+    for routine, mode, status in test_list:
+        binpath = f"build/test_{routine}_{mode}"
+        if not os.path.exists(binpath):
+            continue
+
+        try:
+            r = subprocess.run([binpath], capture_output=True, text=True, timeout=60)
+            output = r.stdout + '\n' + r.stderr
+        except subprocess.TimeoutExpired:
+            issue("RESULT", binpath, None, "Test timed out (>60s)")
+            n_issues += 1
+            continue
+
+        # Parse max error from output — track FD and primary separately
+        max_err_fd = None
+        max_err_primary = None
+        has_fd_line = False
+        for line in output.split('\n'):
+            ll = line.strip().lower()
+            if 'diagnostic' in ll or 'informational' in ll:
+                continue
+            is_fd = 'finite' in ll or 'diff' in ll or 'fd' in ll
+            is_primary = 'primary' in ll or 'rayleigh' in ll
+            if is_fd:
+                has_fd_line = True
+
+            if 'rel' in ll and ('err' in ll or 'max' in ll):
+                nums = re.findall(r'[\d.]+[eEdD][+-]?\d+', line)
+                if not nums:
+                    nums = re.findall(r'(?<!=)\s+(0\.\d{4,})', line)
+                if nums:
+                    try:
+                        val = float(nums[-1].replace('d', 'e').replace('D', 'E'))
+                        if is_primary:
+                            if max_err_primary is None or val > max_err_primary:
+                                max_err_primary = val
+                        elif is_fd:
+                            if max_err_fd is None or val > max_err_fd:
+                                max_err_fd = val
+                        else:
+                            if max_err_fd is None or val > max_err_fd:
+                                max_err_fd = val
+                    except ValueError:
+                        pass
+
+            m_pass = re.search(r'max rel err\s+([\d.]+[eEdD][+-]?\d+)', line)
+            if m_pass:
+                try:
+                    val = float(m_pass.group(1).replace('d', 'e').replace('D', 'E'))
+                    if is_primary:
+                        if max_err_primary is None or val > max_err_primary:
+                            max_err_primary = val
+                    else:
+                        if max_err_fd is None or val > max_err_fd:
+                            max_err_fd = val
+                except ValueError:
+                    pass
+
+        # Prefer FD error when available; fall back to primary
+        if max_err_fd is not None:
+            max_err = max_err_fd
+        elif max_err_primary is not None:
+            max_err = max_err_primary
+        else:
+            max_err = None
+
+        if max_err is None:
+            continue
+
+        n_checked += 1
+        prec = routine[0]
+
+        # DP: d/z must have error < 1e-1 (generous threshold for combined
+        # eigenvalue+eigenvector max with FD noise in complex routines)
+        if prec in ('d', 'z'):
+            if max_err > 1e-1:
+                issue("RESULT", f"test_{routine}_{mode}", None,
+                      f"DP test has max_err={max_err:.2e} — must be < 1e-1")
+                n_issues += 1
+
+        # SP: s/c must have error < 1.0 (error >= 1.0 means derivative is wrong)
+        if prec in ('s', 'c'):
+            if max_err >= 1.0:
+                issue("RESULT", f"test_{routine}_{mode}", None,
+                      f"SP test has max_err={max_err:.2e} — error >= 1.0 means derivative "
+                      f"is wrong, not just imprecise")
+                n_issues += 1
+
+        # Universal: no test should have error >= 10.0
+        if max_err >= 10.0:
+            issue("RESULT", f"test_{routine}_{mode}", None,
+                  f"max_err={max_err:.2e} is >= 10.0 — clearly broken")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} tests with reported error values")
+    if n_issues == 0:
+        print("  [PASS] No accuracy issues found")
+    else:
+        print(f"  [FAIL] {n_issues} accuracy issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+def main():
+    skip_results = '--skip-results' in sys.argv
+
+    print("=" * 60)
+    print("DiffLAPACK Regression Audit")
+    print("=" * 60)
+
+    n1 = audit_indices()
+    n2 = audit_test_params()
+    n3 = 0
+    if not skip_results:
+        n3 = audit_results()
+    else:
+        print("\n=== RESULTS: Accuracy Audit ===")
+        print("  [SKIPPED] (use without --skip-results to run)")
+
+    total = n1 + n2 + n3
+    print("\n" + "=" * 60)
+    if total == 0:
+        print("=== OVERALL: PASS ===")
+    else:
+        print(f"=== OVERALL: FAIL ({total} issues) ===")
+        for cat, path, line, msg in ISSUES:
+            rel = os.path.relpath(path) if path else "—"
+            loc = f"{rel}:{line}" if line else rel
+            print(f"  [{cat}] {loc}: {msg}")
+    print("=" * 60)
+
+    return 0 if total == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
