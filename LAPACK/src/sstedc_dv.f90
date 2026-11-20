@@ -22,7 +22,8 @@ SUBROUTINE SSTEDC_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
 
   INTEGER :: idir, i, j
   REAL :: d0(n), e0(max(1, n - 1))
-  REAL, DIMENSION(:, :), ALLOCATABLE :: z_save
+  REAL :: dd_tmp(n), ed_tmp(max(1, n - 1))
+  REAL, DIMENSION(:, :), ALLOCATABLE :: z_save, zd_tmp
   LOGICAL, EXTERNAL :: LSAME
 
   EXTERNAL :: SSTEDC_D, SLACPY
@@ -39,6 +40,7 @@ SUBROUTINE SSTEDC_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
     ALLOCATE(z_save(ldz, n))
     CALL SLACPY('A', ldz, n, z, ldz, z_save, ldz)
   END IF
+  ALLOCATE(zd_tmp(n, ldz))
 
   IF (LWORK == -1 .OR. LIWORK == -1) THEN
     d(1:n) = d0
@@ -53,9 +55,19 @@ SUBROUTINE SSTEDC_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
     ELSE IF (LSAME(compz, 'V')) THEN
       CALL SLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
-    CALL SSTEDC_D(compz, n, d, dd(1, 1), e, ed(1, 1), z, zd(1, 1, 1), ldz, &
+    dd_tmp(1:n) = dd(1, 1:n)
+    IF (n > 1) ed_tmp(1:n-1) = ed(1, 1:n-1)
+    CALL SSTEDC_D(compz, n, d, dd_tmp, e, ed_tmp, z, zd_tmp, ldz, &
          work, workd(1, 1), lwork, iwork, liwork, info)
+    dd(1, 1:n) = dd_tmp(1:n)
+    IF (n > 1) ed(1, 1:n-1) = ed_tmp(1:n-1)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(1, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
     IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+    DEALLOCATE(zd_tmp)
     RETURN
   END IF
 
@@ -72,14 +84,25 @@ SUBROUTINE SSTEDC_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
     ELSE IF (LSAME(compz, 'V')) THEN
       CALL SLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
-    CALL SSTEDC_D(compz, n, d, dd(idir, 1), e, ed(idir, 1), z, zd(idir, 1, 1), ldz, &
-         work, workd(idir, 1), lwork, iwork, liwork, info)
+    dd_tmp(1:n) = dd(idir, 1:n)
+    IF (n > 1) ed_tmp(1:n-1) = ed(idir, 1:n-1)
+    CALL SSTEDC_D(compz, n, d, dd_tmp, e, ed_tmp, z, zd_tmp, ldz, &
+         work, workd(1, idir), lwork, iwork, liwork, info)
     IF (info /= 0) THEN
       IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+      DEALLOCATE(zd_tmp)
       RETURN
     END IF
+    dd(idir, 1:n) = dd_tmp(1:n)
+    IF (n > 1) ed(idir, 1:n-1) = ed_tmp(1:n-1)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
   IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
+  DEALLOCATE(zd_tmp)
 
 END SUBROUTINE SSTEDC_DV

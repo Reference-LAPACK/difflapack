@@ -1,6 +1,7 @@
 ! Test program for CHEEVR using CHEEVR_D for derivatives
 
 program test_cheevr_d
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
   
   integer, parameter :: n = 4
@@ -94,6 +95,7 @@ program test_cheevr_d
       end do
     end if
     a_orig = a
+    call make_well_separated_herm_cp(a_orig, lda, n, uplo)
     
     ad = (0.0e0, 0.0e0)
     if (uplo == 'L') then

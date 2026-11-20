@@ -1,6 +1,7 @@
 ! Test program for DSBEVX vector forward mode (DSBEVX_DV)
 ! Symmetric band expert (range='I'). Validates vs central finite differences.
 program test_dsbevx_dv
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbevx, dsbevx_dv
 
@@ -45,7 +46,9 @@ program test_dsbevx_dv
     end do
   end do
   ab_orig = ab
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
+  ab = ab_orig
 
   call dsbevx_dv(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, vl, vu, il, iu, 0.0d0, m, &
     w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
@@ -98,7 +101,6 @@ program test_dsbevx_dv
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0d-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
-        if (rel_err > 100.0d0) cycle
         max_err_z = max(max_err_z, rel_err)
         if (rel_err > 500.0d0) has_large_errors = .true.
       end do

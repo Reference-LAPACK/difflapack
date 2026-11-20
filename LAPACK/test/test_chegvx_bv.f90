@@ -73,7 +73,7 @@ program test_chegvx_bv
       do i = 1, n
         if (i == j) then
           a_orig(i, j) = cmplx(1.0 + 0.5 * real(i - 1), 0.0)
-          b_orig(i, j) = cmplx(4.0 + real(i), 0.0)
+          b_orig(i, j) = cmplx(1.0, 0.0)
         else
           call random_number(rval1); call random_number(rval2)
           a_orig(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.05, (rval2 * 2.0 - 1.0) * 0.05)
@@ -240,7 +240,7 @@ program test_chegvx_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

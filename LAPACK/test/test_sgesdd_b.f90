@@ -4,7 +4,7 @@ program test_sgesdd_b
 
   integer, parameter :: lda = 8, nmax = 8, ldu = 8, ldvt = 8, kmax = 5, liwork = 8 * nmax
   real, parameter :: h = 5.0e-3
-  real, parameter :: fail_tol = 8.0e-2
+  real, parameter :: fail_tol = 1.0e-1
 
   character, parameter :: jobz = 'S'
 

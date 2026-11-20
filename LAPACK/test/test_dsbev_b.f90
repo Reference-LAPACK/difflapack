@@ -1,4 +1,5 @@
 program test_dsbev_b
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
 
   external :: dsbev, dsbev_b
@@ -37,6 +38,7 @@ program test_dsbev_b
       call random_number(ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0d0 - 1.0d0
     end do
+    call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   end do
 
   ab_dir = 0.0d0

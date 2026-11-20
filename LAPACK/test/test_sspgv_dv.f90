@@ -1,12 +1,13 @@
 ! Vector forward test for SSPGV_DV: eigenvalue derivatives vs central FD (single).
 program test_sspgv_dv
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspgv, sspgv_dv
 
   integer, parameter :: n = 4, npack = n*(n+1)/2, ldz = n, ndir = 2
   integer :: itype, info, lwork, idir, i
   character :: jobz, uplo
-  real :: ap(npack), bp(npack), w(n), apd(ndir, npack), bpd(ndir, npack), wd(ndir, n)
+  real :: ap(npack), bp(npack), w(n), apd(npack, ndir), bpd(npack, ndir), wd(ndir, n)
   real, allocatable :: z(:,:), zd(:,:,:)
   real, allocatable :: work(:), workd(:,:)
   real :: ap_orig(npack), bp_orig(npack)
@@ -27,6 +28,7 @@ program test_sspgv_dv
   seed_array = 42
   call random_seed(put=seed_array)
   call init_packed_pair(ap_orig, bp_orig, apd, bpd, n, npack, ndir)
+  call make_well_separated_packed_sp(ap_orig, n, uplo)
 
   ap = ap_orig
   bp = bp_orig
@@ -45,10 +47,10 @@ program test_sspgv_dv
   max_err = 0.0e0
   pass = .true.
   do idir = 1, ndir
-    ap_fwd = ap_orig + h_val * apd(idir, :)
-    bp_fwd = bp_orig + h_val * bpd(idir, :)
-    ap_bwd = ap_orig - h_val * apd(idir, :)
-    bp_bwd = bp_orig - h_val * bpd(idir, :)
+    ap_fwd = ap_orig + h_val * apd(:, idir)
+    bp_fwd = bp_orig + h_val * bpd(:, idir)
+    ap_bwd = ap_orig - h_val * apd(:, idir)
+    bp_bwd = bp_orig - h_val * bpd(:, idir)
 
     call sspgv(itype, jobz, uplo, n, ap_fwd, bp_fwd, w_fwd, z, ldz, work, info)
     if (info /= 0) cycle
@@ -79,7 +81,7 @@ contains
   subroutine init_packed_pair(ap0, bp0, apd0, bpd0, n, npack, ndir)
     integer, intent(in) :: n, npack, ndir
     real, intent(out) :: ap0(npack), bp0(npack)
-    real, intent(out) :: apd0(ndir, npack), bpd0(ndir, npack)
+    real, intent(out) :: apd0(npack, ndir), bpd0(npack, ndir)
     integer :: i, j, k, idir
     real :: rval
     k = 0
@@ -104,9 +106,9 @@ contains
         do i = j, n
           k = k + 1
           call random_number(rval)
-          apd0(idir, k) = 0.1e0 * (rval * 2.0e0 - 1.0e0)
+          apd0(k, idir) = 0.1e0 * (rval * 2.0e0 - 1.0e0)
           call random_number(rval)
-          bpd0(idir, k) = 0.05e0 * (rval * 2.0e0 - 1.0e0)
+          bpd0(k, idir) = 0.05e0 * (rval * 2.0e0 - 1.0e0)
         end do
       end do
     end do

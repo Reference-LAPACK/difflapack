@@ -56,6 +56,7 @@ program test_dsbevd_b
       ab_orig(i, j) = (ab_orig(i, j) * 2.0d0 - 1.0d0) * 0.1d0
     end do
     ab_orig(1, j) = dble(j)
+    ab_orig(kd + 1, j) = dble(j)
   end do
 
   ab_dir = 0.0d0

@@ -1,5 +1,6 @@
 ! Test program for ZGEESX using ZGEESX_D
 program test_zgeesx_d
+  use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   
   integer, parameter :: n = 6
@@ -43,6 +44,7 @@ program test_zgeesx_d
       ad_orig(i,j) = dcmplx(rval1*2-1, rval2*2-1)
     end do
   end do
+  call make_well_separated_general_zp(a_orig, lda, n)
   
   a = a_orig
   ad = ad_orig

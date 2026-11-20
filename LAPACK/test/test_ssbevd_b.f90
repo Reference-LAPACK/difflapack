@@ -56,6 +56,7 @@ program test_ssbevd_b
       ab_orig(i, j) = (ab_orig(i, j) * 2.0e0 - 1.0e0) * 0.1e0
     end do
     ab_orig(1, j) = real(j)
+    ab_orig(kd + 1, j) = real(j)
   end do
 
   ab_dir = 0.0e0

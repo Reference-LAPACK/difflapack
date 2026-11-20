@@ -1,5 +1,6 @@
 ! Scalar reverse for CHPGV_B vs central FD (eigenvalue functional, reorder matched eigenvalues).
 program test_chpgv_b
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
 
   external :: chpgv, chpgv_b
@@ -31,7 +32,7 @@ program test_chpgv_b
 
   itype = 1
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
 
   lwork = 10 * max(1, 2*n - 1)
   lrwork = 10 * max(1, 3*n - 2)
@@ -55,7 +56,7 @@ program test_chpgv_b
             call random_number(rval1)
             ap_orig(k) = cmplx((rval1*2.0-1.0)*0.5, 0.0)
             call random_number(rval1)
-            bp_orig(k) = cmplx(4.0 + real(i) + abs(rval1), 0.0)
+            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
           else
             call random_number(rval1); call random_number(rval2)
             ap_orig(k) = cmplx((rval1*2.0-1.0)*0.2, (rval2*2.0-1.0)*0.2)
@@ -72,7 +73,7 @@ program test_chpgv_b
             call random_number(rval1)
             ap_orig(k) = cmplx((rval1*2.0-1.0)*0.5, 0.0)
             call random_number(rval1)
-            bp_orig(k) = cmplx(4.0 + real(i) + abs(rval1), 0.0)
+            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
           else
             call random_number(rval1); call random_number(rval2)
             ap_orig(k) = cmplx((rval1*2.0-1.0)*0.2, (rval2*2.0-1.0)*0.2)
@@ -83,6 +84,7 @@ program test_chpgv_b
         end do
       end do
     end if
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ap_dir = (0.0, 0.0)
     bp_dir = (0.0, 0.0)

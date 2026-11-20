@@ -17,6 +17,9 @@ SUBROUTINE SSYEVD_BV(jobz, uplo, n, a, ad, lda, w, wd, z, zd, ldz, work, workd, 
   LOGICAL :: LSAME
   REAL, ALLOCATABLE :: alocal(:, :)
   INTEGER :: i, j, idir, info_core
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  REAL, ALLOCATABLE :: zd_tmp(:, :)
+  REAL, ALLOCATABLE :: ad_tmp(:, :)
 
   EXTERNAL :: SSYEVD, SSYMM_EIG_REVERSE_CORE, LSAME, SLACPY
 
@@ -58,13 +61,21 @@ SUBROUTINE SSYEVD_BV(jobz, uplo, n, a, ad, lda, w, wd, z, zd, ldz, work, workd, 
   CALL SLACPY('A', n, n, alocal, n, z, ldz)
   DEALLOCATE(alocal)
 
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
+  ALLOCATE(ad_tmp(lda, n))
   DO idir = 1, ndir
-    CALL SSYMM_EIG_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), &
-         ldz, ad(idir, 1, 1), lda, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    ad_tmp = 0.0E0
+    CALL SSYMM_EIG_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, &
+         ldz, ad_tmp, lda, info_core)
     IF (info_core /= 0) THEN
       info = info_core
       RETURN
     END IF
+    ad(idir, 1:lda, 1:n) = ad_tmp(1:lda, 1:n)
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp, ad_tmp)
 
 END SUBROUTINE SSYEVD_BV

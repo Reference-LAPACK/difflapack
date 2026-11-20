@@ -15,6 +15,8 @@ SUBROUTINE SSTEMR_BV(jobz, range, n, d, e, dd, ed, vl, vu, il, iu, m, w, wd, z, 
   EXTERNAL :: SSTEMR, SSYMM_EIG_REVERSE_CORE, LSAME
   REAL, ALLOCATABLE :: ad(:, :), abar(:, :), dw(:), ew(:)
   INTEGER :: i, j, idir, info_core
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  REAL, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   m = 0
@@ -42,11 +44,15 @@ SUBROUTINE SSTEMR_BV(jobz, range, n, d, e, dd, ed, vl, vu, il, iu, m, w, wd, z, 
   END IF
 
   ALLOCATE(ad(n, n), abar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
-    CALL SSYMM_EIG_REVERSE_CORE(n, 'L', w, wd(idir, 1), z, zd(idir, 1, 1), ldz, ad, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL SSYMM_EIG_REVERSE_CORE(n, 'L', w, wd_tmp, z, zd_tmp, ldz, ad, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ad, abar)
+      DEALLOCATE(ad, abar, wd_tmp, zd_tmp)
       RETURN
     END IF
     abar = 0.0E0
@@ -70,5 +76,6 @@ SUBROUTINE SSTEMR_BV(jobz, range, n, d, e, dd, ed, vl, vu, il, iu, m, w, wd, z, 
     END IF
     ed(idir, n) = 0.0E0
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
   DEALLOCATE(ad, abar)
 END SUBROUTINE SSTEMR_BV

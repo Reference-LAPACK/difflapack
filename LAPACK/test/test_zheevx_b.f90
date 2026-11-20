@@ -1,6 +1,6 @@
 ! Test program for ZHEEVX reverse mode (adjoint) — Hermitian A, full spectrum (m = n)
 program test_zheevx_b
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_herm_zp
   implicit none
 
   external :: zheevx, zheevx_b
@@ -130,6 +130,7 @@ program test_zheevx_b
     end if
 
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
 
     a = a_orig
     call zheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w_orig, z_orig, ldz, work, lwork, rwork, iwork, ifail, info)

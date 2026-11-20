@@ -100,7 +100,6 @@ program test_spteqr_dv
       ad_result = dd(idir, i)
       if (abs(ad_result) < 1.0e-6) cycle
       rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
-      if (rel_err > 100.0e0) cycle
       max_err_w = max(max_err_w, rel_err)
       if (rel_err > 2.0e0) has_large_errors = .true.
     end do
@@ -110,7 +109,6 @@ program test_spteqr_dv
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-6) cycle
         rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
-        if (rel_err > 100.0e0) cycle
         max_err_z = max(max_err_z, rel_err)
         if (rel_err > 2.0e0) has_large_errors = .true.
       end do

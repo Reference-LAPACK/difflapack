@@ -6,7 +6,7 @@ SUBROUTINE SSPGV_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, ld
   CHARACTER, INTENT(IN) :: jobz, uplo
   INTEGER, INTENT(OUT) :: info
   REAL, INTENT(IN) :: ap(*), bp(*)
-  REAL, INTENT(OUT) :: apbar(n * (n + 1) / 2, ndir), bpbar(n * (n + 1) / 2, ndir)
+  REAL, INTENT(OUT) :: apbar(ndir, n * (n + 1) / 2), bpbar(ndir, n * (n + 1) / 2)
   REAL, INTENT(OUT) :: w(*)
   REAL, INTENT(IN) :: wd(ndir, n)
   REAL, INTENT(OUT) :: z(ldz, *)
@@ -16,6 +16,8 @@ SUBROUTINE SSPGV_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, ld
   EXTERNAL :: SSPGV, SSYMM_EIG_GEN_REVERSE_CORE, LSAME
   REAL, ALLOCATABLE :: ap_local(:), bp_local(:), abar(:, :), bbar(:, :)
   INTEGER :: np, idir, k, info_core, i, j
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  REAL, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   np = n * (n + 1) / 2
@@ -41,13 +43,17 @@ SUBROUTINE SSPGV_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, ld
   END IF
 
   ALLOCATE(abar(n, n), bbar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
     abar = 0.0e0
     bbar = 0.0e0
-    CALL SSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, abar, n, bbar, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL SSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, abar, n, bbar, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ap_local, bp_local, abar, bbar)
+      DEALLOCATE(ap_local, bp_local, abar, bbar, wd_tmp, zd_tmp)
       RETURN
     END IF
     k = 1
@@ -69,6 +75,7 @@ SUBROUTINE SSPGV_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, ld
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(ap_local, bp_local, abar, bbar)
 END SUBROUTINE SSPGV_BV

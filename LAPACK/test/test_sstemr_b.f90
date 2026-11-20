@@ -12,7 +12,7 @@ program test_sstemr_b
   real, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:)
 
-  h = 1.0e-5
+  h = 1.0e-3
   jobz = 'V'; range = 'A'; vl = 0.0; vu = 0.0; il = 0; iu = 0; nzc = n; tryrac = .true.
   lwork = -1; liwork = -1
   allocate(work(1), iwork(1))

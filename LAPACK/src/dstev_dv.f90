@@ -11,7 +11,7 @@ SUBROUTINE DSTEV_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, info,
 
 !     .. Array Arguments ..
   DOUBLE PRECISION, INTENT(INOUT) :: d(n), e(max(1, n - 1))
-  DOUBLE PRECISION, INTENT(INOUT) :: dd(ndir, n), ed(max(1, n - 1), ndir)
+  DOUBLE PRECISION, INTENT(INOUT) :: dd(ndir, n), ed(ndir, max(1, n - 1))
   DOUBLE PRECISION, INTENT(OUT) :: z(ldz, n), zd(ndir, n, ldz)
   DOUBLE PRECISION :: work(*), workd(MAX(1, LWORK), ndir)
 
@@ -25,7 +25,7 @@ SUBROUTINE DSTEV_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, info,
   INTEGER :: i, j
 
 !     .. Local Arrays ..
-  DOUBLE PRECISION, DIMENSION(:, :), ALLOCATABLE :: AB, Temp, Fmat, VtTdV, FVtTdV
+  DOUBLE PRECISION, DIMENSION(:, :), ALLOCATABLE :: AB, Temp, Fmat, VtTdV, FVtTdV, zd_tmp
 
 !     .. External Subroutines ..
   EXTERNAL :: DSTEV, DGEMM, DGBMV, DHADAMARD
@@ -55,7 +55,7 @@ SUBROUTINE DSTEV_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, info,
     END DO
   END DO
 
-  ALLOCATE(AB(LDAB, N), Temp(N, N), VtTdV(N, N), FVtTdV(N, N))
+  ALLOCATE(AB(LDAB, N), Temp(N, N), VtTdV(N, N), FVtTdV(N, N), zd_tmp(N, N))
 
   DO idir = 1, ndir
     AB = ZERO
@@ -80,9 +80,14 @@ SUBROUTINE DSTEV_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, info,
     END DO
 
     CALL DHADAMARD('N', 'N', N, N, ONE, Fmat, N, VtTdV, N, ZERO, FVtTdV, N)
-    CALL DGEMM('N', 'N', N, N, N, ONE, Z, LDZ, FVtTdV, N, ZERO, zd(idir, 1, 1), LDZ)
+    CALL DGEMM('N', 'N', N, N, N, ONE, Z, LDZ, FVtTdV, N, ZERO, zd_tmp, N)
+    DO j = 1, N
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(AB, Temp, Fmat, VtTdV, FVtTdV)
+  DEALLOCATE(AB, Temp, Fmat, VtTdV, FVtTdV, zd_tmp)
 
 END SUBROUTINE DSTEV_DV

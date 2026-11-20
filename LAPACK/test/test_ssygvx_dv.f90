@@ -1,6 +1,7 @@
 ! Test program for SSYGVX vector forward mode (SSYGVX_DV)
 ! Generalized symmetric expert (range='I'). Validates vs central finite differences.
 program test_ssygvx_dv
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygvx, ssygvx_dv
 
@@ -64,9 +65,12 @@ program test_ssygvx_dv
     end do
   end do
   a_orig = a
+  call make_well_separated_sym_sp(a_orig, lda, n, uplo)
   b_orig = b
   ad_dir = ad
   bd_dir = bd
+  a = a_orig
+  b = b_orig
 
   call ssygvx_dv(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, 0.0e0, m, &
     w, wd, z, zd, ldz, work, workd, lwork, iwork, iworkd, liwork, ifail, info, ndir)
@@ -133,7 +137,6 @@ program test_ssygvx_dv
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
-        if (rel_err > 100.0e0) cycle
         max_err_z = max(max_err_z, rel_err)
         if (rel_err > 500.0e0) has_large_errors = .true.
       end do

@@ -7,7 +7,9 @@ program test_dsysv_d
   integer, parameter :: lwork = max(1, 100*n)
   double precision, parameter :: h = 1.0d-6
 
-  character(len=1), parameter :: uplo = 'L'
+  character(len=1) :: uplo
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try
@@ -26,104 +28,124 @@ program test_dsysv_d
 
   external :: dsysv, dsysv_d
 
-  write (*, '(1x,a)') '========================================'
-  write (*, '(1x,a)') 'Testing DSYSV_D (forward implicit solve)'
-  write (*, '(1x,a)') '========================================'
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
 
-  strict_ok = .false.
-  do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
 
+    write (*, '(1x,a)') '========================================'
+    write (*, '(1x,a)') 'Testing DSYSV_D (forward implicit solve)'
+    write (*, '(1x,a)') '========================================'
+
+    ! Make a_orig fully symmetric (fill both triangles)
     do j = 1, n
       do i = j + 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval*2.0d0 - 1.0d0)*0.25d0
-      end do
-      if (mod(j, 2) == 0) then
-        a_orig(j, j) = -2.5d0*dble(n)
-      else
-        a_orig(j, j) = 2.5d0*dble(n)
-      end if
-    end do
-
-    do j = 1, nrhs
-      do i = 1, n
-        call random_number(rval)
-        b_orig(i, j) = rval*2.0d0 - 1.0d0
-      end do
-    end do
-
-    do j = 1, n
-      do i = 1, j
-        call random_number(rval)
-        ad_orig(i, j) = rval*2.0d0 - 1.0d0
+        a_orig(j, i) = a_orig(i, j)
       end do
     end do
     do j = 1, n
       do i = j + 1, n
-        ad_orig(i, j) = ad_orig(j, i)
+        ad_orig(j, i) = ad_orig(i, j)
       end do
     end do
 
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
+
+      do j = 1, n
+        do i = j + 1, n
+          call random_number(rval)
+          a_orig(i, j) = (rval*2.0d0 - 1.0d0)*0.25d0
+        end do
+        if (mod(j, 2) == 0) then
+          a_orig(j, j) = -2.5d0*dble(n)
+        else
+          a_orig(j, j) = 2.5d0*dble(n)
+        end if
+      end do
+
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rval)
+          b_orig(i, j) = rval*2.0d0 - 1.0d0
+        end do
+      end do
+
+      do j = 1, n
+        do i = 1, j
+          call random_number(rval)
+          ad_orig(i, j) = rval*2.0d0 - 1.0d0
+        end do
+      end do
+      do j = 1, n
+        do i = j + 1, n
+          ad_orig(i, j) = ad_orig(j, i)
+        end do
+      end do
+
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rval)
+          bd_orig(i, j) = rval*2.0d0 - 1.0d0
+        end do
+      end do
+
+      strict_ok = lapack_strict_check_dsysv(uplo, n, a_orig, lda)
+      if (strict_ok) exit
+    end do
+    if (.not. strict_ok) then
+      write (*, *) 'FAIL: strict matrix check (DSYSV) exhausted tries'
+      stop 1
+    end if
+
+    a = a_orig
+    b = b_orig
+    ad = ad_orig
+    bd = bd_orig
+    call dsysv_d(uplo, n, nrhs, a, ad, lda, ipiv, b, bd, ldb, info)
+    if (info /= 0) then
+      write (*, *) 'ERROR: DSYSV_D returned info = ', info
+      stop 1
+    end if
+
+    max_err = 0.0d0
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        bd_orig(i, j) = rval*2.0d0 - 1.0d0
+        a_plus = a_orig + h*ad_orig
+        b_plus = b_orig + h*bd_orig
+        call dsysv(uplo, n, nrhs, a_plus, lda, ipiv, b_plus, ldb, work, lwork, info_fd)
+        if (info_fd /= 0) then
+          write (*, *) 'SKIP: perturbed + solve failed, info = ', info_fd
+          stop 0
+        end if
+
+        a_minus = a_orig - h*ad_orig
+        b_minus = b_orig - h*bd_orig
+        call dsysv(uplo, n, nrhs, a_minus, lda, ipiv, b_minus, ldb, work, lwork, info_fd)
+        if (info_fd /= 0) then
+          write (*, *) 'SKIP: perturbed - solve failed, info = ', info_fd
+          stop 0
+        end if
+
+        central_diff = (b_plus(i, j) - b_minus(i, j))/(2.0d0*h)
+        if (abs(bd(i, j)) > 1.0d-10) then
+          rel_err = abs(central_diff - bd(i, j))/abs(bd(i, j))
+        else
+          rel_err = abs(central_diff - bd(i, j))
+        end if
+        max_err = max(max_err, rel_err)
+        if (rel_err > 5.0d-3) then
+          write (*, *) 'FAIL: large rel error at (i,j)=', i, j, ' rel_err=', rel_err
+          stop 1
+        end if
       end do
     end do
 
-    strict_ok = lapack_strict_check_dsysv(uplo, n, a_orig, lda)
-    if (strict_ok) exit
-  end do
-  if (.not. strict_ok) then
-    write (*, *) 'FAIL: strict matrix check (DSYSV) exhausted tries'
-    stop 1
-  end if
+    write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  end do  ! uplo loop
 
-  a = a_orig
-  b = b_orig
-  ad = ad_orig
-  bd = bd_orig
-  call dsysv_d(uplo, n, nrhs, a, ad, lda, ipiv, b, bd, ldb, info)
-  if (info /= 0) then
-    write (*, *) 'ERROR: DSYSV_D returned info = ', info
-    stop 1
-  end if
-
-  max_err = 0.0d0
-  do j = 1, nrhs
-    do i = 1, n
-      a_plus = a_orig + h*ad_orig
-      b_plus = b_orig + h*bd_orig
-      call dsysv(uplo, n, nrhs, a_plus, lda, ipiv, b_plus, ldb, work, lwork, info_fd)
-      if (info_fd /= 0) then
-        write (*, *) 'SKIP: perturbed + solve failed, info = ', info_fd
-        stop 0
-      end if
-
-      a_minus = a_orig - h*ad_orig
-      b_minus = b_orig - h*bd_orig
-      call dsysv(uplo, n, nrhs, a_minus, lda, ipiv, b_minus, ldb, work, lwork, info_fd)
-      if (info_fd /= 0) then
-        write (*, *) 'SKIP: perturbed - solve failed, info = ', info_fd
-        stop 0
-      end if
-
-      central_diff = (b_plus(i, j) - b_minus(i, j))/(2.0d0*h)
-      if (abs(bd(i, j)) > 1.0d-10) then
-        rel_err = abs(central_diff - bd(i, j))/abs(bd(i, j))
-      else
-        rel_err = abs(central_diff - bd(i, j))
-      end if
-      max_err = max(max_err, rel_err)
-      if (rel_err > 5.0d-3) then
-        write (*, *) 'FAIL: large rel error at (i,j)=', i, j, ' rel_err=', rel_err
-        stop 1
-      end if
-    end do
-  end do
-
-  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
   write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_dsysv_d

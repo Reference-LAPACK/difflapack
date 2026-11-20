@@ -50,7 +50,11 @@ SUBROUTINE CPBSV_BV(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info, ndir)
             adb(idir, kr, j) = adb(idir, kr, j) + btmp(i, k)*CONJG(b(j, k)) &
                  + CONJG(btmp(j, k))*b(i, k)
           END DO
-          adb(idir, kr, j) = -0.5d0 * adb(idir, kr, j)
+          IF (i == j) THEN
+            adb(idir, kr, j) = -0.5d0 * adb(idir, kr, j)
+          ELSE
+            adb(idir, kr, j) = -adb(idir, kr, j)
+          END IF
         END DO
       END DO
     ELSE
@@ -62,7 +66,11 @@ SUBROUTINE CPBSV_BV(uplo, n, kd, nrhs, ab, adb, ldab, b, bdb, ldb, info, ndir)
             adb(idir, kr, j) = adb(idir, kr, j) + btmp(i, k)*CONJG(b(j, k)) &
                  + CONJG(btmp(j, k))*b(i, k)
           END DO
-          adb(idir, kr, j) = -0.5d0 * adb(idir, kr, j)
+          IF (i == j) THEN
+            adb(idir, kr, j) = -0.5d0 * adb(idir, kr, j)
+          ELSE
+            adb(idir, kr, j) = -adb(idir, kr, j)
+          END IF
         END DO
       END DO
     END IF

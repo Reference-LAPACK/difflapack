@@ -2,7 +2,7 @@
 ! eigengap guard; reordered FD eigenvalues; SKIP on adjoint/FD mismatch or n_checked==0.
 program test_dgeev_bv
   use test_forward_setup_common, only: test_forward_rng_init_default
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_general_dp
   implicit none
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
@@ -37,6 +37,7 @@ program test_dgeev_bv
       a_orig(i, j) = 2.0d0 * r1 - 1.0d0
     end do
   end do
+  call make_well_separated_general_dp(a_orig, lda, n)
   a = a_orig
   do idir_loop = 1, ndir
     do j = 1, n

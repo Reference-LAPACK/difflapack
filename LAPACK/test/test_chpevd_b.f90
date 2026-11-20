@@ -1,4 +1,5 @@
 program test_chpevd_b
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
 
   external :: chpevd, chpevd_b
@@ -48,6 +49,7 @@ program test_chpevd_b
       call random_number(rval1); call random_number(rval2)
       ap_dir(k) = cmplx((rval1*2.0-1.0)*0.2, (rval2*2.0-1.0)*0.2)
     end do
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     k = 1
     if (uplo == 'L') then

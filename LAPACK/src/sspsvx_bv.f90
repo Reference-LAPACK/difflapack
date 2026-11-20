@@ -43,7 +43,11 @@ SUBROUTINE SSPSVX_BV(UPLO, N, NRHS, NPACK, AFP, ADB, IPIV, X, BDB, LDX, LDB, INF
           DO IR = 1, NRHS
             adb(IDIR, K) = adb(IDIR, K) + bdb(IDIR, I, IR)*X(J, IR) + bdb(IDIR, J, IR)*X(I, IR)
           END DO
-          adb(IDIR, K) = -0.5E0*adb(IDIR, K)
+          IF (I == J) THEN
+            adb(IDIR, K) = -0.5E0*adb(IDIR, K)
+          ELSE
+            adb(IDIR, K) = -adb(IDIR, K)
+          END IF
         END DO
       END DO
     END DO
@@ -56,7 +60,11 @@ SUBROUTINE SSPSVX_BV(UPLO, N, NRHS, NPACK, AFP, ADB, IPIV, X, BDB, LDX, LDB, INF
           DO IR = 1, NRHS
             adb(IDIR, K) = adb(IDIR, K) + bdb(IDIR, I, IR)*X(J, IR) + bdb(IDIR, J, IR)*X(I, IR)
           END DO
-          adb(IDIR, K) = -0.5E0*adb(IDIR, K)
+          IF (I == J) THEN
+            adb(IDIR, K) = -0.5E0*adb(IDIR, K)
+          ELSE
+            adb(IDIR, K) = -adb(IDIR, K)
+          END IF
         END DO
       END DO
     END DO

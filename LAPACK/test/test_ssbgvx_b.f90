@@ -1,4 +1,5 @@
 program test_ssbgvx_b
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbgvx, ssbgvx_b
   integer, parameter :: n=4, kd=2, ldab=kd+1, ldbb=kd+1, ldz=n, ldq=n
@@ -30,6 +31,7 @@ program test_ssbgvx_b
         call random_number(rval); ab_dir(kd+1+i-j,j)=(rval*2-1)*0.2
         if (i==j) then; call random_number(rval); bb_orig(kd+1,j)=4.0+real(j)+abs(rval); call random_number(rval); bb_dir(kd+1,j)=(rval*2-1)*0.01; end if
       end do; end do
+      call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
     end if
     do i=1,n; call random_number(rval); wd(i)=rval*2-1; end do
     ab=ab_orig; bb=bb_orig; abd=0.0; bbd=0.0; workd=0.0

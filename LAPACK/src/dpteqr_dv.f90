@@ -22,6 +22,7 @@ SUBROUTINE DPTEQR_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, info, ndir
   DOUBLE PRECISION :: e0(max(1, n - 1))
   DOUBLE PRECISION, DIMENSION(:, :), ALLOCATABLE :: z_save, zd_tmp
   DOUBLE PRECISION :: dd_tmp(n), ed_tmp(max(1, n - 1))
+  DOUBLE PRECISION :: workd_tmp(4*n)
   LOGICAL, EXTERNAL :: LSAME
 
   EXTERNAL :: DPTEQR_D, DLACPY
@@ -53,8 +54,9 @@ SUBROUTINE DPTEQR_DV(compz, n, d, dd, e, ed, z, zd, ldz, work, workd, info, ndir
     ELSE IF (LSAME(compz, 'V')) THEN
       CALL DLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
+    workd_tmp(1:4*n) = workd(idir, 1:4*n)
     CALL DPTEQR_D(compz, n, d, dd_tmp, e, ed_tmp, z, zd_tmp, &
-                  ldz, work, workd(idir, 1), info)
+                  ldz, work, workd_tmp, info)
     IF (INFO /= 0) THEN
       IF (ALLOCATED(z_save)) DEALLOCATE(z_save)
       IF (ALLOCATED(zd_tmp)) DEALLOCATE(zd_tmp)

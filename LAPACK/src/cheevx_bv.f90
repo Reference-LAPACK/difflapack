@@ -8,11 +8,11 @@ SUBROUTINE CHEEVX_BV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
   INTEGER, INTENT(OUT) :: m, info
   REAL, INTENT(IN) :: abstol, vl, vu
   COMPLEX, INTENT(IN) :: a(lda, *)
-  COMPLEX, INTENT(OUT) :: ad(ndir, n, lda)
+  COMPLEX, INTENT(OUT) :: ad(ndir, lda, n)
   REAL, INTENT(OUT) :: w(*)
   REAL, INTENT(IN) :: wd(ndir, n)
   COMPLEX, INTENT(OUT) :: z(ldz, *)
-  COMPLEX, INTENT(IN) :: zd(ndir, n, ldz)
+  COMPLEX, INTENT(IN) :: zd(ndir, ldz, n)
   COMPLEX :: work(lwork), workd(ndir, lwork)
   REAL :: rwork(7 * n), rworkd(ndir, 7 * n)
   INTEGER, INTENT(INOUT) :: iwork(*), ifail(*)
@@ -20,6 +20,9 @@ SUBROUTINE CHEEVX_BV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
   COMPLEX, ALLOCATABLE :: alocal(:, :)
   INTEGER :: i, j, idir, info_core
 
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX, ALLOCATABLE :: zd_tmp(:, :)
+  COMPLEX, ALLOCATABLE :: ad_tmp(:, :)
   EXTERNAL :: CHEEVX, CHEMM_EIG_REVERSE_CORE, LSAME
 
   info = 0
@@ -81,13 +84,21 @@ SUBROUTINE CHEEVX_BV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
 
   DEALLOCATE(alocal)
 
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
+  ALLOCATE(ad_tmp(lda, n))
   DO idir = 1, ndir
-    CALL CHEMM_EIG_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), &
-         ldz, ad(idir, 1, 1), lda, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    ad_tmp = (0.0E0, 0.0E0)
+    CALL CHEMM_EIG_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, &
+         ldz, ad_tmp, lda, info_core)
     IF (info_core /= 0) THEN
       info = info_core
       RETURN
     END IF
+    ad(idir, 1:lda, 1:n) = ad_tmp(1:lda, 1:n)
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp, ad_tmp)
 
 END SUBROUTINE CHEEVX_BV

@@ -1,5 +1,6 @@
 ! ZHPGV_DV vector test — aligned with test_zhpgv.f90 (scalar forward).
 program test_zhpgv_dv
+  use test_precheck_common, only: make_well_separated_packed_zp
   use test_forward_setup_common, only: test_forward_rng_init_default
   implicit none
   external :: zhpgv, zhpgv_dv
@@ -57,6 +58,7 @@ program test_zhpgv_dv
       k = k + 1
     end do
   end do
+  call make_well_separated_packed_zp(ap_orig, n, 'L')
 
   do idir = 1, ndir
     k = 1

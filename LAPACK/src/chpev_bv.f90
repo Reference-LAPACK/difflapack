@@ -6,17 +6,19 @@ SUBROUTINE CHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
   INTEGER, INTENT(IN) :: n, ldz, lwork, ndir
   INTEGER, INTENT(OUT) :: info
   COMPLEX, INTENT(IN) :: ap(*)
-  COMPLEX, INTENT(OUT) :: apbar(n * (n + 1) / 2, ndir)
+  COMPLEX, INTENT(OUT) :: apbar(ndir, n * (n + 1) / 2)
   REAL, INTENT(OUT) :: w(*)
   REAL, INTENT(IN) :: wd(ndir, n)
   COMPLEX, INTENT(OUT) :: z(ldz, *)
-  COMPLEX, INTENT(IN) :: zd(ndir, n, ldz)
+  COMPLEX, INTENT(IN) :: zd(ndir, ldz, n)
   COMPLEX :: work(lwork), workd(ndir, lwork)
   REAL :: rwork(max(1, 3 * n - 2)), rworkd(max(1, 3 * n - 2), ndir)
   LOGICAL :: LSAME
   EXTERNAL :: CHPEV, CHEMM_EIG_REVERSE_CORE, LSAME
   COMPLEX, ALLOCATABLE :: aplocal(:), abar(:, :)
   INTEGER :: idir, k, np, info_core, j, i
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   np = n * (n + 1) / 2
@@ -35,11 +37,15 @@ SUBROUTINE CHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
   END IF
 
   ALLOCATE(abar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
-    CALL CHEMM_EIG_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, abar, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL CHEMM_EIG_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, abar, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(abar, aplocal)
+      DEALLOCATE(abar, aplocal, wd_tmp, zd_tmp)
       RETURN
     END IF
     k = 1
@@ -59,6 +65,7 @@ SUBROUTINE CHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(abar, aplocal)
 END SUBROUTINE CHPEV_BV

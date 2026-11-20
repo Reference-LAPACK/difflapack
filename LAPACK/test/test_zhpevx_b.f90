@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for ZHPEVX (Hermitian packed expert driver), RANGE='A', JOBZ='V'.
 program test_zhpevx_b
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
 
   external :: zhpevx, zhpevx_b
@@ -71,6 +72,7 @@ program test_zhpevx_b
       call random_number(rval2)
       ap_dir(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, (rval2 * 2.0d0 - 1.0d0) * 0.2d0)
     end do
+    call make_well_separated_packed_zp(ap_orig, n, uplo)
 
     ! Enforce diagonal entries real (independent Hermitian degrees)
     k = 1

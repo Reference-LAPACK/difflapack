@@ -12,6 +12,8 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
   LOGICAL :: bwork(*)
   LOGICAL, EXTERNAL :: select
   COMPLEX, ALLOCATABLE :: ac(:, :), adb(:, :), wtmp(:), wcd(:), vlc(:, :), vlcd(:, :)
+  COMPLEX, ALLOCATABLE :: work_tmp(:)
+  REAL, ALLOCATABLE :: rwork_tmp(:)
   INTEGER :: i, j, ii, jj, idir, info_d
   LOGICAL :: LSAME, use_vs
   COMPLEX :: ci
@@ -22,6 +24,7 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
   ci = CMPLX(0.0E0, 1.0E0)
   use_vs = LSAME(jobvs, 'V')
   ALLOCATE(ac(n, n), adb(n, n), wtmp(n), wcd(n), vlc(n, n), vlcd(n, n))
+  ALLOCATE(work_tmp(lwork), rwork_tmp(n))
   DO j = 1, n
     DO i = 1, n
       ac(i, j) = a(i, j)
@@ -29,7 +32,7 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
   END DO
   CALL CGEES(jobvs, sort, select, n, ac, n, sdim, w, vs, ldvs, work, lwork, rwork, bwork, info)
   IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd)
+    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, work_tmp, rwork_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
@@ -47,10 +50,14 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
           END DO
         END DO
         adb(jj, ii) = CMPLX(1.0E0, 0.0E0)
-        CALL CGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), bwork, info_d)
+        work_tmp(1:lwork) = workd(idir, 1:lwork)
+        rwork_tmp(1:n) = rworkd(idir, 1:n)
+        CALL CGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, work, work_tmp, lwork, rwork, rwork_tmp, bwork, info_d)
+        workd(idir, 1:lwork) = work_tmp(1:lwork)
+        rworkd(idir, 1:n) = rwork_tmp(1:n)
         IF (info_d /= 0) THEN
           info = info_d
-          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd)
+          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, work_tmp, rwork_tmp)
           RETURN
         END IF
         vjp_re = 0.0E0
@@ -71,10 +78,14 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
           END DO
         END DO
         adb(jj, ii) = ci
-        CALL CGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), bwork, info_d)
+        work_tmp(1:lwork) = workd(idir, 1:lwork)
+        rwork_tmp(1:n) = rworkd(idir, 1:n)
+        CALL CGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, work, work_tmp, lwork, rwork, rwork_tmp, bwork, info_d)
+        workd(idir, 1:lwork) = work_tmp(1:lwork)
+        rworkd(idir, 1:n) = rwork_tmp(1:n)
         IF (info_d /= 0) THEN
           info = info_d
-          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd)
+          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, work_tmp, rwork_tmp)
           RETURN
         END IF
         vjp_im = 0.0E0
@@ -92,5 +103,5 @@ SUBROUTINE CGEES_BV(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ld
       END DO
     END DO
   END DO
-  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd)
+  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, work_tmp, rwork_tmp)
 END SUBROUTINE CGEES_BV

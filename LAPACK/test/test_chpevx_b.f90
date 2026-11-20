@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for CHPEVX (Hermitian packed expert driver, single precision), RANGE='A', JOBZ='V'.
 program test_chpevx_b
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
 
   external :: chpevx, chpevx_b
@@ -71,6 +72,7 @@ program test_chpevx_b
       call random_number(rval2)
       ap_dir(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.2e0, (rval2 * 2.0e0 - 1.0e0) * 0.2e0)
     end do
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ! Enforce diagonal entries real
     k = 1

@@ -1,23 +1,15 @@
-!  SSBEVX_D: Forward-mode differentiated SSBEVX (Single precision, Banded, Expert driver)
+!  SSBEVX_DV: vector forward mode — restore AB before each SSBEVX_D.
 !
-!  =====================================================================
-!  OPTIMIZATION: Uses SSBMV for symmetric banded matrix-vector multiply.
-!  Storage Benefits:
-!    - Original approach: O(N²) for full dense dA matrix
-!    - Optimized approach: O((KD+1)*N) for symmetric banded dA
-!    - Memory savings: ~N²/(KD+1) for large N with small KD
 !  =====================================================================
 SUBROUTINE SSBEVX_DV(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, &
      vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
   IMPLICIT NONE
 
-!     .. Scalar Arguments ..
   CHARACTER, INTENT(IN) :: jobz, range, uplo
   INTEGER, INTENT(IN) :: il, iu, kd, ldab, ldq, ldz, lwork, n, ndir
   INTEGER, INTENT(OUT) :: info, m
   REAL, INTENT(IN) :: abstol, vl, vu
 
-!     .. Array Arguments ..
   INTEGER :: iwork(5*n), ifail(n)
   REAL, INTENT(INOUT) :: ab(ldab, n), q(ldq, n)
   REAL, INTENT(IN) :: abd(ndir, ldab, n)
@@ -25,26 +17,22 @@ SUBROUTINE SSBEVX_DV(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, &
   REAL, INTENT(OUT) :: qd(ndir, n, ldq)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
 
-  INTEGER :: idir
-!     .. Local Scalars ..
-  INTEGER :: i, j
+  INTEGER :: idir, i, j
 
-!     .. Local Arrays ..
   REAL, DIMENSION(:, :), ALLOCATABLE :: ab_save
+  REAL, DIMENSION(:, :), ALLOCATABLE :: abd_tmp, zd_tmp, qd_tmp
+  REAL :: wd_tmp(n)
 
-!     .. External Subroutines ..
-  EXTERNAL :: SSBEVX, SGEMM, SSBMV, SHADAMARD, SLACPY
-
-!     .. Executable Statements ..
+  EXTERNAL :: SSBEVX, SSBEVX_D, SLACPY
 
   ALLOCATE(ab_save(ldab, n))
+  ALLOCATE(abd_tmp(ldab, n), zd_tmp(n, ldz), qd_tmp(n, ldq))
   CALL SLACPY('A', ldab, n, ab, ldab, ab_save, ldab)
 
   CALL SSBEVX(JOBZ, RANGE, UPLO, N, KD, AB, LDAB, Q, LDQ, VL, VU, IL, IU, &
 &             ABSTOL, M, W, Z, LDZ, WORK, IWORK, IFAIL, INFO)
-  
+
   IF (INFO /= 0 .OR. M == 0) THEN
-    ! Initialize QD
     DO idir = 1, ndir
       DO j = 1, N
         DO i = 1, N
@@ -52,41 +40,33 @@ SUBROUTINE SSBEVX_DV(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, &
         END DO
       END DO
     END DO
-    DEALLOCATE(ab_save)
+    DEALLOCATE(ab_save, abd_tmp, zd_tmp, qd_tmp)
     RETURN
   END IF
 
-  ! Compute Temp = dA * V using SSBMV (only M columns needed)
   DO idir = 1, ndir
     CALL SLACPY('A', ldab, n, ab_save, ldab, ab, ldab)
-    CALL SSBEVX_D(jobz, &
-&     range, &
-&     uplo, &
-&     n, &
-&     kd, &
-&     ab, &
-&     abd(idir, 1, 1), &
-&     ldab, &
-&     q, &
-&     qd(idir, 1, 1), &
-&     ldq, &
-&     vl, &
-&     vu, &
-&     il, &
-&     iu, &
-&     abstol, &
-&     m, &
-&     w, &
-&     wd(idir, 1), &
-&     z, &
-&     zd(idir, 1, 1), &
-&     ldz, &
-&     work, &
-&     workd(idir, 1), &
-&     iwork, &
-&     ifail, &
-&     info)
+    DO j = 1, n
+      DO i = 1, ldab
+        abd_tmp(i, j) = abd(idir, i, j)
+      END DO
+    END DO
+    CALL SSBEVX_D(jobz, range, uplo, n, kd, ab, abd_tmp, ldab, &
+         q, qd_tmp, ldq, vl, vu, il, iu, abstol, m, &
+         w, wd_tmp, z, zd_tmp, ldz, work, workd(1, idir), &
+         iwork, ifail, info)
+    wd(idir, 1:n) = wd_tmp(1:n)
+    DO j = 1, ldz
+      DO i = 1, n
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
+    DO j = 1, ldq
+      DO i = 1, n
+        qd(idir, i, j) = qd_tmp(i, j)
+      END DO
+    END DO
   END DO
-  DEALLOCATE(ab_save)
+  DEALLOCATE(ab_save, abd_tmp, zd_tmp, qd_tmp)
 
 END SUBROUTINE SSBEVX_DV

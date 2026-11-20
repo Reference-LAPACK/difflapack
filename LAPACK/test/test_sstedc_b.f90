@@ -9,7 +9,7 @@ program test_sstedc_b
   real, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:), iwork2(:)
 
-  h = 1.0e-5
+  h = 1.0e-3
   compz = 'I'
   lwork = -1
   liwork = -1

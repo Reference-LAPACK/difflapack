@@ -1,5 +1,6 @@
 ! Scalar reverse-mode VJP test for CHBGV (generalized Hermitian banded, non-expert), single precision.
 program test_chbgv_b
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
 
   external :: chbgv, chbgv_b
@@ -97,6 +98,7 @@ program test_chbgv_b
             bb_orig(kd+1+i-j, j) = cmplx((rval1*2.0-1.0)*0.02, (rval2*2.0-1.0)*0.02)
           end if
         end do
+        call make_well_separated_banded_cp(ab_orig, ldab, n, kd, uplo)
       end do
     end if
 

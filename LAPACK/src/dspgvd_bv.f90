@@ -7,17 +7,19 @@ SUBROUTINE DSPGVD_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, l
   CHARACTER, INTENT(IN) :: jobz, uplo
   INTEGER, INTENT(OUT) :: info
   DOUBLE PRECISION, INTENT(IN) :: ap(*), bp(*)
-  DOUBLE PRECISION, INTENT(OUT) :: apbar(n * (n + 1) / 2, ndir), bpbar(n * (n + 1) / 2, ndir)
+  DOUBLE PRECISION, INTENT(OUT) :: apbar(ndir, n * (n + 1) / 2), bpbar(ndir, n * (n + 1) / 2)
   DOUBLE PRECISION, INTENT(OUT) :: w(*)
   DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n)
   DOUBLE PRECISION, INTENT(OUT) :: z(ldz, *)
-  DOUBLE PRECISION, INTENT(IN) :: zd(ndir, n, ldz)
+  DOUBLE PRECISION, INTENT(IN) :: zd(ndir, ldz, n)
   DOUBLE PRECISION :: work(lwork), workd(ndir, lwork)
   INTEGER, INTENT(INOUT) :: iwork(*)
   LOGICAL :: LSAME
   EXTERNAL :: DSPGVD, DSYMM_EIG_GEN_REVERSE_CORE, LSAME
   DOUBLE PRECISION, ALLOCATABLE :: ap_local(:), bp_local(:), abar(:, :), bbar(:, :)
   INTEGER :: np, idir, k, info_core, i, j
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  DOUBLE PRECISION, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   np = n * (n + 1) / 2
@@ -43,13 +45,17 @@ SUBROUTINE DSPGVD_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, l
   END IF
 
   ALLOCATE(abar(n, n), bbar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
     abar = 0.0d0
     bbar = 0.0d0
-    CALL DSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, abar, n, bbar, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL DSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, abar, n, bbar, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ap_local, bp_local, abar, bbar)
+      DEALLOCATE(ap_local, bp_local, abar, bbar, wd_tmp, zd_tmp)
       RETURN
     END IF
     k = 1
@@ -71,6 +77,7 @@ SUBROUTINE DSPGVD_BV(itype, jobz, uplo, n, ap, apbar, bp, bpbar, w, wd, z, zd, l
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(ap_local, bp_local, abar, bbar)
 END SUBROUTINE DSPGVD_BV

@@ -41,7 +41,6 @@ program test_ssyevd_d
   do j = 1, n; do i = j+1, n
     a_orig(j,i) = a_orig(i,j); ad_orig(j,i) = ad_orig(i,j)
   end do; end do
-  
   write(*,*) '========================================'; write(*,*) 'Testing SSYEVD with SSYEVD_D'
   
   do uplo_idx = 1, 2

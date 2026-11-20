@@ -10,13 +10,15 @@ SUBROUTINE SSBEVD_BV(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, 
   REAL, INTENT(OUT) :: w(*)
   REAL, INTENT(IN) :: wd(ndir, n)
   REAL, INTENT(OUT) :: z(ldz, *)
-  REAL, INTENT(IN) :: zd(ndir, n, ldz)
+  REAL, INTENT(IN) :: zd(ndir, ldz, n)
   REAL :: work(lwork), workd(ndir, lwork)
   INTEGER, INTENT(INOUT) :: iwork(*)
   LOGICAL :: LSAME
   EXTERNAL :: SSBEVD, SSYMM_EIG_REVERSE_CORE, LSAME
   REAL, ALLOCATABLE :: ablocal(:, :), abar(:, :)
   INTEGER :: idir, j, i, info_core
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  REAL, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   IF (.NOT. LSAME(jobz, 'V')) THEN
@@ -34,11 +36,15 @@ SUBROUTINE SSBEVD_BV(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, 
   END IF
 
   ALLOCATE(abar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
-    CALL SSYMM_EIG_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, abar, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL SSYMM_EIG_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, abar, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(abar, ablocal)
+      DEALLOCATE(abar, ablocal, wd_tmp, zd_tmp)
       RETURN
     END IF
 
@@ -57,6 +63,7 @@ SUBROUTINE SSBEVD_BV(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, 
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(abar, ablocal)
 END SUBROUTINE SSBEVD_BV

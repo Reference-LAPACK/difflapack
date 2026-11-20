@@ -1,4 +1,5 @@
 program test_chpev_b
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
 
   external :: chpev, chpev_b
@@ -49,6 +50,7 @@ program test_chpev_b
         ap_dir(k) = cmplx(real(ap_dir(k)), 0.0)
         k = k + (n - i + 1)
       end do
+      call make_well_separated_packed_cp(ap_orig, n, uplo)
     else
       do i = 1, n
         ap_orig(k) = cmplx(real(ap_orig(k)), 0.0)

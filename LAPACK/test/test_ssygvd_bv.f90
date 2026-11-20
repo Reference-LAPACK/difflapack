@@ -78,7 +78,7 @@ program test_ssygvd_bv
     b0 = 0.0
     do i = 1, n
       a0(i, i) = real(i)
-      b0(i, i) = real(n + 3 + i)
+      b0(i, i) = real(n + 3)
     end do
     if (uplo == 'L') then
       do j = 1, n
@@ -190,7 +190,7 @@ program test_ssygvd_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

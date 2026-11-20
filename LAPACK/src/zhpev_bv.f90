@@ -6,7 +6,7 @@ SUBROUTINE ZHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
   INTEGER, INTENT(IN) :: n, ldz, lwork, ndir
   INTEGER, INTENT(OUT) :: info
   COMPLEX*16, INTENT(IN) :: ap(*)
-  COMPLEX*16, INTENT(OUT) :: apbar(n * (n + 1) / 2, ndir)
+  COMPLEX*16, INTENT(OUT) :: apbar(ndir, n * (n + 1) / 2)
   DOUBLE PRECISION, INTENT(OUT) :: w(*)
   DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n)
   COMPLEX*16, INTENT(OUT) :: z(ldz, *)
@@ -17,6 +17,8 @@ SUBROUTINE ZHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
   EXTERNAL :: ZHPEV, ZHEMM_EIG_REVERSE_CORE, LSAME
   COMPLEX*16, ALLOCATABLE :: aplocal(:), abar(:, :)
   INTEGER :: idir, k, np, info_core, j, i
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX*16, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   np = n * (n + 1) / 2
@@ -35,11 +37,15 @@ SUBROUTINE ZHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
   END IF
 
   ALLOCATE(abar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
-    CALL ZHEMM_EIG_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, abar, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL ZHEMM_EIG_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, abar, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(abar, aplocal)
+      DEALLOCATE(abar, aplocal, wd_tmp, zd_tmp)
       RETURN
     END IF
     k = 1
@@ -59,6 +65,7 @@ SUBROUTINE ZHPEV_BV(jobz, uplo, n, ap, apbar, w, wd, z, zd, ldz, work, workd, lw
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(abar, aplocal)
 END SUBROUTINE ZHPEV_BV

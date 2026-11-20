@@ -1,13 +1,14 @@
 ! ZHPEV_DV vector test: eigenvalue derivatives vs central FD (skip tight clusters).
 program test_zhpev_dv
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpev, zhpev_dv
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
-  double precision, parameter :: h = 1.0d-6, cluster_tol = 5.0d-4, tol_fd = 1.0d1
+  double precision, parameter :: h = 1.0d-6, cluster_tol = 5.0d-4, tol_fd = 1.0d-3
   character :: jobz, uplo
   integer :: info, idir, i, j, k, seed_array(33)
-  complex*16 :: ap(np), apd(ndir, np)
+  complex*16 :: ap(np), apd(np, ndir)
   double precision :: w(n), wd(ndir, n)
   complex*16 :: z(ldz, n), zd(ndir, ldz, n)
   complex*16 :: work(n), workd(ndir, n)
@@ -34,6 +35,7 @@ program test_zhpev_dv
       if (i == j) ap0(k) = dcmplx(dble(ap0(k)), 0.0d0)
     end do
   end do
+  call make_well_separated_packed_zp(ap0, n, uplo)
   do idir = 1, ndir
     k = 0
     do j = 1, n
@@ -41,8 +43,8 @@ program test_zhpev_dv
         k = k + 1
         call random_number(r1)
         call random_number(r2)
-        apd(idir, k) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0) * 0.001d0
-        if (i == j) apd(idir, k) = dcmplx(dble(apd(idir, k)), 0.0d0)
+        apd(k, idir) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0) * 0.001d0
+        if (i == j) apd(k, idir) = dcmplx(dble(apd(k, idir)), 0.0d0)
       end do
     end do
   end do
@@ -79,8 +81,8 @@ program test_zhpev_dv
       if (mingap <= cluster_tol * (1.0d0 + abs(w_ref(i)))) cycle
       if (abs(wd(idir, i)) < 1.0d-10 * max(1.0d0, abs(w_ref(i)))) cycle
 
-      ap_plus = ap0 + h * apd(idir, :)
-      ap_minus = ap0 - h * apd(idir, :)
+      ap_plus = ap0 + h * apd(:, idir)
+      ap_minus = ap0 - h * apd(:, idir)
       call zhpev(jobz, uplo, n, ap_plus, w_plus, z, ldz, work_fd, rwork_fd, info)
       if (info /= 0) cycle
       call zhpev(jobz, uplo, n, ap_minus, w_minus, z, ldz, work_fd, rwork_fd, info)

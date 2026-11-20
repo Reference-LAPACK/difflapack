@@ -3,6 +3,7 @@
 ! Tests both UPLO='L' and UPLO='U'
 
 program test_dsyevd_d
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   
   ! External procedures
@@ -86,6 +87,7 @@ program test_dsyevd_d
       a_orig(j, i) = a_orig(i, j)
     end do
   end do
+  call make_well_separated_sym_dp(a_orig, lda, n, uplo)
   
   ! Initialize input derivative directions
   do j = 1, n

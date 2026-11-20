@@ -2,6 +2,7 @@
 ! Tests both UPLO='L' and UPLO='U'
 
 program test_dsyevx_d
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   
   external :: dsyevx, dsyevx_d
@@ -76,6 +77,7 @@ program test_dsyevx_d
       a_orig(j, i) = a_orig(i, j)
     end do
   end do
+  call make_well_separated_sym_dp(a_orig, lda, n, uplo)
   
   do j = 1, n
     do i = 1, n

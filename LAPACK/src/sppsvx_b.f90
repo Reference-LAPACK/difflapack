@@ -28,7 +28,11 @@ SUBROUTINE SPPSVX_B(UPLO, N, NRHS, AFP, ADB, X, BDB, LDX, LDB, INFO)
         DO IR = 1, NRHS
           ADB(K) = ADB(K) + BDB(I, IR)*X(J, IR) + BDB(J, IR)*X(I, IR)
         END DO
-        ADB(K) = -0.5E0*ADB(K)
+        IF (I == J) THEN
+          ADB(K) = -0.5E0*ADB(K)
+        ELSE
+          ADB(K) = -ADB(K)
+        END IF
       END DO
     END DO
   ELSE
@@ -39,7 +43,11 @@ SUBROUTINE SPPSVX_B(UPLO, N, NRHS, AFP, ADB, X, BDB, LDX, LDB, INFO)
         DO IR = 1, NRHS
           ADB(K) = ADB(K) + BDB(I, IR)*X(J, IR) + BDB(J, IR)*X(I, IR)
         END DO
-        ADB(K) = -0.5E0*ADB(K)
+        IF (I == J) THEN
+          ADB(K) = -0.5E0*ADB(K)
+        ELSE
+          ADB(K) = -ADB(K)
+        END IF
       END DO
     END DO
   END IF

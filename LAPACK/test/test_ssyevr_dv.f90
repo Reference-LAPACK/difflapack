@@ -99,7 +99,7 @@ contains
 
   subroutine check_dv_against_finite_differences()
     implicit none
-    real, parameter :: h = 1.0e-6
+    real, parameter :: h = 1.0e-3
     real :: relative_error, max_error_w, max_error_z
     real :: central_diff, ad_result
     real :: dot_product_val, sign_correction

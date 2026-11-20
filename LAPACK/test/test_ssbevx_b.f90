@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for SSBEVX (symmetric banded, expert driver), full spectrum, JOBZ=V.
 program test_ssbevx_b
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
 
   external :: ssbevx, ssbevx_b
@@ -53,6 +54,7 @@ program test_ssbevx_b
       call random_number(ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0e0 - 1.0e0
     end do
+    call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   end do
 
   ab_dir = 0.0e0

@@ -72,7 +72,7 @@ SUBROUTINE SSTEMR_DV(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, m, w, wd, z, 
       CALL SLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
     CALL SSTEMR_D(jobz, range, n, d, dd_tmp, e, ed_tmp, vl, vu, il, iu, m, w, &
-         wd_tmp, z, zd_tmp, ldz, nzc, isuppz, tryrac, work, workd(idir, 1), &
+         wd_tmp, z, zd_tmp, ldz, nzc, isuppz, tryrac, work, workd(1, idir), &
          lwork, iwork, liwork, info)
     IF (info /= 0 .OR. m == 0) THEN
       IF (ALLOCATED(z_save)) DEALLOCATE(z_save)

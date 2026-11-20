@@ -10,6 +10,8 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
   COMPLEX*16 :: work(lwork), workd(ndir, lwork)
   DOUBLE PRECISION :: rwork(2*n), rworkd(ndir, 2*n)
   COMPLEX*16, ALLOCATABLE :: ac(:, :), adb(:, :), wtmp(:), wcd(:), vlc(:, :), vlcd(:, :), vrc(:, :), vrcd(:, :)
+  COMPLEX*16, ALLOCATABLE :: work_tmp(:)
+  DOUBLE PRECISION, ALLOCATABLE :: rwork_tmp(:)
   INTEGER :: i, j, ii, jj, idir, info_d
   LOGICAL :: LSAME, use_vl, use_vr
   COMPLEX*16 :: ci
@@ -21,6 +23,7 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
   use_vl = LSAME(jobvl, 'V')
   use_vr = LSAME(jobvr, 'V')
   ALLOCATE(ac(n, n), adb(n, n), wtmp(n), wcd(n), vlc(n, n), vlcd(n, n), vrc(n, n), vrcd(n, n))
+  ALLOCATE(work_tmp(lwork), rwork_tmp(2*n))
   DO j = 1, n
     DO i = 1, n
       ac(i, j) = a(i, j)
@@ -28,7 +31,7 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
   END DO
   CALL ZGEEV(jobvl, jobvr, n, ac, n, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
   IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd)
+    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, work_tmp, rwork_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
@@ -46,10 +49,14 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
           END DO
         END DO
         adb(ii, jj) = DCMPLX(1.0D0, 0.0D0)
-        CALL ZGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), info_d)
+        work_tmp(1:lwork) = workd(idir, 1:lwork)
+        rwork_tmp(1:2*n) = rworkd(idir, 1:2*n)
+        CALL ZGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, work, work_tmp, lwork, rwork, rwork_tmp, info_d)
+        workd(idir, 1:lwork) = work_tmp(1:lwork)
+        rworkd(idir, 1:2*n) = rwork_tmp(1:2*n)
         IF (info_d /= 0) THEN
           info = info_d
-          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd)
+          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, work_tmp, rwork_tmp)
           RETURN
         END IF
         vjp_re = 0.0D0
@@ -77,10 +84,14 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
           END DO
         END DO
         adb(ii, jj) = ci
-        CALL ZGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), info_d)
+        work_tmp(1:lwork) = workd(idir, 1:lwork)
+        rwork_tmp(1:2*n) = rworkd(idir, 1:2*n)
+        CALL ZGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, work, work_tmp, lwork, rwork, rwork_tmp, info_d)
+        workd(idir, 1:lwork) = work_tmp(1:lwork)
+        rworkd(idir, 1:2*n) = rwork_tmp(1:2*n)
         IF (info_d /= 0) THEN
           info = info_d
-          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd)
+          DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, work_tmp, rwork_tmp)
           RETURN
         END IF
         vjp_im = 0.0D0
@@ -105,5 +116,5 @@ SUBROUTINE ZGEEV_BV(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, 
       END DO
     END DO
   END DO
-  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd)
+  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, work_tmp, rwork_tmp)
 END SUBROUTINE ZGEEV_BV
