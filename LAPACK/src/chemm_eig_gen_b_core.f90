@@ -13,7 +13,7 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
   EXTERNAL :: LSAME
 
   COMPLEX, ALLOCATABLE :: abar(:, :), bbar(:, :)
-  REAL :: eps_scale, denom
+  REAL :: eps_scale, denom, gamma
   COMPLEX :: beta
   INTEGER :: i, j, k, l
 
@@ -58,6 +58,19 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
           abar(k, l) = abar(k, l) + beta * z(k, j) * CONJG(z(l, i))
           bbar(k, l) = bbar(k, l) - beta * CMPLX(w(i), 0.0E0) * z(k, j) * CONJG(z(l, i))
         END DO
+      END DO
+    END DO
+  END DO
+
+  DO i = 1, n
+    gamma = 0.0E0
+    DO k = 1, n
+      gamma = gamma + REAL(CONJG(zd(k, i)) * z(k, i))
+    END DO
+    gamma = -0.5E0 * gamma
+    DO k = 1, n
+      DO l = 1, n
+        bbar(k, l) = bbar(k, l) + CMPLX(gamma, 0.0E0) * z(k, i) * CONJG(z(l, i))
       END DO
     END DO
   END DO
