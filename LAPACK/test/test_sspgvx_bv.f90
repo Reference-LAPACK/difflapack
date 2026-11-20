@@ -76,7 +76,7 @@ program test_sspgvx_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
           if (i == j) then
-            bp_orig(k) = real(n + 3 + i)
+            bp_orig(k) = real(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0e0 - 1.0e0) * 0.01e0
@@ -90,16 +90,16 @@ program test_sspgvx_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
           if (i == j) then
-            bp_orig(k) = real(n + 3 + i)
+            bp_orig(k) = real(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0e0 - 1.0e0) * 0.01e0
           end if
           k = k + 1
         end do
-        call make_well_separated_packed_sp(ap_orig, n, uplo)
       end do
     end if
+    call make_well_separated_packed_sp(ap_orig, n, uplo)
 
     ap = ap_orig
     bp = bp_orig

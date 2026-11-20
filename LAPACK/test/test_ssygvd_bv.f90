@@ -78,7 +78,7 @@ program test_ssygvd_bv
     b0 = 0.0
     do i = 1, n
       a0(i, i) = real(i)
-      b0(i, i) = real(n + 3 + i)
+      b0(i, i) = real(n + 3)
     end do
     if (uplo == 'L') then
       do j = 1, n

@@ -69,7 +69,7 @@ program test_dspgvd_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
-            bp_orig(k) = dble(n + 3) + dble(i)
+            bp_orig(k) = dble(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
@@ -83,16 +83,16 @@ program test_dspgvd_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
-            bp_orig(k) = dble(n + 3) + dble(i)
+            bp_orig(k) = dble(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
           end if
           k = k + 1
         end do
-        call make_well_separated_packed_dp(ap_orig, n, uplo)
       end do
     end if
+    call make_well_separated_packed_dp(ap_orig, n, uplo)
 
     ap = ap_orig
     bp = bp_orig

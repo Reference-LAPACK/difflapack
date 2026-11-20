@@ -81,7 +81,7 @@ program test_ssbgvd_bv
           end do
           if (i == j) then
             call random_number(rval)
-            bb_orig(1, j) = 4.0e0 + real(j) + abs(rval)
+            bb_orig(1, j) = 3.0e0 + abs(rval)
             do idir = 1, ndir
               call random_number(rval)
               bb_dir_full(idir, 1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
@@ -98,10 +98,9 @@ program test_ssbgvd_bv
             call random_number(rval)
             ab_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
           end do
-          call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
           if (i == j) then
             call random_number(rval)
-            bb_orig(kd + 1, j) = 4.0e0 + real(j) + abs(rval)
+            bb_orig(kd + 1, j) = 3.0e0 + abs(rval)
             do idir = 1, ndir
               call random_number(rval)
               bb_dir_full(idir, kd + 1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
@@ -110,6 +109,7 @@ program test_ssbgvd_bv
         end do
       end do
     end if
+    call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
 
     ab = ab_orig
     bb = bb_orig
