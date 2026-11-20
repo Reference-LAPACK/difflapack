@@ -9,13 +9,15 @@ SUBROUTINE DSTEVX_BV(jobz, range, n, d, e, vl, vu, il, iu, abstol, m, w, wd, z, 
   DOUBLE PRECISION, INTENT(OUT) :: dd(ndir, n)
   DOUBLE PRECISION, INTENT(OUT) :: ed(ndir, n)
   DOUBLE PRECISION, INTENT(OUT) :: w(*), z(ldz, *)
-  DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n), zd(ndir, n, ldz)
+  DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n), zd(ndir, ldz, n)
   DOUBLE PRECISION, INTENT(INOUT) :: work(*), workd(*)
   INTEGER, INTENT(INOUT) :: iwork(*), ifail(*)
   LOGICAL :: LSAME
   EXTERNAL :: DSTEVX, DSYMM_EIG_REVERSE_CORE, LSAME
   DOUBLE PRECISION, ALLOCATABLE :: ad(:, :), abar(:, :), dw(:), ew(:)
   INTEGER :: i, j, idir, info_core
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  DOUBLE PRECISION, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0; m = 0
   IF (n < 1) RETURN
@@ -37,11 +39,15 @@ SUBROUTINE DSTEVX_BV(jobz, range, n, d, e, vl, vu, il, iu, abstol, m, w, wd, z, 
   IF (m /= n) THEN; info = -3; RETURN; END IF
 
   ALLOCATE(ad(n, n), abar(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
-    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd(idir, 1), z, zd(idir, 1, 1), ldz, ad, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd_tmp, z, zd_tmp, ldz, ad, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ad, abar)
+      DEALLOCATE(ad, abar, wd_tmp, zd_tmp)
       RETURN
     END IF
     abar = 0.0D0
@@ -64,5 +70,6 @@ SUBROUTINE DSTEVX_BV(jobz, range, n, d, e, vl, vu, il, iu, abstol, m, w, wd, z, 
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
   DEALLOCATE(ad, abar)
 END SUBROUTINE DSTEVX_BV

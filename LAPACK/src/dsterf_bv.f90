@@ -8,6 +8,8 @@ SUBROUTINE DSTERF_BV(n, d, dd, e, ed, w, wd, work, workd, info, ndir)
   DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n)
   DOUBLE PRECISION, ALLOCATABLE :: dloc(:), eloc(:), z(:, :), zd(:, :, :), ad(:, :), abar(:, :), wk(:)
   INTEGER :: i, j, idir, info_core
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  DOUBLE PRECISION, ALLOCATABLE :: zd_tmp(:, :)
   EXTERNAL :: DSTEQR, DSYMM_EIG_REVERSE_CORE
 
   info = 0
@@ -33,11 +35,15 @@ SUBROUTINE DSTERF_BV(n, d, dd, e, ed, w, wd, work, workd, info, ndir)
   w(1:n) = dloc(1:n)
   zd = 0.0D0
 
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(n, n))
   DO idir = 1, ndir
-    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd(idir, 1), z, zd(idir, 1, 1), n, ad, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:n, 1:n) = zd(idir, 1:n, 1:n)
+    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd_tmp, z, zd_tmp, n, ad, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(dloc, eloc, z, zd, ad, abar, wk)
+      DEALLOCATE(dloc, eloc, z, zd, ad, abar, wk, wd_tmp, zd_tmp)
       RETURN
     END IF
     abar = 0.0D0
@@ -60,5 +66,6 @@ SUBROUTINE DSTERF_BV(n, d, dd, e, ed, w, wd, work, workd, info, ndir)
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
   DEALLOCATE(dloc, eloc, z, zd, ad, abar, wk)
 END SUBROUTINE DSTERF_BV

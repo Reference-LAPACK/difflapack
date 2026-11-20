@@ -60,7 +60,11 @@ program test_dsbev_bv
         call random_number(ab_orig(i, j))
         ab_orig(i, j) = (ab_orig(i, j) * 2.0d0 - 1.0d0) * 0.1d0
       end do
-      ab_orig(1, j) = dble(j)
+      if (uplo == 'L') then
+        ab_orig(1, j) = dble(j)
+      else
+        ab_orig(kd + 1, j) = dble(j)
+      end if
     end do
 
     ab_dir_full = 0.0d0
@@ -140,7 +144,7 @@ program test_dsbev_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

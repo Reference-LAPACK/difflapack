@@ -8,11 +8,11 @@ SUBROUTINE CHEGVX_BV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu
   REAL, INTENT(IN) :: vl, vu, abstol
   INTEGER, INTENT(OUT) :: m, info
   COMPLEX, INTENT(IN) :: a(lda, *), b(ldb, *)
-  COMPLEX, INTENT(OUT) :: ad(ndir, n, lda), bd(ndir, n, ldb)
+  COMPLEX, INTENT(OUT) :: ad(ndir, n, lda), bd(ndir, ldb, n)
   REAL, INTENT(OUT) :: w(*)
   REAL, INTENT(IN) :: wd(ndir, n)
   COMPLEX, INTENT(OUT) :: z(ldz, *)
-  COMPLEX, INTENT(IN) :: zd(ndir, n, ldz)
+  COMPLEX, INTENT(IN) :: zd(ndir, ldz, n)
   COMPLEX :: work(lwork), workd(ndir, lwork)
   REAL :: rwork(lrwork), rworkd(ndir, lrwork)
   INTEGER, INTENT(INOUT) :: iwork(*), ifail(*)
@@ -20,6 +20,10 @@ SUBROUTINE CHEGVX_BV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu
   EXTERNAL :: CHEGVX, CHEMM_EIG_GEN_REVERSE_CORE, LSAME
   COMPLEX, ALLOCATABLE :: alocal(:, :), blocal(:, :), zlocal(:, :)
   INTEGER :: info_core, i, j, idir
+  REAL, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX, ALLOCATABLE :: zd_tmp(:, :)
+  COMPLEX, ALLOCATABLE :: ad_tmp(:, :)
+  COMPLEX, ALLOCATABLE :: bd_tmp(:, :)
 
   info = 0
   m = 0
@@ -78,13 +82,24 @@ SUBROUTINE CHEGVX_BV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu
   z(1:n, 1:n) = zlocal(1:n, 1:n)
   DEALLOCATE(alocal, blocal, zlocal)
 
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
+  ALLOCATE(ad_tmp(lda, n))
+  ALLOCATE(bd_tmp(ldb, n))
   DO idir = 1, ndir
-    CALL CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), &
-         ldz, ad(idir, 1, 1), lda, bd(idir, 1, 1), ldb, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    ad_tmp = (0.0E0, 0.0E0)
+    bd_tmp = (0.0E0, 0.0E0)
+    CALL CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, &
+         ldz, ad_tmp, lda, bd_tmp, ldb, info_core)
     IF (info_core /= 0) THEN
       info = info_core
       RETURN
     END IF
+    ad(idir, 1:lda, 1:n) = ad_tmp(1:lda, 1:n)
+    bd(idir, 1:ldb, 1:n) = bd_tmp(1:ldb, 1:n)
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp, ad_tmp, bd_tmp)
 
 END SUBROUTINE CHEGVX_BV

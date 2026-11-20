@@ -209,7 +209,7 @@ program test_dsyev_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo
@@ -241,6 +241,7 @@ contains
     double precision :: a0(lda, n), a_chk(lda, n), abv(ndir, lda, n)
     double precision :: wd_mv(ndir, n), zd_mv(ndir, ldz, n), z_chk(ldz, n)
     double precision :: ad1(lda, n), w_primal(n)
+    double precision :: wd_loc(n), zd_loc(ldz, n)
     double precision, allocatable :: workd_bv(:, :)
     integer :: idir2, i2, j2, seed_loc(33), info_bv, info_b1
     double precision :: rval2, diff, mx
@@ -302,8 +303,10 @@ contains
     do idir2 = 1, ndir
       a_chk = a0
       ad1 = 0.0d0
-      call dsyev_b(jobz, 'L', n, a_chk, ad1, lda, w_b, wd_mv(idir2, 1), z_b, &
-           zd_mv(idir2, 1, 1), ldz, work, workd_bv(idir2, 1), lwork, info_b1)
+      wd_loc(1:n) = wd_mv(idir2, 1:n)
+      zd_loc(1:ldz, 1:n) = zd_mv(idir2, 1:ldz, 1:n)
+      call dsyev_b(jobz, 'L', n, a_chk, ad1, lda, w_b, wd_loc, z_b, &
+           zd_loc, ldz, work, workd_bv(idir2, 1), lwork, info_b1)
       if (info_b1 /= 0) then
         write (*, *) 'DSYEV_BV parity: DSYEV_B failed idir=', idir2, ' info=', info_b1
         bv_ok = .false.
