@@ -1,6 +1,6 @@
 ! ZHPEVD reverse_vector: strict (n_trials, n_checked, RNG sync); JOBZ=V; no STOP.
 program test_zhpevd_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_packed_zp
   implicit none
 
   external :: zhpevd, zhpevd_bv
@@ -68,6 +68,7 @@ program test_zhpevd_bv
       call random_number(rval2)
       ap_orig(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.1d0, (rval2 * 2.0d0 - 1.0d0) * 0.1d0)
     end do
+    call make_well_separated_packed_zp(ap_orig, n, uplo)
 
     ap_dir_full = (0.0d0, 0.0d0)
     do idir = 1, ndir

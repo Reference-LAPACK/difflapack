@@ -1,6 +1,6 @@
 ! Test program for ZHEEVD reverse mode (adjoint) — Hermitian A
 program test_zheevd_b
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_herm_zp
   implicit none
 
   external :: zheevd, zheevd_b, zlacpy
@@ -99,6 +99,7 @@ program test_zheevd_b
     end if
 
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
 
     a = a_orig
     call zheevd(jobz, uplo, n, a, lda, w_orig, work, lwork, rwork, lrwork, iwork, liwork, info)

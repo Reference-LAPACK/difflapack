@@ -2,6 +2,7 @@
 ! Tests symmetric tridiagonal eigenvalue decomposition
 
 program test_dstev_d
+  use test_precheck_common, only: make_well_separated_tridiag_dp
   implicit none
   
   external :: dstev, dstev_d
@@ -42,6 +43,7 @@ program test_dstev_d
     call random_number(e_orig(i))
     e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
   end do
+  call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   
   ! Initialize random derivative directions
   do i = 1, n

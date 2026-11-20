@@ -1,6 +1,7 @@
 ! Test program for ZHEEVR using ZHEEVR_D for derivatives
 
 program test_zheevr_d
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
   
   integer, parameter :: n = 8
@@ -94,6 +95,7 @@ program test_zheevr_d
       end do
     end if
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
     
     ad = (0.0d0, 0.0d0)
     if (uplo == 'L') then

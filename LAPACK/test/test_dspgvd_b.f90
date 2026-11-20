@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for DSPGVD (generalized symmetric packed, DC), full spectrum, ITYPE=1.
 program test_dspgvd_b
+  use test_precheck_common, only: make_well_separated_packed_dp
   implicit none
 
   external :: dspgvd, dspgvd_b
@@ -104,6 +105,7 @@ program test_dspgvd_b
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_dp(ap_orig, n, uplo)
       end do
     end if
 

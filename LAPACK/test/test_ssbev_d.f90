@@ -1,6 +1,7 @@
 ! Test program for SSBEV using SSBEV_D for derivatives
 
 program test_ssbev_d
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbev, ssbev_d
   
@@ -28,6 +29,7 @@ program test_ssbev_d
     call random_number(ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0 - 1.0
     call random_number(abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0 - 1.0
   end do; end do
+  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   
   write(*,*) '========================================'; write(*,*) 'Testing SSBEV with SSBEV_D'
   

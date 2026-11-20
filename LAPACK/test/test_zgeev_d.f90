@@ -2,6 +2,7 @@
 ! Tests general complex nonsymmetric eigenvalue decomposition
 
 program test_zgeev_d
+  use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   
   integer, parameter :: n = 6
@@ -47,6 +48,7 @@ program test_zgeev_d
       a_orig(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
     end do
   end do
+  call make_well_separated_general_zp(a_orig, lda, n)
   
   ! Initialize random derivative direction
   do j = 1, n

@@ -1,4 +1,5 @@
 program test_zhpevd_b
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
 
   external :: zhpevd, zhpevd_b
@@ -48,6 +49,7 @@ program test_zhpevd_b
       call random_number(rval1); call random_number(rval2)
       ap_dir(k) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
     end do
+    call make_well_separated_packed_zp(ap_orig, n, uplo)
 
     k = 1
     if (uplo == 'L') then

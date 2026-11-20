@@ -1,4 +1,5 @@
 program test_dgeev_dv
+  use test_precheck_common, only: make_well_separated_general_dp
   implicit none
   external :: dgeev, dgeev_dv
   integer, parameter :: n = 6, lda = n, ldvl = n, ldvr = n, ndir = 2
@@ -22,6 +23,7 @@ program test_dgeev_dv
       a_orig(i,j) = 2.0d0*rval - 1.0d0
     end do
   end do
+  call make_well_separated_general_dp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n

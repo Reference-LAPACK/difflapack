@@ -1,6 +1,6 @@
 ! SSPGVD reverse_vector: strict (n_trials, n_checked, RNG sync); packed generalized DC, SP; no STOP.
 program test_sspgvd_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_sp
   implicit none
 
   external :: sspgvd, sspgvd_bv
@@ -90,6 +90,7 @@ program test_sspgvd_bv
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_sp(ap_orig, n, uplo)
       end do
     end if
 

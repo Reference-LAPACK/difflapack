@@ -2,6 +2,7 @@
 ! Tests general real nonsymmetric eigenvalue decomposition
 
 program test_dgeev_d
+  use test_precheck_common, only: make_well_separated_general_dp
   implicit none
   
   integer, parameter :: n = 6
@@ -44,6 +45,7 @@ program test_dgeev_d
       a_orig(i, j) = rval * 2.0d0 - 1.0d0
     end do
   end do
+  call make_well_separated_general_dp(a_orig, lda, n)
   
   ! Initialize random derivative direction
   do j = 1, n

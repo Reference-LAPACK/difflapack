@@ -1,6 +1,6 @@
 ! CHPGV reverse_vector: eigenvalue-only VJP vs FD (zd=0); strict suite; legacy RNG flush before dirs; no STOP.
 program test_chpgv_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_cp
   implicit none
 
   external :: chpgv, chpgv_bv
@@ -97,6 +97,7 @@ program test_chpgv_bv
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_cp(ap_orig, n, uplo)
       end do
     end if
 

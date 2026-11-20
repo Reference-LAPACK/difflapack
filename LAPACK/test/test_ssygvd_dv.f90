@@ -1,6 +1,7 @@
 ! Test program for SSYGVD vector forward mode (SSYGVD_DV)
 ! Generalized symmetric divide-and-conquer. Validates vs central finite differences.
 program test_ssygvd_dv
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygvd, ssygvd_dv
 
@@ -67,6 +68,7 @@ program test_ssygvd_dv
       end do
     end do
     a_orig = a
+    call make_well_separated_sym_sp(a_orig, lda, n, uplo)
     b_orig = b
     ad_dir = ad
     bd_dir = bd

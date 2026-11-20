@@ -1,7 +1,7 @@
 ! ZHEEV reverse_vector: strict coverage (multi-trial wd/zd; ndir tangents; eigengap guard;
 ! scratch w_b/z_b for ZHEEV_B OUT slots; SKIP if n_checked==0); no STOP.
 program test_zheev_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_herm_zp
   implicit none
 
   external :: zheev, zheev_bv, zlacpy
@@ -106,6 +106,7 @@ program test_zheev_bv
     end if
 
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
 
     a = a_orig
     call zheev(jobz, uplo, n, a, lda, w_orig, work, lwork, rwork, info)

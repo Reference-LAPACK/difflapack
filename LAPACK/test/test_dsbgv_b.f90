@@ -1,4 +1,5 @@
 program test_dsbgv_b
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
 
   external :: dsbgv, dsbgv_b
@@ -64,6 +65,7 @@ program test_dsbgv_b
             bb_dir(kd+1, j) = (rval * 2.0d0 - 1.0d0) * 0.01d0
           end if
         end do
+        call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
       end do
     end if
 

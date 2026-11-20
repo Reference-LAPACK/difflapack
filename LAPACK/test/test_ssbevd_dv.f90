@@ -1,6 +1,7 @@
 ! Test program for SSBEVD vector forward mode (SSBEVD_DV)
 ! Symmetric band (divide-and-conquer). Validates vs central finite differences.
 program test_ssbevd_dv
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbevd, ssbevd_dv
 
@@ -41,6 +42,7 @@ program test_ssbevd_dv
     end do
   end do
   ab_orig = ab
+  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
 
   call ssbevd_dv(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, workd, lwork, iwork, liwork, info, ndir)

@@ -1,6 +1,6 @@
 ! DSPGVD reverse_vector: strict (n_trials, n_checked, RNG sync); packed generalized DC; no STOP.
 program test_dspgvd_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_packed_dp
   implicit none
 
   external :: dspgvd, dspgvd_bv
@@ -90,6 +90,7 @@ program test_dspgvd_bv
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_dp(ap_orig, n, uplo)
       end do
     end if
 

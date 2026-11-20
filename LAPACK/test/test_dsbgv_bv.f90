@@ -1,6 +1,6 @@
 ! DSBGV reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync), eigenvalue-only (zd=0); no STOP.
 program test_dsbgv_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_banded_dp
   implicit none
 
   external :: dsbgv, dsbgv_bv
@@ -81,6 +81,7 @@ program test_dsbgv_bv
             call random_number(rval)
             ab_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0d0 - 1.0d0) * 0.2d0
           end do
+          call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
           if (i == j) then
             call random_number(rval)
             bb_orig(kd + 1, j) = 4.0d0 + dble(j) + abs(rval)

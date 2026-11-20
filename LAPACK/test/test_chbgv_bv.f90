@@ -1,6 +1,6 @@
 ! CHBGV reverse_vector: generalized Hermitian band; eigenvalue-only; strict suite; no STOP.
 program test_chbgv_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_banded_cp
   implicit none
 
   external :: chbgv, chbgv_bv
@@ -106,6 +106,7 @@ program test_chbgv_bv
             bb_orig(kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.02, (rval2 * 2.0 - 1.0) * 0.02)
           end if
         end do
+        call make_well_separated_banded_cp(ab_orig, ldab, n, kd, uplo)
       end do
     end if
 

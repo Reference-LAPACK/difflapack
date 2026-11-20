@@ -1,6 +1,7 @@
 ! Test program for SSYGV vector forward mode (SSYGV_DV)
 ! Generalized symmetric A*x = lambda*B*x. Validates vs central finite differences.
 program test_ssygv_dv
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygv, ssygv_dv
 
@@ -64,6 +65,7 @@ program test_ssygv_dv
       end do
     end do
     a_orig = a
+    call make_well_separated_sym_sp(a_orig, lda, n, uplo)
     b_orig = b
     ad_dir = ad
     bd_dir = bd

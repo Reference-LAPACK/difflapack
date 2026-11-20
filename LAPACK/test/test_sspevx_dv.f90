@@ -1,6 +1,7 @@
 ! Test program for SSPEVX vector forward mode (SSPEVX_DV)
 ! Validates by comparing SSPEVX_DV output to central finite differences.
 program test_sspevx_dv
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspevx, sspevx_dv
 
@@ -47,6 +48,7 @@ program test_sspevx_dv
   end do
 
   ap_orig = ap
+  call make_well_separated_packed_sp(ap_orig, n, uplo)
   ap_dir = apd
 
   write(*,'(1x,a)') '========================================'

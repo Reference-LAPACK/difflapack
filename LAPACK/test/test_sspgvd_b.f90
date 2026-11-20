@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for SSPGVD (generalized symmetric packed, DC, single precision), full spectrum, ITYPE=1.
 program test_sspgvd_b
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
 
   external :: sspgvd, sspgvd_b
@@ -104,6 +105,7 @@ program test_sspgvd_b
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_sp(ap_orig, n, uplo)
       end do
     end if
 

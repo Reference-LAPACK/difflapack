@@ -1,5 +1,6 @@
 ! Vector test for DGEEVX_DV with derivative validation.
 program test_dgeevx_dv
+  use test_precheck_common, only: make_well_separated_general_dp
   implicit none
   external :: dgeevx, dgeevx_dv
 
@@ -28,6 +29,7 @@ program test_dgeevx_dv
       a_orig(i,j) = rval*2.0d0 - 1.0d0
     end do
   end do
+  call make_well_separated_general_dp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n

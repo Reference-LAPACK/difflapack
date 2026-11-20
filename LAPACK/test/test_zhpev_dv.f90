@@ -1,5 +1,6 @@
 ! ZHPEV_DV vector test: eigenvalue derivatives vs central FD (skip tight clusters).
 program test_zhpev_dv
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpev, zhpev_dv
 
@@ -34,6 +35,7 @@ program test_zhpev_dv
       if (i == j) ap0(k) = dcmplx(dble(ap0(k)), 0.0d0)
     end do
   end do
+  call make_well_separated_packed_zp(ap0, n, uplo)
   do idir = 1, ndir
     k = 0
     do j = 1, n

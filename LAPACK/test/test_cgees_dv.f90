@@ -1,4 +1,5 @@
 program test_cgees_dv
+  use test_precheck_common, only: make_well_separated_general_cp
   implicit none
   integer, parameter :: n = 4, lda = n, ldvs = n, ndir = 2
   integer :: info, sdim, lwork
@@ -27,6 +28,7 @@ program test_cgees_dv
       a_orig(i,j) = cmplx(2.0*r1-1.0, 2.0*r2-1.0)
     end do
   end do
+  call make_well_separated_general_cp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n

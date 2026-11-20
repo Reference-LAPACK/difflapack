@@ -59,7 +59,6 @@ program test_ssyev_d
       a_orig(j, i) = a_orig(i, j)
     end do
   end do
-  
   do j = 1, n
     do i = 1, n
       call random_number(ad_orig(i, j))

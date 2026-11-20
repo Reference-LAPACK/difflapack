@@ -1,5 +1,6 @@
 ! CHPEVX_DV vector test: eigenvalue derivatives vs central FD (skip tight clusters).
 program test_chpevx_dv
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   external :: chpevx, chpevx_dv
 
@@ -44,6 +45,7 @@ program test_chpevx_dv
       if (i == j) ap0(k) = cmplx(real(ap0(k)), 0.0e0)
     end do
   end do
+  call make_well_separated_packed_cp(ap0, n, uplo)
   do idir = 1, ndir
     k = 0
     do j = 1, n

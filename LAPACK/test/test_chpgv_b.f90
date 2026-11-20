@@ -1,5 +1,6 @@
 ! Scalar reverse for CHPGV_B vs central FD (eigenvalue functional, reorder matched eigenvalues).
 program test_chpgv_b
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
 
   external :: chpgv, chpgv_b
@@ -81,6 +82,7 @@ program test_chpgv_b
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_cp(ap_orig, n, uplo)
       end do
     end if
 

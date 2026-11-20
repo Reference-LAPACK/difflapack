@@ -3,6 +3,7 @@
 ! Generated automatically by lapack_test.py
 
 program test_dsyev_d
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   
   ! External procedures
@@ -162,6 +163,7 @@ program test_dsyev_d
   
   
   a_orig = a
+  call make_well_separated_sym_dp(a_orig, lda, n, uplo)
   
     ! Initialize input derivative directions to random values based on UPLO
     ad = 0.0d0

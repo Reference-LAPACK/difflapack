@@ -1,6 +1,6 @@
 ! SSBGVX reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync), eigenvalue-only (zd=0), RANGE=A; no STOP.
 program test_ssbgvx_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_banded_sp
   implicit none
 
   external :: ssbgvx, ssbgvx_bv
@@ -90,6 +90,7 @@ program test_ssbgvx_bv
             call random_number(rval)
             ab_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
           end do
+          call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
           if (i == j) then
             call random_number(rval)
             bb_orig(kd + 1, j) = 4.0e0 + real(j) + abs(rval)

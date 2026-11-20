@@ -2,6 +2,7 @@
 ! Tests Hermitian packed storage eigenvalue decomposition (single complex, D&C)
 
 program test_chpevd_d
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   
   integer, parameter :: n = 4
@@ -59,6 +60,7 @@ program test_chpevd_d
       call random_number(rval2)
       ap_orig(k) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
     end do
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
     k = 1
     if (uplo == 'L') then
       do i = 1, n

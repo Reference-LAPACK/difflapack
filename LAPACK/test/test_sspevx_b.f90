@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for SSPEVX (symmetric packed expert driver), RANGE='A', JOBZ=V.
 program test_sspevx_b
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
 
   external :: sspevx, sspevx_b
@@ -52,6 +53,7 @@ program test_sspevx_b
     call random_number(ap_dir(k))
     ap_dir(k) = (ap_dir(k) * 2.0e0 - 1.0e0) * 0.2e0
   end do
+  call make_well_separated_packed_sp(ap_orig, n, uplo)
 
   do i = 1, n
     call random_number(wd(i))

@@ -1,6 +1,7 @@
 ! Test program for SSBEV vector forward mode (SSBEV_DV)
 ! Symmetric band storage. Validates vs central finite differences.
 program test_ssbev_dv
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbev, ssbev_dv
 
@@ -40,6 +41,7 @@ program test_ssbev_dv
     end do
   end do
   ab_orig = ab
+  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
 
   call ssbev_dv(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, workd, lwork, info, ndir)

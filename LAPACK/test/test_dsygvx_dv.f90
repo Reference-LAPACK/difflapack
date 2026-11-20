@@ -1,6 +1,7 @@
 ! Test program for DSYGVX vector forward mode (DSYGVX_DV)
 ! Generalized symmetric expert (range='I'). Validates vs central finite differences.
 program test_dsygvx_dv
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   external :: dsygvx, dsygvx_dv
 
@@ -62,6 +63,7 @@ program test_dsygvx_dv
     end do
   end do
   a_orig = a
+  call make_well_separated_sym_dp(a_orig, lda, n, uplo)
   b_orig = b
   ad_dir = ad
   bd_dir = bd

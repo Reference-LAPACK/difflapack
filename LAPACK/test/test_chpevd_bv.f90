@@ -1,6 +1,6 @@
 ! CHPEVD reverse_vector: strict (n_trials, n_checked, RNG sync); JOBZ=V; no STOP.
 program test_chpevd_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_cp
   implicit none
 
   external :: chpevd, chpevd_bv
@@ -68,6 +68,7 @@ program test_chpevd_bv
       call random_number(rval2)
       ap_orig(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.1e0, (rval2 * 2.0e0 - 1.0e0) * 0.1e0)
     end do
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ap_dir_full = (0.0e0, 0.0e0)
     do idir = 1, ndir

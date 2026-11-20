@@ -1,5 +1,6 @@
 ! Vector forward test for SSPGV_DV: eigenvalue derivatives vs central FD (single).
 program test_sspgv_dv
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspgv, sspgv_dv
 
@@ -27,6 +28,7 @@ program test_sspgv_dv
   seed_array = 42
   call random_seed(put=seed_array)
   call init_packed_pair(ap_orig, bp_orig, apd, bpd, n, npack, ndir)
+  call make_well_separated_packed_sp(ap_orig, n, uplo)
 
   ap = ap_orig
   bp = bp_orig
