@@ -67,6 +67,8 @@ program test_dsygvx_dv
   b_orig = b
   ad_dir = ad
   bd_dir = bd
+  a = a_orig
+  b = b_orig
 
   call dsygvx_dv(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, 0.0d0, m, &
     w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)

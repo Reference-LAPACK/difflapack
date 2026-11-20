@@ -26,7 +26,7 @@ SUBROUTINE SSTEVD_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
   INTEGER :: i, j
 
 !     .. Local Arrays ..
-  REAL, DIMENSION(:, :), ALLOCATABLE :: AB, Temp, Fmat, VtTdV, FVtTdV
+  REAL, DIMENSION(:, :), ALLOCATABLE :: AB, Temp, Fmat, VtTdV, FVtTdV, zd_tmp
 
 !     .. External Subroutines ..
   EXTERNAL :: SSTEVD, SGEMM, SGBMV, SHADAMARD
@@ -47,7 +47,7 @@ SUBROUTINE SSTEVD_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
     END DO
   END DO
 
-  ALLOCATE(AB(LDAB, N), Temp(N, N), VtTdV(N, N), FVtTdV(N, N))
+  ALLOCATE(AB(LDAB, N), Temp(N, N), VtTdV(N, N), FVtTdV(N, N), zd_tmp(N, N))
 
   DO idir = 1, ndir
     AB = 0.0e0
@@ -72,9 +72,14 @@ SUBROUTINE SSTEVD_DV(jobz, n, d, dd, e, ed, z, zd, ldz, work, workd, lwork, &
     END DO
 
     CALL SHADAMARD('N', 'N', N, N, 1.0e0, Fmat, N, VtTdV, N, 0.0e0, FVtTdV, N)
-    CALL SGEMM('N', 'N', N, N, N, 1.0e0, Z, LDZ, FVtTdV, N, 0.0e0, zd(idir, 1, 1), LDZ)
+    CALL SGEMM('N', 'N', N, N, N, 1.0e0, Z, LDZ, FVtTdV, N, 0.0e0, zd_tmp, N)
+    DO j = 1, N
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(AB, Temp, Fmat, VtTdV, FVtTdV)
+  DEALLOCATE(AB, Temp, Fmat, VtTdV, FVtTdV, zd_tmp)
 
 END SUBROUTINE SSTEVD_DV

@@ -48,6 +48,7 @@ program test_dsbevx_dv
   ab_orig = ab
   call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
+  ab = ab_orig
 
   call dsbevx_dv(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, vl, vu, il, iu, 0.0d0, m, &
     w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)

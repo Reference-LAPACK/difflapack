@@ -26,7 +26,7 @@ SUBROUTINE SSYEVR_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, &
 
 !     .. Local Arrays ..
   REAL, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  REAL, DIMENSION(:, :), ALLOCATABLE :: vtad, vtadv, fvtadv
+  REAL, DIMENSION(:, :), ALLOCATABLE :: vtad, vtadv, fvtadv, zd_tmp
 
 !     .. External Subroutines ..
   LOGICAL :: LSAME
@@ -91,7 +91,7 @@ SUBROUTINE SSYEVR_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, &
     END DO
   END DO
 
-  ALLOCATE(VtAd(M, N), VtAdV(M, M), FVtAdV(M, M), AD_full(N, N))
+  ALLOCATE(VtAd(M, N), VtAdV(M, M), FVtAdV(M, M), AD_full(N, N), zd_tmp(N, M))
 
   DO idir = 1, ndir
     AD_full = 0.0e0
@@ -119,9 +119,14 @@ SUBROUTINE SSYEVR_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, &
     END DO
 
     CALL SHADAMARD('N', 'N', M, M, 1.0e0, Fmat, M, VtAdV, M, 0.0e0, FVtAdV, M)
-    CALL SGEMM('N', 'N', N, M, M, 1.0e0, Z, LDZ, FVtAdV, M, 0.0e0, zd(idir, 1, 1), LDZ)
+    CALL SGEMM('N', 'N', N, M, M, 1.0e0, Z, LDZ, FVtAdV, M, 0.0e0, zd_tmp, N)
+    DO j = 1, M
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, AD_full, Fmat, VtAd, VtAdV, FVtAdV)
+  DEALLOCATE(ALOCAL, AD_full, Fmat, VtAd, VtAdV, FVtAdV, zd_tmp)
 
 END SUBROUTINE SSYEVR_DV

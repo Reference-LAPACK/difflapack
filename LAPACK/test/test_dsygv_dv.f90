@@ -78,6 +78,8 @@ program test_dsygv_dv
     allocate(work(lwork), workd(ndir, lwork))
     allocate(work_fd(lwork))
 
+    a = a_orig
+    b = b_orig
     call dsygv_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, info, ndir)
     if (info /= 0) then
       write(*,*) 'FAIL: DSYGV_DV returned info = ', info

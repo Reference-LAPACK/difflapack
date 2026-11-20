@@ -21,7 +21,7 @@ SUBROUTINE ZHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
   INTEGER :: i, j, lwmin
 
   COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv
+  COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv, zd_tmp
 
   COMPLEX*16, PARAMETER :: CZERO = (0.0D0, 0.0D0)
   COMPLEX*16, PARAMETER :: CONE = (1.0D0, 0.0D0)
@@ -79,7 +79,7 @@ SUBROUTINE ZHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
     END DO
   END DO
 
-  ALLOCATE(VhAd(M, N), VhAdV(M, M), FVhAdV(M, M), AD_full(N, N))
+  ALLOCATE(VhAd(M, N), VhAdV(M, M), FVhAdV(M, M), AD_full(N, N), zd_tmp(N, M))
 
   DO idir = 1, ndir
     IF (LSAME(UPLO, 'L')) THEN
@@ -106,9 +106,14 @@ SUBROUTINE ZHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
     END DO
 
     CALL ZHADAMARD('N', 'N', M, M, CONE, Fmat, M, VhAdV, M, CZERO, FVhAdV, M)
-    CALL ZGEMM('N', 'N', N, M, M, CONE, V, N, FVhAdV, M, CZERO, zd(idir, 1, 1), LDZ)
+    CALL ZGEMM('N', 'N', N, M, M, CONE, V, N, FVhAdV, M, CZERO, zd_tmp, N)
+    DO j = 1, M
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, V, Fmat, VhAd, VhAdV, FVhAdV, AD_full)
+  DEALLOCATE(ALOCAL, V, Fmat, VhAd, VhAdV, FVhAdV, AD_full, zd_tmp)
 
 END SUBROUTINE ZHEEVX_DV

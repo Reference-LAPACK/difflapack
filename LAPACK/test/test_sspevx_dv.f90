@@ -9,10 +9,10 @@ program test_sspevx_dv
   character :: jobz, range, uplo
   integer :: info, m, idir, i, j, k, seed_array(33), il, iu
   real :: vl, vu, abstol
-  real :: ap(npack), apd(ndir, npack), w(n), z(ldz, n), wd(ndir, n), zd(ndir, ldz, n)
+  real :: ap(npack), apd(npack, ndir), w(n), z(ldz, n), wd(ndir, n), zd(ndir, ldz, n)
   real :: work(lwork), workd(ndir, lwork)
   integer :: iwork(5*n), ifail(n)
-  real :: ap_orig(npack), ap_dir(ndir, npack)
+  real :: ap_orig(npack), ap_dir(npack, ndir)
   real :: ap_plus(npack), ap_minus(npack)
   real :: w_fwd(n), w_bwd(n), z_fwd(ldz, n), z_bwd(ldz, n)
   integer :: iwork_fd(5*n), ifail_fd(n), m_fd, info_fd
@@ -42,14 +42,15 @@ program test_sspevx_dv
   end do
   do idir = 1, ndir
     do k = 1, npack
-      call random_number(apd(idir, k))
-      apd(idir, k) = apd(idir, k) * 2.0e0 - 1.0e0
+      call random_number(apd(k, idir))
+      apd(k, idir) = apd(k, idir) * 2.0e0 - 1.0e0
     end do
   end do
 
   ap_orig = ap
   call make_well_separated_packed_sp(ap_orig, n, uplo)
   ap_dir = apd
+  ap = ap_orig
 
   write(*,'(1x,a)') '========================================'
   write(*,'(1x,a)') 'Testing SSPEVX_DV (vector forward mode)'
@@ -65,17 +66,12 @@ program test_sspevx_dv
     stop 1
   end if
 
-  write(*,'(1x,a)') 'SSPEVX_DV completed successfully'
-  write(*,'(1x,a)') 'Checking derivatives vs central finite differences...'
-  write(*,'(1x,a,es15.8)') 'Step size h = ', 1.0e-4
-  write(*,'(1x,a)') ''
-
   do idir = 1, ndir
     has_large_errors = .false.
     max_err_w = 0.0e0
     max_err_z = 0.0e0
 
-    ap_plus = ap_orig + 1.0e-4 * ap_dir(idir, 1:npack)
+    ap_plus = ap_orig + 1.0e-4 * ap_dir(1:npack, idir)
     call sspevx(jobz, range, uplo, n, ap_plus, vl, vu, il, iu, abstol, m_fd, w_fwd, z_fwd, ldz, &
          work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
@@ -83,7 +79,7 @@ program test_sspevx_dv
       stop 1
     end if
 
-    ap_minus = ap_orig - 1.0e-4 * ap_dir(idir, 1:npack)
+    ap_minus = ap_orig - 1.0e-4 * ap_dir(1:npack, idir)
     call sspevx(jobz, range, uplo, n, ap_minus, vl, vu, il, iu, abstol, m_fd, w_bwd, z_bwd, ldz, &
          work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
@@ -125,18 +121,10 @@ program test_sspevx_dv
     end do
 
     if (has_large_errors) then
-      write(*,*) 'FAIL: Large errors detected in derivatives'
+      write(*,*) 'FAIL: idir=', idir, ' large errors'
       stop 1
     end if
   end do
 
-  write(*,*) 'Maximum relative error (W):', max_err_w
-  write(*,*) 'Maximum relative error (Z):', max_err_z
-  if (has_large_errors) then
-    write(*,*) 'FAIL: Large errors detected in derivatives'
-    stop 1
-  end if
-  write(*,*) 'PASS'
-  write(*,'(1x,a)') 'Test completed successfully'
-  write(*,'(1x,a)') '========================================'
+  write(*,'(1x,a)') 'PASS: SSPEVX_DV agrees with finite differences'
 end program test_sspevx_dv

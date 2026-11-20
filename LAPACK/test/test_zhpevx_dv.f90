@@ -5,12 +5,12 @@ program test_zhpevx_dv
   external :: zhpevx, zhpevx_dv
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
-  double precision, parameter :: h = 1.0d-6, cluster_tol = 5.0d-4, tol_fd = 1.0d1
+  double precision, parameter :: h = 1.0d-6, cluster_tol = 5.0d-4, tol_fd = 1.0d-3
   character :: jobz, range, uplo
   integer :: info, idir, i, j, k, seed_array(33), m
   double precision :: vl, vu, abstol
   integer :: il, iu
-  complex*16 :: ap(np), apd(ndir, np)
+  complex*16 :: ap(np), apd(np, ndir)
   double precision :: w(n), wd(ndir, n)
   complex*16 :: z(ldz, n), zd(ndir, ldz, n)
   complex*16 :: work(2*n), workd(ndir, 2*n)
@@ -53,8 +53,8 @@ program test_zhpevx_dv
         k = k + 1
         call random_number(r1)
         call random_number(r2)
-        apd(idir, k) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0) * 0.001d0
-        if (i == j) apd(idir, k) = dcmplx(dble(apd(idir, k)), 0.0d0)
+        apd(k, idir) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0) * 0.001d0
+        if (i == j) apd(k, idir) = dcmplx(dble(apd(k, idir)), 0.0d0)
       end do
     end do
   end do
@@ -91,8 +91,8 @@ program test_zhpevx_dv
       mingap = min(gapl, gapr)
       if (mingap <= cluster_tol * (1.0d0 + abs(w_ref(i)))) cycle
 
-      ap_plus = ap0 + h * apd(idir, :)
-      ap_minus = ap0 - h * apd(idir, :)
+      ap_plus = ap0 + h * apd(:, idir)
+      ap_minus = ap0 - h * apd(:, idir)
       call zhpevx(jobz, range, uplo, n, ap_plus, vl, vu, il, iu, abstol, m, w_plus, z, ldz, work_fd, rwork_fd, iwork, ifail, info)
       if (info /= 0) cycle
       call zhpevx(jobz, range, uplo, n, ap_minus, vl, vu, il, iu, abstol, m, w_minus, z, ldz, work_fd, rwork_fd, iwork, ifail, info)

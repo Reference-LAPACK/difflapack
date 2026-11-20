@@ -21,7 +21,7 @@ SUBROUTINE SSPEVX_DV(jobz, range, uplo, n, ap, apd, vl, vu, il, iu, &
   INTEGER :: idir, i, j, k
 
   REAL, DIMENSION(:), ALLOCATABLE :: aplocal
-  REAL, DIMENSION(:, :), ALLOCATABLE :: ad_full, fmat, vtad, vtadv, fvtadv
+  REAL, DIMENSION(:, :), ALLOCATABLE :: ad_full, fmat, vtad, vtadv, fvtadv, zd_tmp
 
   LOGICAL :: LSAME
   EXTERNAL :: SSPEVX, SGEMM, SHADAMARD, LSAME
@@ -54,7 +54,7 @@ SUBROUTINE SSPEVX_DV(jobz, range, uplo, n, ap, apd, vl, vu, il, iu, &
     END DO
   END DO
 
-  ALLOCATE(VtAd(M, N), VtAdV(M, M), FVtAdV(M, M), AD_full(N, N))
+  ALLOCATE(VtAd(M, N), VtAdV(M, M), FVtAdV(M, M), AD_full(N, N), zd_tmp(N, M))
 
   DO idir = 1, ndir
     AD_full = 0.0e0
@@ -62,16 +62,16 @@ SUBROUTINE SSPEVX_DV(jobz, range, uplo, n, ap, apd, vl, vu, il, iu, &
     IF (LSAME(UPLO, 'U')) THEN
       DO j = 1, N
         DO i = 1, j
-          AD_full(i, j) = APD(idir, k)
-          AD_full(j, i) = APD(idir, k)
+          AD_full(i, j) = APD(k, idir)
+          AD_full(j, i) = APD(k, idir)
           k = k + 1
         END DO
       END DO
     ELSE
       DO j = 1, N
         DO i = j, N
-          AD_full(i, j) = APD(idir, k)
-          AD_full(j, i) = APD(idir, k)
+          AD_full(i, j) = APD(k, idir)
+          AD_full(j, i) = APD(k, idir)
           k = k + 1
         END DO
       END DO
@@ -85,9 +85,14 @@ SUBROUTINE SSPEVX_DV(jobz, range, uplo, n, ap, apd, vl, vu, il, iu, &
     END DO
 
     CALL SHADAMARD('N', 'N', M, M, 1.0e0, Fmat, M, VtAdV, M, 0.0e0, FVtAdV, M)
-    CALL SGEMM('N', 'N', N, M, M, 1.0e0, Z, LDZ, FVtAdV, M, 0.0e0, zd(idir, 1, 1), LDZ)
+    CALL SGEMM('N', 'N', N, M, M, 1.0e0, Z, LDZ, FVtAdV, M, 0.0e0, zd_tmp, N)
+    DO j = 1, M
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(APLOCAL, Fmat, VtAd, VtAdV, FVtAdV, AD_full)
+  DEALLOCATE(APLOCAL, Fmat, VtAd, VtAdV, FVtAdV, AD_full, zd_tmp)
 
 END SUBROUTINE SSPEVX_DV

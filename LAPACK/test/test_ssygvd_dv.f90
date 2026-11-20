@@ -72,6 +72,8 @@ program test_ssygvd_dv
     b_orig = b
     ad_dir = ad
     bd_dir = bd
+    a = a_orig
+    b = b_orig
 
     call ssygvd_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, iwork, iworkd, liwork, info, ndir)
     if (info /= 0) then

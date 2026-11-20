@@ -44,6 +44,7 @@ program test_ssbevd_dv
   ab_orig = ab
   call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
+  ab = ab_orig
 
   call ssbevd_dv(jobz, uplo, n, kd, ab, abd, ldab, w, wd, z, zd, ldz, work, workd, lwork, iwork, liwork, info, ndir)
   if (info /= 0) then

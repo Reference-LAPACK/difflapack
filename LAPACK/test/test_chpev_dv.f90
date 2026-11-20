@@ -5,10 +5,10 @@ program test_chpev_dv
   external :: chpev, chpev_dv
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
-  real, parameter :: h = 1.0e-5, cluster_tol = 5.0e-4, tol_fd = 1.0e2
+  real, parameter :: h = 1.0e-1, cluster_tol = 5.0e-4, tol_fd = 5.0e-2
   character :: jobz, uplo
   integer :: info, idir, i, j, k, seed_array(33)
-  complex :: ap(np), apd(ndir, np)
+  complex :: ap(np), apd(np, ndir)
   real :: w(n), wd(ndir, n)
   complex :: z(ldz, n), zd(ndir, ldz, n)
   complex :: work(n), workd(ndir, n)
@@ -43,8 +43,8 @@ program test_chpev_dv
         k = k + 1
         call random_number(r1)
         call random_number(r2)
-        apd(idir, k) = cmplx(r1*2.0e0 - 1.0e0, r2*2.0e0 - 1.0e0) * 0.001e0
-        if (i == j) apd(idir, k) = cmplx(real(apd(idir, k)), 0.0e0)
+        apd(k, idir) = cmplx(r1*2.0e0 - 1.0e0, r2*2.0e0 - 1.0e0) * 0.001e0
+        if (i == j) apd(k, idir) = cmplx(real(apd(k, idir)), 0.0e0)
       end do
     end do
   end do
@@ -81,8 +81,8 @@ program test_chpev_dv
       if (mingap <= cluster_tol * (1.0e0 + abs(w_ref(i)))) cycle
       if (abs(wd(idir, i)) < 1.0e-7 * max(1.0e0, abs(w_ref(i)))) cycle
 
-      ap_plus = ap0 + h * apd(idir, :)
-      ap_minus = ap0 - h * apd(idir, :)
+      ap_plus = ap0 + h * apd(:, idir)
+      ap_minus = ap0 - h * apd(:, idir)
       call chpev(jobz, uplo, n, ap_plus, w_plus, z, ldz, work_fd, rwork_fd, info)
       if (info /= 0) cycle
       call chpev(jobz, uplo, n, ap_minus, w_minus, z, ldz, work_fd, rwork_fd, info)

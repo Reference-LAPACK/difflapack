@@ -48,6 +48,7 @@ program test_ssbevx_dv
   ab_orig = ab
   call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   abd_dir = abd
+  ab = ab_orig
 
   call ssbevx_dv(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, vl, vu, il, iu, 0.0e0, m, &
     w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
