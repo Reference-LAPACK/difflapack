@@ -3,7 +3,7 @@ program test_zheev_dv
   external :: zheev, zheev_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
   double precision, parameter :: h = 1.0d-5, tiny_denom = 1.0d-12
-  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d1, tol_fd = 1.0d1
+  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d0, tol_fd = 5.0d-1
   character :: jobz, uplo
   character :: uplo_values(2)
   integer :: uplo_idx

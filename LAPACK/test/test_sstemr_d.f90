@@ -68,7 +68,7 @@ program test_sstemr_d
 
 contains
   subroutine check_derivatives()
-    double precision, parameter :: h = 1.0d-6
+    double precision, parameter :: h = 1.0d-3
     double precision :: err, max_w, max_z, cd, ad
     integer :: ii, jj; logical :: fail
     max_w = 0.0d0; max_z = 0.0d0; fail = .false.

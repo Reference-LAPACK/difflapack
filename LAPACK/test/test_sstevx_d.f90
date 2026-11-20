@@ -49,7 +49,7 @@ program test_sstevx_d
 
 contains
   subroutine check_derivatives()
-    real, parameter :: h = 1.0e-6
+    real, parameter :: h = 1.0e-3
     real :: err, max_w, max_z, cd, ad_val
     integer :: ii, jj; logical :: fail
     max_w = 0.0; max_z = 0.0; fail = .false.

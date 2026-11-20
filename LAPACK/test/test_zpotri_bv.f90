@@ -4,7 +4,7 @@ program test_zpotri_bv
   implicit none
 
   integer, parameter :: n = 5, lda = n, ndir = 3
-  double precision, parameter :: h = 1.0d-3
+  double precision, parameter :: h = 1.0d-5
   double precision, parameter :: fail_tol = 1.5d-1
   character(len=1), parameter :: uplo = 'L'
 

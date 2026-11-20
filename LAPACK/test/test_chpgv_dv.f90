@@ -5,7 +5,7 @@ program test_chpgv_dv
   external :: chpgv, chpgv_dv
   integer, parameter :: n = 4, ldz = n, ndir = 2
   integer, parameter :: npack = n*(n+1)/2
-  real, parameter :: h = 2.5e-4, denom_tol = 1.0e-6, gap_tol = 5.0e-4
+  real, parameter :: h = 1.0e-3, denom_tol = 1.0e-6, gap_tol = 5.0e-4
   real, parameter :: rel_tol = 1.0e-2, fd_floor = 1.0e-5
   integer :: itype
   character :: jobz, uplo

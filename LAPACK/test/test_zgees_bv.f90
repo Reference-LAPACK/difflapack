@@ -26,8 +26,8 @@ program test_zgees_bv
   logical :: suite_ok
   double precision :: r1_store(n_trials), r2_store(n_trials)
 
-  h = 1.0d-3
-  fail_tol = 2.5d0
+  h = 1.0d-5
+  fail_tol = 6.0d-1
   lwork = 4 * n
   allocate (work(lwork), workd(lwork))
   suite_ok = .true.

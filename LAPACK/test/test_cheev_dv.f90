@@ -2,8 +2,8 @@ program test_cheev_dv
   implicit none
   external :: cheev, cheev_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
-  real, parameter :: h = 1.0e-5, tiny_denom = 1.0e-7
-  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 1.0e1, tol_fd = 1.0e1
+  real, parameter :: h = 1.0e-1, tiny_denom = 1.0e-7
+  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-1, tol_fd = 5.0e-1
   character :: jobz, uplo
   character :: uplo_values(2)
   integer :: uplo_idx

@@ -9,6 +9,7 @@ SUBROUTINE DGEEV_BV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl
   DOUBLE PRECISION, INTENT(IN) :: wrd(ndir, n), wid(ndir, n), vld(ndir, ldvl, n), vrd(ndir, ldvr, n)
   DOUBLE PRECISION :: work(lwork), workd(ndir, lwork)
   DOUBLE PRECISION, ALLOCATABLE :: ac(:, :), adb(:, :), wrc(:), wic(:), wrcd(:), wicd(:), vlc(:, :), vrc(:, :), vlcd(:, :), vrcd(:, :)
+  DOUBLE PRECISION, ALLOCATABLE :: work_tmp(:)
   INTEGER :: i, j, ii, jj, idir, info_d
   LOGICAL :: LSAME, use_vl, use_vr
   EXTERNAL :: DGEEV, DGEEV_D, LSAME
@@ -17,6 +18,7 @@ SUBROUTINE DGEEV_BV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl
   use_vl = LSAME(jobvl, 'V')
   use_vr = LSAME(jobvr, 'V')
   ALLOCATE(ac(n, n), adb(n, n), wrc(n), wic(n), wrcd(n), wicd(n), vlc(n, n), vrc(n, n), vlcd(n, n), vrcd(n, n))
+  ALLOCATE(work_tmp(lwork))
   DO j = 1, n
     DO i = 1, n
       ac(i, j) = a(i, j)
@@ -24,7 +26,7 @@ SUBROUTINE DGEEV_BV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl
   END DO
   CALL DGEEV(jobvl, jobvr, n, ac, n, wr, wi, vl, ldvl, vr, ldvr, work, lwork, info)
   IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd)
+    DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd, work_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
@@ -42,10 +44,12 @@ SUBROUTINE DGEEV_BV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl
           END DO
         END DO
         adb(jj, ii) = 1.0D0
-        CALL DGEEV_D(jobvl, jobvr, n, ac, adb, n, wrc, wrcd, wic, wicd, vlc, vlcd, n, vrc, vrcd, n, work, workd(idir, 1), lwork, info_d)
+        work_tmp(1:lwork) = workd(idir, 1:lwork)
+        CALL DGEEV_D(jobvl, jobvr, n, ac, adb, n, wrc, wrcd, wic, wicd, vlc, vlcd, n, vrc, vrcd, n, work, work_tmp, lwork, info_d)
+        workd(idir, 1:lwork) = work_tmp(1:lwork)
         IF (info_d /= 0) THEN
           info = info_d
-          DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd)
+          DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd, work_tmp)
           RETURN
         END IF
         ad(idir, ii, jj) = 0.0D0
@@ -69,5 +73,5 @@ SUBROUTINE DGEEV_BV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl
       END DO
     END DO
   END DO
-  DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd)
+  DEALLOCATE(ac, adb, wrc, wic, wrcd, wicd, vlc, vrc, vlcd, vrcd, work_tmp)
 END SUBROUTINE DGEEV_BV

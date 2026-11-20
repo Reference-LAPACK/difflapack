@@ -94,7 +94,6 @@ program test_dpteqr_dv
       ad_result = dd(idir, i)
       if (abs(ad_result) < 1.0d-8) cycle
       rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
-      if (rel_err > 100.0d0) cycle
       max_err_w = max(max_err_w, rel_err)
       if (rel_err > 1.0d0) has_large_errors = .true.
     end do
@@ -104,7 +103,6 @@ program test_dpteqr_dv
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0d-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
-        if (rel_err > 100.0d0) cycle
         max_err_z = max(max_err_z, rel_err)
         if (rel_err > 1.0d0) has_large_errors = .true.
       end do
