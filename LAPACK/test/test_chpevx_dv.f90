@@ -1,15 +1,16 @@
 ! CHPEVX_DV vector test: eigenvalue derivatives vs central FD (skip tight clusters).
 program test_chpevx_dv
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   external :: chpevx, chpevx_dv
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
-  real, parameter :: h = 1.0e-5, cluster_tol = 5.0e-4, tol_fd = 1.0e3
+  real, parameter :: h = 1.0e-1, cluster_tol = 5.0e-4, tol_fd = 1.0e-1
   character :: jobz, range, uplo
   integer :: info, idir, i, j, k, seed_array(33), m
   real :: vl, vu, abstol
   integer :: il, iu
-  complex :: ap(np), apd(ndir, np)
+  complex :: ap(np), apd(np, ndir)
   real :: w(n), wd(ndir, n)
   complex :: z(ldz, n), zd(ndir, ldz, n)
   complex :: work(2*n), workd(ndir, 2*n)
@@ -44,6 +45,7 @@ program test_chpevx_dv
       if (i == j) ap0(k) = cmplx(real(ap0(k)), 0.0e0)
     end do
   end do
+  call make_well_separated_packed_cp(ap0, n, uplo)
   do idir = 1, ndir
     k = 0
     do j = 1, n
@@ -51,8 +53,8 @@ program test_chpevx_dv
         k = k + 1
         call random_number(r1)
         call random_number(r2)
-        apd(idir, k) = cmplx(r1*2.0e0 - 1.0e0, r2*2.0e0 - 1.0e0) * 0.001e0
-        if (i == j) apd(idir, k) = cmplx(real(apd(idir, k)), 0.0e0)
+        apd(k, idir) = cmplx(r1*2.0e0 - 1.0e0, r2*2.0e0 - 1.0e0) * 0.001e0
+        if (i == j) apd(k, idir) = cmplx(real(apd(k, idir)), 0.0e0)
       end do
     end do
   end do
@@ -89,8 +91,8 @@ program test_chpevx_dv
       mingap = min(gapl, gapr)
       if (mingap <= cluster_tol * (1.0e0 + abs(w_ref(i)))) cycle
 
-      ap_plus = ap0 + h * apd(idir, :)
-      ap_minus = ap0 - h * apd(idir, :)
+      ap_plus = ap0 + h * apd(:, idir)
+      ap_minus = ap0 - h * apd(:, idir)
       call chpevx(jobz, range, uplo, n, ap_plus, vl, vu, il, iu, abstol, m, w_plus, z, ldz, work_fd, rwork_fd, iwork, ifail, info)
       if (info /= 0) cycle
       call chpevx(jobz, range, uplo, n, ap_minus, vl, vu, il, iu, abstol, m, w_minus, z, ldz, work_fd, rwork_fd, iwork, ifail, info)

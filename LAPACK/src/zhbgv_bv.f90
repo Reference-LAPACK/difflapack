@@ -16,6 +16,8 @@ SUBROUTINE ZHBGV_BV(jobz, uplo, n, ka, kb, ab, abd, ldab, bb, bbd, ldbb, w, wd, 
   EXTERNAL :: ZHBGV, ZHEMM_EIG_GEN_REVERSE_CORE, LSAME
   COMPLEX*16, ALLOCATABLE :: ab_local(:, :), bb_local(:, :), ad_full(:, :), bd_full(:, :)
   INTEGER :: kd, idir, i, j, info_core
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX*16, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   abd(:, :, :) = (0.0D0, 0.0D0)
@@ -44,13 +46,17 @@ SUBROUTINE ZHBGV_BV(jobz, uplo, n, ka, kb, ab, abd, ldab, bb, bbd, ldbb, w, wd, 
   END IF
 
   ALLOCATE(ad_full(n, n), bd_full(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
     ad_full = (0.0D0, 0.0D0)
     bd_full = (0.0D0, 0.0D0)
-    CALL ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, ad_full, n, bd_full, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, ad_full, n, bd_full, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ad_full, bd_full, ab_local, bb_local)
+      DEALLOCATE(ad_full, bd_full, ab_local, bb_local, wd_tmp, zd_tmp)
       RETURN
     END IF
     IF (LSAME(uplo, 'L')) THEN
@@ -69,5 +75,6 @@ SUBROUTINE ZHBGV_BV(jobz, uplo, n, ka, kb, ab, abd, ldab, bb, bbd, ldbb, w, wd, 
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
   DEALLOCATE(ad_full, bd_full, ab_local, bb_local)
 END SUBROUTINE ZHBGV_BV

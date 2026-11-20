@@ -1,4 +1,5 @@
 program test_zgeev_b
+  use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   external :: zgeev, zgeev_b
 
@@ -32,6 +33,7 @@ program test_zgeev_b
       adir(i, j) = dcmplx(lp*2.0d0-1.0d0, lm*2.0d0-1.0d0) * 0.01d0
     end do
   end do
+  call make_well_separated_general_zp(a, lda, n)
 
   vld = (0.0d0, 0.0d0)
   vrd = (0.0d0, 0.0d0)

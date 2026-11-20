@@ -1,5 +1,6 @@
 ! Vector derivative validation for ZHPGVX_DV
 program test_zhpgvx_dv
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpgvx, zhpgvx_dv
   integer, parameter :: n = 4, ldz = n, ndir = 2
@@ -48,6 +49,7 @@ program test_zhpgvx_dv
       if (i == j) bp(k) = bp(k) + (1.5d0, 0.0d0)
     end do
   end do
+  call make_well_separated_packed_zp(ap, n, uplo)
   do idir = 1, ndir
     k = 0
     do j = 1, n

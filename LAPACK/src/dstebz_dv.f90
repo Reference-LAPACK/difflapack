@@ -53,11 +53,15 @@ SUBROUTINE DSTEBZ_DV(range, order, n, vl, vu, il, iu, abstol, d, dd, e, ed, &
 
   block
     DOUBLE PRECISION :: d0(n), e0(max(1, n - 1))
+    DOUBLE PRECISION :: dd_tmp(n), ed_tmp(max(1, n-1)), wd_tmp(n), workd_tmp(4*n)
     d0(1:n) = d(1:n)
     IF (n > 1) e0(1:n-1) = e(1:n-1)
     DO idir = 1, ndir
       d(1:n) = d0
       IF (n > 1) e(1:n-1) = e0
+      dd_tmp(1:n) = dd(idir, 1:n)
+      IF (n > 1) ed_tmp(1:n-1) = ed(idir, 1:n-1)
+      workd_tmp(1:4*n) = workd(idir, 1:4*n)
       CALL DSTEBZ_D(range, &
 &       order, &
 &       n, &
@@ -67,19 +71,20 @@ SUBROUTINE DSTEBZ_DV(range, order, n, vl, vu, il, iu, abstol, d, dd, e, ed, &
 &       iu, &
 &       abstol, &
 &       d, &
-&       dd(idir, 1), &
+&       dd_tmp, &
 &       e, &
-&       ed(idir, 1), &
+&       ed_tmp, &
 &       m, &
 &       nsplit, &
 &       w, &
-&       wd(idir, 1), &
+&       wd_tmp, &
 &       iblock, &
 &       isplit, &
 &       work, &
-&       workd(idir, 1), &
+&       workd_tmp, &
 &       iwork, &
 &       info)
+      wd(idir, 1:n) = wd_tmp(1:n)
     END DO
   end block
 

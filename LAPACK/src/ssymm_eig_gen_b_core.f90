@@ -13,7 +13,7 @@ SUBROUTINE SSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
   EXTERNAL :: LSAME
 
   REAL, ALLOCATABLE :: abar(:, :), bbar(:, :)
-  REAL :: eps_scale, denom, beta
+  REAL :: eps_scale, denom, beta, gamma
   INTEGER :: i, j, k, l
 
   info = 0
@@ -55,6 +55,19 @@ SUBROUTINE SSYMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
           abar(k, l) = abar(k, l) + beta * z(k, j) * z(l, i)
           bbar(k, l) = bbar(k, l) - beta * w(j) * z(k, j) * z(l, i)
         END DO
+      END DO
+    END DO
+  END DO
+
+  DO i = 1, n
+    gamma = 0.0E0
+    DO k = 1, n
+      gamma = gamma + zd(k, i) * z(k, i)
+    END DO
+    gamma = -0.5E0 * gamma
+    DO k = 1, n
+      DO l = 1, n
+        bbar(k, l) = bbar(k, l) + gamma * z(k, i) * z(l, i)
       END DO
     END DO
   END DO

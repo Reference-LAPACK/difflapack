@@ -1,5 +1,6 @@
 ! Test program for CGEES using CGEES_D
 program test_cgees_d
+  use test_precheck_common, only: make_well_separated_general_cp
   implicit none
   
   integer, parameter :: n = 4
@@ -44,6 +45,7 @@ program test_cgees_d
       ad_orig(i,j) = cmplx(rval1*2-1, rval2*2-1)
     end do
   end do
+  call make_well_separated_general_cp(a_orig, lda, n)
   
   a = a_orig
   ad = ad_orig

@@ -1,6 +1,6 @@
 ! DSPGVD reverse_vector: strict (n_trials, n_checked, RNG sync); packed generalized DC; no STOP.
 program test_dspgvd_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_packed_dp
   implicit none
 
   external :: dspgvd, dspgvd_bv
@@ -69,7 +69,7 @@ program test_dspgvd_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
-            bp_orig(k) = dble(n + 3) + dble(i)
+            bp_orig(k) = dble(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
@@ -83,7 +83,7 @@ program test_dspgvd_bv
           call random_number(ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
-            bp_orig(k) = dble(n + 3) + dble(i)
+            bp_orig(k) = dble(n + 3)
           else
             call random_number(bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
@@ -92,6 +92,7 @@ program test_dspgvd_bv
         end do
       end do
     end if
+    call make_well_separated_packed_dp(ap_orig, n, uplo)
 
     ap = ap_orig
     bp = bp_orig
@@ -221,7 +222,7 @@ program test_dspgvd_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

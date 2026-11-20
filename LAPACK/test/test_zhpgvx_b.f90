@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for ZHPGVX (generalized Hermitian packed expert driver), ITYPE=1, RANGE='A', JOBZ='V'.
 program test_zhpgvx_b
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
 
   external :: zhpgvx, zhpgvx_b
@@ -114,6 +115,7 @@ program test_zhpgvx_b
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_zp(ap_orig, n, uplo)
       end do
     end if
 

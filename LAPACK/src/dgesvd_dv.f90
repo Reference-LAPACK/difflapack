@@ -18,7 +18,7 @@ SUBROUTINE DGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
   INTEGER :: i, j, idir, k, lwopt, info_sv
   DOUBLE PRECISION :: den, eps_sep, smax2
   DOUBLE PRECISION, ALLOCATABLE :: acopy(:, :), v(:, :), tmp_kn(:, :), g(:, :), omegau(:, :), omegav(:, :)
-  DOUBLE PRECISION, ALLOCATABLE :: ad_dir(:, :)
+  DOUBLE PRECISION, ALLOCATABLE :: ad_dir(:, :), du_tmp(:, :), dvt_tmp(:, :)
   LOGICAL :: lsame
   EXTERNAL :: DGESVD, DGEMM, DLACPY, LSAME
 
@@ -92,7 +92,7 @@ SUBROUTINE DGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
   eps_sep = max(1.0d-14 * smax2, 1.0d-200)
 
   DO idir = 1, ndir
-    ALLOCATE(ad_dir(lda, n))
+    ALLOCATE(ad_dir(lda, n), du_tmp(ldu, k), dvt_tmp(ldvt, n))
     DO j = 1, n
       DO i = 1, m
         ad_dir(i, j) = ad(idir, i, j)
@@ -114,7 +114,7 @@ SUBROUTINE DGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
         den = s(i) * s(i) - s(j) * s(j)
         IF (ABS(den) <= eps_sep) THEN
           info = 2
-          DEALLOCATE(v, tmp_kn, g, omegau, omegav)
+          DEALLOCATE(v, tmp_kn, g, omegau, omegav, du_tmp, dvt_tmp)
           RETURN
         END IF
         omegau(i, j) = (s(j) * g(i, j) + s(i) * g(j, i)) / den
@@ -122,8 +122,19 @@ SUBROUTINE DGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
       END DO
     END DO
 
-    CALL DGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du(idir, 1, 1), ldu)
-    CALL DGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt(idir, 1, 1), ldvt)
+    CALL DGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du_tmp, ldu)
+    CALL DGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt_tmp, ldvt)
+    DO j = 1, k
+      DO i = 1, m
+        du(idir, i, j) = du_tmp(i, j)
+      END DO
+    END DO
+    DO j = 1, n
+      DO i = 1, k
+        dvt(idir, i, j) = dvt_tmp(i, j)
+      END DO
+    END DO
+    DEALLOCATE(du_tmp, dvt_tmp)
   END DO
 
   DEALLOCATE(v, tmp_kn, g, omegau, omegav)

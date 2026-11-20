@@ -1,6 +1,7 @@
 ! ZGEEVX reverse_vector: strict coverage (all well-separated eigenvalues, multiple cotangent draws, ndir tangents;
 ! eigengap guard; reordered FD eigenvalues; SKIP on adjoint/FD mismatch or n_checked==0).
 program test_zgeevx_bv
+  use test_precheck_common, only: make_well_separated_general_zp
   use test_forward_setup_common, only: test_forward_rng_init_default
   use test_ggev_reverse_common, only: ggev_precheck_tiny_eigengap_complex_dp
   implicit none
@@ -40,6 +41,7 @@ program test_zgeevx_bv
       a_orig(i, j) = dcmplx(2.0d0 * r1 - 1.0d0, 2.0d0 * r2 - 1.0d0)
     end do
   end do
+  call make_well_separated_general_zp(a_orig, lda, n)
   a = a_orig
   do idir_loop = 1, ndir
     do j = 1, n

@@ -1,4 +1,5 @@
 program test_ssbgv_b
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
 
   external :: ssbgv, ssbgv_b
@@ -64,6 +65,7 @@ program test_ssbgv_b
             bb_dir(kd+1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
           end if
         end do
+        call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
       end do
     end if
 

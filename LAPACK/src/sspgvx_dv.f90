@@ -127,9 +127,9 @@ SUBROUTINE SSPGVX_DV(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, 
     IF (LSAME(uplo, 'U')) THEN
       DO j = 1, n
         DO irow = 1, j
-          ad_full(irow, j) = apd(idir, kk)
+          ad_full(irow, j) = apd(kk, idir)
           ad_full(j, irow) = ad_full(irow, j)
-          bd_full(irow, j) = bpd(idir, kk)
+          bd_full(irow, j) = bpd(kk, idir)
           bd_full(j, irow) = bd_full(irow, j)
           kk = kk + 1
         END DO
@@ -137,9 +137,9 @@ SUBROUTINE SSPGVX_DV(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, 
     ELSE
       DO j = 1, n
         DO irow = j, n
-          ad_full(irow, j) = apd(idir, kk)
+          ad_full(irow, j) = apd(kk, idir)
           ad_full(j, irow) = ad_full(irow, j)
-          bd_full(irow, j) = bpd(idir, kk)
+          bd_full(irow, j) = bpd(kk, idir)
           bd_full(j, irow) = bd_full(irow, j)
           kk = kk + 1
         END DO

@@ -21,7 +21,7 @@ SUBROUTINE CHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
   INTEGER :: i, j, lwmin
 
   COMPLEX, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv
+  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv, zd_tmp
 
   COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
   COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
@@ -77,7 +77,7 @@ SUBROUTINE CHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
     END DO
   END DO
 
-  ALLOCATE(VhAd(M, N), VhAdV(M, M), FVhAdV(M, M), AD_full(N, N))
+  ALLOCATE(VhAd(M, N), VhAdV(M, M), FVhAdV(M, M), AD_full(N, N), zd_tmp(N, M))
 
   DO idir = 1, ndir
     IF (LSAME(UPLO, 'L')) THEN
@@ -104,9 +104,14 @@ SUBROUTINE CHEEVX_DV(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m
     END DO
 
     CALL CHADAMARD('N', 'N', M, M, CONE, Fmat, M, VhAdV, M, CZERO, FVhAdV, M)
-    CALL CGEMM('N', 'N', N, M, M, CONE, V, N, FVhAdV, M, CZERO, zd(idir, 1, 1), LDZ)
+    CALL CGEMM('N', 'N', N, M, M, CONE, V, N, FVhAdV, M, CZERO, zd_tmp, N)
+    DO j = 1, M
+      DO i = 1, N
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, V, Fmat, VhAd, VhAdV, FVhAdV, AD_full)
+  DEALLOCATE(ALOCAL, V, Fmat, VhAd, VhAdV, FVhAdV, AD_full, zd_tmp)
 
 END SUBROUTINE CHEEVX_DV

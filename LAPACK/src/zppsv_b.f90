@@ -30,7 +30,11 @@ SUBROUTINE ZPPSV_B(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
         DO ir = 1, nrhs
           adb(k) = adb(k) + bdb(i, ir)*DCONJG(b(j, ir)) + DCONJG(bdb(j, ir))*b(i, ir)
         END DO
-        adb(k) = -0.5d0*adb(k)
+        IF (i == j) THEN
+          adb(k) = -0.5d0*adb(k)
+        ELSE
+          adb(k) = -adb(k)
+        END IF
       END DO
     END DO
   ELSE
@@ -41,7 +45,11 @@ SUBROUTINE ZPPSV_B(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
         DO ir = 1, nrhs
           adb(k) = adb(k) + bdb(i, ir)*DCONJG(b(j, ir)) + DCONJG(bdb(j, ir))*b(i, ir)
         END DO
-        adb(k) = -0.5d0*adb(k)
+        IF (i == j) THEN
+          adb(k) = -0.5d0*adb(k)
+        ELSE
+          adb(k) = -adb(k)
+        END IF
       END DO
     END DO
   END IF

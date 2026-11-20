@@ -2,6 +2,7 @@
 ! DSTERF computes eigenvalues only (no eigenvectors)
 
 program test_dsterf_d
+  use test_precheck_common, only: make_well_separated_tridiag_dp
   implicit none
   
   external :: dsterf, dsterf_d
@@ -34,6 +35,7 @@ program test_dsterf_d
     call random_number(e_orig(i))
     e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
   end do
+  call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   
   ! Initialize random perturbation direction
   do i = 1, n

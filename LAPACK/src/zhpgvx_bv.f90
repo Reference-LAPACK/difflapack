@@ -10,7 +10,7 @@ SUBROUTINE ZHPGVX_BV(itype, jobz, range, uplo, n, ap, apbar, bp, bpbar, vl, vu, 
   INTEGER, INTENT(OUT) :: m, info
 
   COMPLEX*16, INTENT(IN) :: ap(*), bp(*)
-  COMPLEX*16, INTENT(OUT) :: apbar(n * (n + 1) / 2, ndir), bpbar(n * (n + 1) / 2, ndir)
+  COMPLEX*16, INTENT(OUT) :: apbar(ndir, n * (n + 1) / 2), bpbar(ndir, n * (n + 1) / 2)
 
   DOUBLE PRECISION, INTENT(OUT) :: w(*)
   DOUBLE PRECISION, INTENT(IN) :: wd(ndir, n)
@@ -27,6 +27,8 @@ SUBROUTINE ZHPGVX_BV(itype, jobz, range, uplo, n, ap, apbar, bp, bpbar, vl, vu, 
   INTEGER :: np, idir, k, info_core, i, j
   COMPLEX*16, ALLOCATABLE :: ap_local(:), bp_local(:)
   COMPLEX*16, ALLOCATABLE :: ad_full(:, :), bd_full(:, :)
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  COMPLEX*16, ALLOCATABLE :: zd_tmp(:, :)
 
   info = 0
   m = 0
@@ -66,13 +68,17 @@ SUBROUTINE ZHPGVX_BV(itype, jobz, range, uplo, n, ap, apbar, bp, bpbar, vl, vu, 
   END IF
 
   ALLOCATE(ad_full(n, n), bd_full(n, n))
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(ldz, n))
   DO idir = 1, ndir
     ad_full = (0.0D0, 0.0D0)
     bd_full = (0.0D0, 0.0D0)
-    CALL ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd(idir, 1), z, zd(idir, 1, 1), ldz, ad_full, n, bd_full, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:ldz, 1:n) = zd(idir, 1:ldz, 1:n)
+    CALL ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd_tmp, z, zd_tmp, ldz, ad_full, n, bd_full, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(ap_local, bp_local, ad_full, bd_full)
+      DEALLOCATE(ap_local, bp_local, ad_full, bd_full, wd_tmp, zd_tmp)
       RETURN
     END IF
 
@@ -95,6 +101,7 @@ SUBROUTINE ZHPGVX_BV(itype, jobz, range, uplo, n, ap, apbar, bp, bpbar, vl, vu, 
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
 
   DEALLOCATE(ap_local, bp_local, ad_full, bd_full)
 END SUBROUTINE ZHPGVX_BV

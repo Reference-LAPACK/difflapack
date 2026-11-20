@@ -1,6 +1,6 @@
 ! CHPEVX reverse_vector: strict (n_trials, n_checked, RNG sync), RANGE=A, JOBZ=V; no STOP.
 program test_chpevx_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_cp
   implicit none
 
   external :: chpevx, chpevx_bv
@@ -80,6 +80,7 @@ program test_chpevx_bv
       call random_number(rval2)
       ap_orig(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.1e0, (rval2 * 2.0e0 - 1.0e0) * 0.1e0)
     end do
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ap_dir_full = (0.0e0, 0.0e0)
     do idir = 1, ndir
@@ -214,7 +215,7 @@ program test_chpevx_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

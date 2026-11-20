@@ -1,6 +1,6 @@
 ! ZHEEVR reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync); no STOP.
 program test_zheevr_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_herm_zp
   implicit none
 
   external :: zheevr, zheevr_bv
@@ -122,6 +122,7 @@ program test_zheevr_bv
     end if
 
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
 
     a = a_orig
     call zheevr(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w_orig, z_orig, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
@@ -232,7 +233,7 @@ program test_zheevr_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

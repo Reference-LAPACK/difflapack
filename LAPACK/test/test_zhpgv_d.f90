@@ -1,6 +1,7 @@
 ! Test program for ZHPGV using ZHPGV_D
 ! Packed generalized eigenvalue problem
 program test_zhpgv_d
+  use test_precheck_common, only: make_well_separated_packed_zp
   use test_forward_setup_common, only: test_forward_rng_init_default
   implicit none
   
@@ -76,7 +77,8 @@ program test_zhpgv_d
       k = k + 1
     end do
   end do
-  
+  call make_well_separated_packed_zp(ap_orig, n, 'L')
+
   ! Call derivative routine
   ap = ap_orig
   bp = bp_orig

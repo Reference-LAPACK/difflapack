@@ -237,7 +237,6 @@ program test_dsyev_dv
           ad_result = ad(idir, i, j)
           if (abs(ad_result) < 1.0d-6) cycle
           rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
-          if (rel_err > 100.0d0) cycle
           max_err_z = max(max_err_z, rel_err)
           if (rel_err > 1.0d-4) has_large_errors = .true.
         end do

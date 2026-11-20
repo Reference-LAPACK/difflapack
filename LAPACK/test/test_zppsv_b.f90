@@ -9,7 +9,10 @@ program test_zppsv_b
   integer, parameter :: npack = n * (n + 1) / 2
   double precision, parameter :: h = 1.0d-6
   double precision, parameter :: fail_tol = 7.0d-3
-  character(len=1), parameter :: uplo = 'L'
+  character(len=1) :: uplo
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
+  double complex :: ap_temp(n*(n+1)/2)
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try
@@ -31,99 +34,128 @@ program test_zppsv_b
   double precision :: abs_error, abs_reference, relative_error
   logical :: has_large_errors
 
-  strict_ok = .false.
-  do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
 
-    kk = 0
-    do j = 1, n
-      do i = j, n
-        kk = kk + 1
-        if (i == j) then
-          call random_number(rr)
-          ap_orig(kk) = cmplx(5.0d0 * dble(n) + rr, 0.0d0, 8)
-        else
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
+
+      kk = 0
+      do j = 1, n
+        do i = j, n
+          kk = kk + 1
+          if (i == j) then
+            call random_number(rr)
+            ap_orig(kk) = cmplx(5.0d0 * dble(n) + rr, 0.0d0, 8)
+          else
+            call random_number(rr); call random_number(ri)
+            ap_orig(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
+          end if
+        end do
+      end do
+
+      kk = 0
+      do j = 1, n
+        do i = j, n
+          kk = kk + 1
           call random_number(rr); call random_number(ri)
-          ap_orig(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
-        end if
+          if (i == j) then
+            ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
+          else
+            ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+          end if
+        end do
       end do
-    end do
+      ! Convert ap_dir from L to U format if needed
+      if (uplo == 'U') then
+        ap_temp = ap_dir
+        ap_dir = (0.0d0,0.0d0)
+        do j = 1, n
+          do i = 1, j
+            ap_dir(i + j*(j-1)/2) = conjg(ap_temp(j + (2*n-i)*(i-1)/2))
+          end do
+        end do
+      end if
 
-    kk = 0
-    do j = 1, n
-      do i = j, n
-        kk = kk + 1
-        call random_number(rr); call random_number(ri)
-        if (i == j) then
-          ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
-        else
-          ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
-        end if
+      do j = 1, nrhs
+        do i = 1, n
+          call random_number(rr); call random_number(ri)
+          b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call random_number(rr); call random_number(ri)
+          b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call random_number(rr); call random_number(ri)
+          x_bar(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        end do
       end do
-    end do
 
+    ! Convert packed storage from L to U format if needed
+    if (uplo == 'U') then
+      ap_temp = ap_orig
+      ap_orig = (0.0d0,0.0d0)
+      do j = 1, n
+        do i = 1, j
+          ap_orig(i + j*(j-1)/2) = conjg(ap_temp(j + (2*n-i)*(i-1)/2))
+        end do
+      end do
+    end if
+
+      strict_ok = lapack_strict_check_zppsv(uplo, n, ap_orig)
+      if (strict_ok) exit
+    end do
+    if (.not. strict_ok) stop 1
+
+    ap = ap_orig
+    b = b_orig
+    call zppsv(uplo, n, nrhs, ap, b, ldb, info)
+    if (info /= 0) stop 0
+
+    bdb = x_bar
+    call zppsv_b(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
+    if (info /= 0) stop 0
+
+    vjp_ad = 0.0d0
+    do kk = 1, npack
+      vjp_ad = vjp_ad + dble(real(dconjg(adb(kk)) * ap_dir(kk)))
+    end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-        call random_number(rr); call random_number(ri)
-        x_bar(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        vjp_ad = vjp_ad + dble(real(dconjg(bdb(i, j)) * b_dir(i, j)))
       end do
     end do
 
-    strict_ok = lapack_strict_check_zppsv(uplo, n, ap_orig)
-    if (strict_ok) exit
-  end do
-  if (.not. strict_ok) stop 1
-
-  ap = ap_orig
-  b = b_orig
-  call zppsv(uplo, n, nrhs, ap, b, ldb, info)
-  if (info /= 0) stop 0
-
-  bdb = x_bar
-  call zppsv_b(uplo, n, nrhs, ap, adb, b, bdb, ldb, info)
-  if (info /= 0) stop 0
-
-  vjp_ad = 0.0d0
-  do kk = 1, npack
-    vjp_ad = vjp_ad + dble(real(dconjg(adb(kk)) * ap_dir(kk)))
-  end do
-  do j = 1, nrhs
-    do i = 1, n
-      vjp_ad = vjp_ad + dble(real(dconjg(bdb(i, j)) * b_dir(i, j)))
+    ap_plus = ap_orig + h * ap_dir
+    b_plus = b_orig + h * b_dir
+    call zppsv(uplo, n, nrhs, ap_plus, b_plus, ldb, info_fd)
+    if (info_fd /= 0) stop 0
+    j_plus = 0.0d0
+    do j = 1, nrhs
+      do i = 1, n
+        j_plus = j_plus + dble(real(dconjg(b_plus(i, j)) * x_bar(i, j)))
+      end do
     end do
-  end do
 
-  ap_plus = ap_orig + h * ap_dir
-  b_plus = b_orig + h * b_dir
-  call zppsv(uplo, n, nrhs, ap_plus, b_plus, ldb, info_fd)
-  if (info_fd /= 0) stop 0
-  j_plus = 0.0d0
-  do j = 1, nrhs
-    do i = 1, n
-      j_plus = j_plus + dble(real(dconjg(b_plus(i, j)) * x_bar(i, j)))
+    ap_minus = ap_orig - h * ap_dir
+    b_minus = b_orig - h * b_dir
+    call zppsv(uplo, n, nrhs, ap_minus, b_minus, ldb, info_fd)
+    if (info_fd /= 0) stop 0
+    j_minus = 0.0d0
+    do j = 1, nrhs
+      do i = 1, n
+        j_minus = j_minus + dble(real(dconjg(b_minus(i, j)) * x_bar(i, j)))
+      end do
     end do
-  end do
 
-  ap_minus = ap_orig - h * ap_dir
-  b_minus = b_orig - h * b_dir
-  call zppsv(uplo, n, nrhs, ap_minus, b_minus, ldb, info_fd)
-  if (info_fd /= 0) stop 0
-  j_minus = 0.0d0
-  do j = 1, nrhs
-    do i = 1, n
-      j_minus = j_minus + dble(real(dconjg(b_minus(i, j)) * x_bar(i, j)))
-    end do
-  end do
+    vjp_fd = (j_plus - j_minus) / (2.0d0 * h)
+    abs_error = abs(vjp_fd - vjp_ad)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
+    relative_error = abs_error / abs_reference
+    has_large_errors = relative_error > fail_tol
+    if (has_large_errors) stop 1
+  end do  ! uplo loop
 
-  vjp_fd = (j_plus - j_minus) / (2.0d0 * h)
-  abs_error = abs(vjp_fd - vjp_ad)
-  abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
-  relative_error = abs_error / abs_reference
-  has_large_errors = relative_error > fail_tol
-  if (has_large_errors) stop 1
 end program test_zppsv_b

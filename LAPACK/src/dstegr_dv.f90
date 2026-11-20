@@ -73,7 +73,7 @@ SUBROUTINE DSTEGR_DV(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, abstol, &
       CALL DLACPY('A', ldz, n, z_save, ldz, z, ldz)
     END IF
     CALL DSTEGR_D(jobz, range, n, d, dd_tmp, e, ed_tmp, vl, vu, il, iu, abstol, &
-         m, w, wd_tmp, z, zd_tmp, ldz, isuppz, work, workd(idir, 1), lwork, &
+         m, w, wd_tmp, z, zd_tmp, ldz, isuppz, work, workd(1, idir), lwork, &
          iwork, liwork, info)
     IF (info /= 0 .OR. m == 0) THEN
       IF (ALLOCATED(z_save)) DEALLOCATE(z_save)

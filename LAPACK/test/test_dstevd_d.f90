@@ -1,6 +1,7 @@
 ! Test program for DSTEVD using DSTEVD_D for derivatives
 
 program test_dstevd_d
+  use test_precheck_common, only: make_well_separated_tridiag_dp
   implicit none
   
   external :: dstevd, dstevd_d
@@ -52,6 +53,7 @@ program test_dstevd_d
     call random_number(e_orig(i))
     e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
   end do
+  call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   
   do i = 1, n
     call random_number(dd_orig(i))

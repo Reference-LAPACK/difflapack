@@ -1,6 +1,7 @@
 ! Test program for DSBEVX using DSBEVX_D for derivatives
 
 program test_dsbevx_d
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbevx, dsbevx_d
   
@@ -30,6 +31,7 @@ program test_dsbevx_d
     call random_number(ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0d0 - 1.0d0
     call random_number(abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0d0 - 1.0d0
   end do; end do
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   
   write(*,*) '========================================'; write(*,*) 'Testing DSBEVX with DSBEVX_D'
   

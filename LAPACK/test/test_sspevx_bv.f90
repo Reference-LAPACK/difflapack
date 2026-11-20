@@ -1,6 +1,6 @@
 ! SSPEVX reverse_vector: strict (n_trials, n_checked, RNG sync), RANGE=A, JOBZ=V; no STOP.
 program test_sspevx_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_sp
   implicit none
 
   external :: sspevx, sspevx_bv
@@ -69,6 +69,7 @@ program test_sspevx_bv
       call random_number(ap_orig(k))
       ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
     end do
+    call make_well_separated_packed_sp(ap_orig, n, uplo)
 
     ap_dir_full = 0.0e0
     do idir = 1, ndir
@@ -189,7 +190,7 @@ program test_sspevx_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

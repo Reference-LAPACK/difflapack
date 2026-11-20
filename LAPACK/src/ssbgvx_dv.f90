@@ -19,18 +19,28 @@ SUBROUTINE SSBGVX_DV(itype, jobz, range, uplo, n, kd, ab, abd, ldab, bb, bbd, ld
 
   INTEGER :: idir, i, j
   REAL, ALLOCATABLE :: ab_base(:, :), bb_base(:, :)
+  REAL, ALLOCATABLE :: abd_tmp(:, :), bbd_tmp(:, :)
   REAL :: wd_tmp(n)
   REAL, ALLOCATABLE :: zd_tmp(:, :)
   EXTERNAL :: SSBGVX_D, SLACPY
 
   ALLOCATE(ab_base(ldab, n), bb_base(ldbb, n))
+  ALLOCATE(abd_tmp(ldab, n), bbd_tmp(ldbb, n))
   CALL SLACPY('A', ldab, n, ab, ldab, ab_base, ldab)
   CALL SLACPY('A', ldbb, n, bb, ldbb, bb_base, ldbb)
   ALLOCATE(zd_tmp(ldz, n))
   IF (LWORK == -1 .OR. LIWORK == -1) THEN
     CALL SLACPY('A', ldab, n, ab_base, ldab, ab, ldab)
     CALL SLACPY('A', ldbb, n, bb_base, ldbb, bb, ldbb)
-    CALL SSBGVX_D(itype, jobz, range, uplo, n, kd, ab, abd(1, 1, 1), ldab, bb, bbd(1, 1, 1), ldbb, &
+    DO j = 1, n
+      DO i = 1, ldab
+        abd_tmp(i, j) = abd(1, i, j)
+      END DO
+      DO i = 1, ldbb
+        bbd_tmp(i, j) = bbd(1, i, j)
+      END DO
+    END DO
+    CALL SSBGVX_D(itype, jobz, range, uplo, n, kd, ab, abd_tmp, ldab, bb, bbd_tmp, ldbb, &
         vl, vu, il, iu, abstol, m, w, wd_tmp, z, zd_tmp, ldz, &
         work, workd(1, 1), lwork, liwork, iwork, iworkd(1, 1), ifail, info)
     wd(1, 1:n) = wd_tmp(1:n)
@@ -38,25 +48,39 @@ SUBROUTINE SSBGVX_DV(itype, jobz, range, uplo, n, kd, ab, abd, ldab, bb, bbd, ld
       DO i = 1, ldz
         zd(1, i, j) = zd_tmp(i, j)
       END DO
+      DO i = 1, ldab
+        abd(1, i, j) = abd_tmp(i, j)
+      END DO
     END DO
-    DEALLOCATE(ab_base, bb_base)
+    DEALLOCATE(ab_base, bb_base, abd_tmp, bbd_tmp)
     DEALLOCATE(zd_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
     CALL SLACPY('A', ldab, n, ab_base, ldab, ab, ldab)
     CALL SLACPY('A', ldbb, n, bb_base, ldbb, bb, ldbb)
-    CALL SSBGVX_D(itype, jobz, range, uplo, n, kd, ab, abd(idir, 1, 1), ldab, bb, bbd(idir, 1, 1), ldbb, &
+    DO j = 1, n
+      DO i = 1, ldab
+        abd_tmp(i, j) = abd(idir, i, j)
+      END DO
+      DO i = 1, ldbb
+        bbd_tmp(i, j) = bbd(idir, i, j)
+      END DO
+    END DO
+    CALL SSBGVX_D(itype, jobz, range, uplo, n, kd, ab, abd_tmp, ldab, bb, bbd_tmp, ldbb, &
         vl, vu, il, iu, abstol, m, w, wd_tmp, z, zd_tmp, ldz, &
-        work, workd(idir, 1), lwork, liwork, iwork, iworkd(idir, 1), ifail, info)
+        work, workd(1, idir), lwork, liwork, iwork, iworkd(1, idir), ifail, info)
     wd(idir, 1:n) = wd_tmp(1:n)
     DO j = 1, n
       DO i = 1, ldz
         zd(idir, i, j) = zd_tmp(i, j)
       END DO
+      DO i = 1, ldab
+        abd(idir, i, j) = abd_tmp(i, j)
+      END DO
     END DO
   END DO
-  DEALLOCATE(ab_base, bb_base)
+  DEALLOCATE(ab_base, bb_base, abd_tmp, bbd_tmp)
   DEALLOCATE(zd_tmp)
 
 END SUBROUTINE SSBGVX_DV

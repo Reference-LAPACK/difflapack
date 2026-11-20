@@ -1,6 +1,6 @@
 ! Test program for ZHEEV reverse mode (adjoint) — Hermitian A, complex storage
 program test_zheev_b
-  use test_precheck_common, only: has_tiny_eigengap_real_dp
+  use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_herm_zp
   implicit none
 
   external :: zheev, zheev_b, zlacpy
@@ -92,6 +92,7 @@ program test_zheev_b
     end if
 
     a_orig = a
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
 
     a = a_orig
     call zheev(jobz, uplo, n, a, lda, w_orig, work, lwork, rwork, info)

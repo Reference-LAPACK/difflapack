@@ -1,6 +1,6 @@
 ! SSBGVX reverse_vector: strict (n_trials, w_b/z_b, n_checked, RNG sync), eigenvalue-only (zd=0), RANGE=A; no STOP.
 program test_ssbgvx_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_banded_sp
   implicit none
 
   external :: ssbgvx, ssbgvx_bv
@@ -73,7 +73,7 @@ program test_ssbgvx_bv
           end do
           if (i == j) then
             call random_number(rval)
-            bb_orig(1, j) = 4.0e0 + real(j) + abs(rval)
+            bb_orig(1, j) = 3.0e0 + abs(rval)
             do idir = 1, ndir
               call random_number(rval)
               bb_dir_full(idir, 1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
@@ -92,7 +92,7 @@ program test_ssbgvx_bv
           end do
           if (i == j) then
             call random_number(rval)
-            bb_orig(kd + 1, j) = 4.0e0 + real(j) + abs(rval)
+            bb_orig(kd + 1, j) = 3.0e0 + abs(rval)
             do idir = 1, ndir
               call random_number(rval)
               bb_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
@@ -101,6 +101,7 @@ program test_ssbgvx_bv
         end do
       end do
     end if
+    call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
 
     ab = ab_orig
     bb = bb_orig
@@ -156,7 +157,7 @@ program test_ssbgvx_bv
       if (n_checked == 0) then
         write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
       else if (max_rel_err > fail_tol) then
-        write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+        write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
       else
         uplo_pass = .true.
         write (*, *) 'PASS UPLO=', uplo

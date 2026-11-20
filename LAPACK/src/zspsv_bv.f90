@@ -46,7 +46,11 @@ SUBROUTINE ZSPSV_BV(uplo, n, npack, nrhs, ap, adb, ipiv, b, bdb, ldb, info, ndir
           DO ir = 1, nrhs
             adb(idir, k) = adb(idir, k) + btmp(i, ir)*DCONJG(b(j, ir)) + btmp(j, ir)*DCONJG(b(i, ir))
           END DO
-          adb(idir, k) = -0.5d0*adb(idir, k)
+          IF (i == j) THEN
+            adb(idir, k) = -0.5d0*adb(idir, k)
+          ELSE
+            adb(idir, k) = -adb(idir, k)
+          END IF
         END DO
       END DO
     ELSE
@@ -57,7 +61,11 @@ SUBROUTINE ZSPSV_BV(uplo, n, npack, nrhs, ap, adb, ipiv, b, bdb, ldb, info, ndir
           DO ir = 1, nrhs
             adb(idir, k) = adb(idir, k) + btmp(i, ir)*DCONJG(b(j, ir)) + btmp(j, ir)*DCONJG(b(i, ir))
           END DO
-          adb(idir, k) = -0.5d0*adb(idir, k)
+          IF (i == j) THEN
+            adb(idir, k) = -0.5d0*adb(idir, k)
+          ELSE
+            adb(idir, k) = -adb(idir, k)
+          END IF
         END DO
       END DO
     END IF

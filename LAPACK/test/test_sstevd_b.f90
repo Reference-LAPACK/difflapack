@@ -27,7 +27,7 @@ program test_sstevd_b
   real :: d_plus(n), d_minus(n)
   real :: e_plus(ne), e_minus(ne)
 
-  real, parameter :: h = 1.0e-5
+  real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd
   real :: dw, dz
   real :: dot_product_val

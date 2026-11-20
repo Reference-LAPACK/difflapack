@@ -25,7 +25,7 @@ SUBROUTINE CHPEV_DV(jobz, uplo, n, ap, apd, w, wd, z, zd, ldz, work, workd, rwor
 !     .. Local Arrays ..
   COMPLEX, DIMENSION(:), ALLOCATABLE :: aplocal
   COMPLEX, DIMENSION(:, :), ALLOCATABLE :: ad_full, fmat
-  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: vhad, vhadv, fvhadv
+  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: vhad, vhadv, fvhadv, zd_tmp
 
 !     .. Parameters ..
   COMPLEX, PARAMETER :: czero = (0.0E0, 0.0E0)
@@ -58,7 +58,7 @@ SUBROUTINE CHPEV_DV(jobz, uplo, n, ap, apd, w, wd, z, zd, ldz, work, workd, rwor
     END DO
   END DO
 
-  ALLOCATE(vhad(n, n), vhadv(n, n), fvhadv(n, n), ad_full(n, n))
+  ALLOCATE(vhad(n, n), vhadv(n, n), fvhadv(n, n), ad_full(n, n), zd_tmp(n, n))
 
   DO idir = 1, ndir
     ad_full = czero
@@ -66,16 +66,16 @@ SUBROUTINE CHPEV_DV(jobz, uplo, n, ap, apd, w, wd, z, zd, ldz, work, workd, rwor
     IF (LSAME(uplo, 'U')) THEN
       DO j = 1, n
         DO i = 1, j
-          ad_full(i, j) = apd(idir, k)
-          ad_full(j, i) = CONJG(apd(idir, k))
+          ad_full(i, j) = apd(k, idir)
+          ad_full(j, i) = CONJG(apd(k, idir))
           k = k + 1
         END DO
       END DO
     ELSE
       DO j = 1, n
         DO i = j, n
-          ad_full(i, j) = apd(idir, k)
-          ad_full(j, i) = CONJG(apd(idir, k))
+          ad_full(i, j) = apd(k, idir)
+          ad_full(j, i) = CONJG(apd(k, idir))
           k = k + 1
         END DO
       END DO
@@ -89,9 +89,14 @@ SUBROUTINE CHPEV_DV(jobz, uplo, n, ap, apd, w, wd, z, zd, ldz, work, workd, rwor
     END DO
 
     CALL CHADAMARD('N', 'N', n, n, cone, fmat, n, vhadv, n, czero, fvhadv, n)
-    CALL CGEMM('N', 'N', n, n, n, cone, z, ldz, fvhadv, n, czero, zd(idir, 1, 1), ldz)
+    CALL CGEMM('N', 'N', n, n, n, cone, z, ldz, fvhadv, n, czero, zd_tmp, n)
+    DO j = 1, n
+      DO i = 1, n
+        zd(idir, i, j) = zd_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(aplocal, fmat, vhad, vhadv, fvhadv, ad_full)
+  DEALLOCATE(aplocal, fmat, vhad, vhadv, fvhadv, ad_full, zd_tmp)
 
 END SUBROUTINE CHPEV_DV

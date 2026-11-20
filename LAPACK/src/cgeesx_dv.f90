@@ -19,11 +19,12 @@ SUBROUTINE CGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs,
 
   INTEGER :: idir, i, j
   COMPLEX, ALLOCATABLE :: a_base(:, :)
-  COMPLEX, ALLOCATABLE :: ad_dir(:, :)
+  COMPLEX, ALLOCATABLE :: ad_dir(:, :), vsd_tmp(:, :)
   COMPLEX :: wd_tmp(n)
   EXTERNAL :: CGEESX_D, CLACPY
 
   ALLOCATE(a_base(lda, n))
+  ALLOCATE(vsd_tmp(ldvs, n))
   CALL CLACPY('A', n, n, a, lda, a_base, lda)
   IF (LWORK == -1) THEN
     CALL CLACPY('A', n, n, a_base, lda, a, lda)
@@ -34,10 +35,15 @@ SUBROUTINE CGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs,
       END DO
     END DO
     CALL CGEESX_D(jobvs, sort, select, sense, n, a, ad_dir, lda, sdim, w, wd_tmp, &
-         vs, vsd(1, 1, 1), ldvs, rconde, rcondv, work, workd(1, 1), lwork, rwork, rworkd(1, 1), bwork, info)
+         vs, vsd_tmp, ldvs, rconde, rcondv, work, workd(1, 1), lwork, rwork, rworkd(1, 1), bwork, info)
     wd(1, 1:n) = wd_tmp(1:n)
+    DO j = 1, n
+      DO i = 1, ldvs
+        vsd(1, i, j) = vsd_tmp(i, j)
+      END DO
+    END DO
     DEALLOCATE(ad_dir)
-    DEALLOCATE(a_base)
+    DEALLOCATE(a_base, vsd_tmp)
     RETURN
   END IF
   DO idir = 1, ndir
@@ -49,10 +55,15 @@ SUBROUTINE CGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs,
       END DO
     END DO
     CALL CGEESX_D(jobvs, sort, select, sense, n, a, ad_dir, lda, sdim, w, wd_tmp, &
-         vs, vsd(idir, 1, 1), ldvs, rconde, rcondv, work, workd(idir, 1), lwork, rwork, rworkd(idir, 1), bwork, info)
+         vs, vsd_tmp, ldvs, rconde, rcondv, work, workd(1, idir), lwork, rwork, rworkd(1, idir), bwork, info)
     wd(idir, 1:n) = wd_tmp(1:n)
+    DO j = 1, n
+      DO i = 1, ldvs
+        vsd(idir, i, j) = vsd_tmp(i, j)
+      END DO
+    END DO
     DEALLOCATE(ad_dir)
   END DO
-  DEALLOCATE(a_base)
+  DEALLOCATE(a_base, vsd_tmp)
 
 END SUBROUTINE CGEESX_DV

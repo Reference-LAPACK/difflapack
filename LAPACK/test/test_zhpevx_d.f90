@@ -2,6 +2,7 @@
 ! Tests Hermitian packed storage eigenvalue decomposition (Bisection)
 
 program test_zhpevx_d
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   
   integer, parameter :: n = 8
@@ -58,6 +59,7 @@ program test_zhpevx_d
       call random_number(rval2)
       ap_orig(k) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
     end do
+    call make_well_separated_packed_zp(ap_orig, n, uplo)
     k = 1
     if (uplo == 'L') then
       do i = 1, n

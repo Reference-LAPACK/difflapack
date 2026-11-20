@@ -13,6 +13,8 @@ SUBROUTINE DSTEBZ_BV(range, order, n, vl, vu, il, iu, abstol, d, e, dd, ed, m, n
   DOUBLE PRECISION, ALLOCATABLE :: z(:, :), zd(:, :, :), ad(:, :), abar(:, :), wstein(:), dw(:), ew(:)
   INTEGER, ALLOCATABLE :: ifail(:), iwork_stein(:)
   INTEGER :: i, j, idir, info_stein, info_core
+  DOUBLE PRECISION, ALLOCATABLE :: wd_tmp(:)
+  DOUBLE PRECISION, ALLOCATABLE :: zd_tmp(:, :)
   EXTERNAL :: DSTEBZ, DSTEIN, DSYMM_EIG_REVERSE_CORE
 
   info = 0
@@ -46,11 +48,15 @@ SUBROUTINE DSTEBZ_BV(range, order, n, vl, vu, il, iu, abstol, d, e, dd, ed, m, n
   END IF
   zd = 0.0D0
 
+  ALLOCATE(wd_tmp(n))
+  ALLOCATE(zd_tmp(n, n))
   DO idir = 1, ndir
-    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd(idir, 1), z, zd(idir, :, :), n, ad, n, info_core)
+    wd_tmp(1:n) = wd(idir, 1:n)
+    zd_tmp(1:n, 1:n) = zd(idir, 1:n, 1:n)
+    CALL DSYMM_EIG_REVERSE_CORE(n, 'L', w, wd_tmp, z, zd_tmp, n, ad, n, info_core)
     IF (info_core /= 0) THEN
       info = info_core
-      DEALLOCATE(z, zd, ad, abar, ifail, iwork_stein, wstein)
+      DEALLOCATE(z, zd, ad, abar, ifail, iwork_stein, wstein, wd_tmp, zd_tmp)
       RETURN
     END IF
     abar = 0.0D0
@@ -73,5 +79,6 @@ SUBROUTINE DSTEBZ_BV(range, order, n, vl, vu, il, iu, abstol, d, e, dd, ed, m, n
       END DO
     END IF
   END DO
+  DEALLOCATE(wd_tmp, zd_tmp)
   DEALLOCATE(z, zd, ad, abar, ifail, iwork_stein, wstein)
 END SUBROUTINE DSTEBZ_BV

@@ -1,5 +1,6 @@
 ! Vector test for ZGEEVX_DV with derivative validation.
 program test_zgeevx_dv
+  use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   external :: zgeevx, zgeevx_dv
   integer, parameter :: n = 4, lda = n, ldvl = n, ldvr = n, ndir = 2
@@ -24,6 +25,7 @@ program test_zgeevx_dv
       a_orig(i,j) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)
     end do
   end do
+  call make_well_separated_general_zp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n

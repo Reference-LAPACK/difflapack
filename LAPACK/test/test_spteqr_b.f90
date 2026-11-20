@@ -9,7 +9,7 @@ program test_spteqr_b
   real :: work(max(1,2*n-2)), workd(max(1,2*n-2))
 
   compz = 'I'
-  h = 1.0e-5
+  h = 1.0e-3
   seed_array = 42
   call random_seed(put=seed_array)
   do i=1,n

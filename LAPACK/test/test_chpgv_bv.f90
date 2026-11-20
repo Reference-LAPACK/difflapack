@@ -1,6 +1,6 @@
 ! CHPGV reverse_vector: eigenvalue-only VJP vs FD (zd=0); strict suite; legacy RNG flush before dirs; no STOP.
 program test_chpgv_bv
-  use test_precheck_common, only: has_tiny_eigengap_real_sp
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_cp
   implicit none
 
   external :: chpgv, chpgv_bv
@@ -35,7 +35,7 @@ program test_chpgv_bv
   integer :: i, j, k
   integer :: seed_array(33)
   real :: rval1, rval2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_reference, rel_err, max_rel_err
   real, parameter :: fail_tol = 4.0e-1
 
@@ -71,7 +71,7 @@ program test_chpgv_bv
             call random_number(rval1)
             ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.5, 0.0)
             call random_number(rval1)
-            bp_orig(k) = cmplx(4.0 + real(i) + abs(rval1), 0.0)
+            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
           else
             call random_number(rval1); call random_number(rval2)
             ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
@@ -88,7 +88,7 @@ program test_chpgv_bv
             call random_number(rval1)
             ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.5, 0.0)
             call random_number(rval1)
-            bp_orig(k) = cmplx(4.0 + real(i) + abs(rval1), 0.0)
+            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
           else
             call random_number(rval1); call random_number(rval2)
             ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
@@ -99,6 +99,7 @@ program test_chpgv_bv
         end do
       end do
     end if
+    call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ap = ap_orig
     bp = bp_orig
@@ -258,7 +259,7 @@ program test_chpgv_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo

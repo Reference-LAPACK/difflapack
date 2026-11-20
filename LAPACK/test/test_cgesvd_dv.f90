@@ -150,7 +150,7 @@ program test_cgesvd_dv
     a_fd = a
     do j = 1, n
       do ii = 1, m
-        a_fd(ii, j) = a(ii, j) + h * ad(ii, j, 1)
+        a_fd(ii, j) = a(ii, j) + h * ad(1, ii, j)
       end do
     end do
     do iw = 1, lwork
@@ -164,7 +164,7 @@ program test_cgesvd_dv
     a_fd = a
     do j = 1, n
       do ii = 1, m
-        a_fd(ii, j) = a(ii, j) - h * ad(ii, j, 1)
+        a_fd(ii, j) = a(ii, j) - h * ad(1, ii, j)
       end do
     end do
     do iw = 1, lwork
@@ -191,7 +191,7 @@ program test_cgesvd_dv
       alp_m = conjg(cm) / cabs(cm)
       cpr = (0.0e0, 0.0e0)
       do ii = 1, m
-        vec_du(ii) = (u_p(ii, jj) * alp_p - u_m(ii, jj) * alp_m) / (2.0e0 * h) - du(ii, jj, 1)
+        vec_du(ii) = (u_p(ii, jj) * alp_p - u_m(ii, jj) * alp_m) / (2.0e0 * h) - du(1, ii, jj)
         cpr = cpr + conjg(u(ii, jj)) * vec_du(ii)
       end do
       do ii = 1, m
@@ -209,7 +209,7 @@ program test_cgesvd_dv
       alp_m = conjg(cm) / cabs(cm)
       cpr = (0.0e0, 0.0e0)
       do ii = 1, n
-        vec_dvt(ii) = (vt_p(jj, ii) * alp_p - vt_m(jj, ii) * alp_m) / (2.0e0 * h) - dvt(jj, ii, 1)
+        vec_dvt(ii) = (vt_p(jj, ii) * alp_p - vt_m(jj, ii) * alp_m) / (2.0e0 * h) - dvt(1, jj, ii)
         cpr = cpr + conjg(vt(jj, ii)) * vec_dvt(ii)
       end do
       do ii = 1, n

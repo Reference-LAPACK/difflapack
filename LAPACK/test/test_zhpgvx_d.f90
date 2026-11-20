@@ -1,6 +1,7 @@
 ! Test program for ZHPGVX using ZHPGVX_D
 ! Packed generalized eigenvalue problem (expert driver)
 program test_zhpgvx_d
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   
   integer, parameter :: n = 4
@@ -90,7 +91,8 @@ program test_zhpgvx_d
       k = k + 1
     end do
   end do
-  
+  call make_well_separated_packed_zp(ap_orig, n, 'L')
+
   ! Call derivative routine
   ap = ap_orig
   bp = bp_orig

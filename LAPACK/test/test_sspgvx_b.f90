@@ -1,4 +1,5 @@
 program test_sspgvx_b
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
 
   external :: sspgvx, sspgvx_b
@@ -92,6 +93,7 @@ program test_sspgvx_b
           end if
           k = k + 1
         end do
+        call make_well_separated_packed_sp(ap_orig, n, uplo)
       end do
     end if
 

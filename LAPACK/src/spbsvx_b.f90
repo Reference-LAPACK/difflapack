@@ -33,7 +33,11 @@ SUBROUTINE SPBSVX_B(UPLO, N, KD, NRHS, AFB, ADB, LDAFB, X, BDB, LDX, LDB, INFO)
         DO K = 1, NRHS
           ADB(KR, J) = ADB(KR, J) + BDB(I, K) * X(J, K) + BDB(J, K) * X(I, K)
         END DO
-        ADB(KR, J) = -0.5E0 * ADB(KR, J)
+        IF (I == J) THEN
+          ADB(KR, J) = -0.5E0 * ADB(KR, J)
+        ELSE
+          ADB(KR, J) = -ADB(KR, J)
+        END IF
       END DO
     END DO
   ELSE
@@ -44,7 +48,11 @@ SUBROUTINE SPBSVX_B(UPLO, N, KD, NRHS, AFB, ADB, LDAFB, X, BDB, LDX, LDB, INFO)
         DO K = 1, NRHS
           ADB(KR, J) = ADB(KR, J) + BDB(I, K) * X(J, K) + BDB(J, K) * X(I, K)
         END DO
-        ADB(KR, J) = -0.5E0 * ADB(KR, J)
+        IF (I == J) THEN
+          ADB(KR, J) = -0.5E0 * ADB(KR, J)
+        ELSE
+          ADB(KR, J) = -ADB(KR, J)
+        END IF
       END DO
     END DO
   END IF

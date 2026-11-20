@@ -1,5 +1,6 @@
 ! Scalar reverse-mode VJP test for ZHBGV (generalized Hermitian banded, non-expert).
 program test_zhbgv_b
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
 
   external :: zhbgv, zhbgv_b
@@ -111,6 +112,7 @@ program test_zhbgv_b
             bb_orig(kd+1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.02d0, (rval2*2.0d0-1.0d0)*0.02d0)
           end if
         end do
+        call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
       end do
     end if
 

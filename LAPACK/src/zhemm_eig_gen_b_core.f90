@@ -14,7 +14,7 @@ SUBROUTINE ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
   EXTERNAL :: LSAME
 
   COMPLEX*16, ALLOCATABLE :: abar(:, :), bbar(:, :)
-  DOUBLE PRECISION :: eps_scale, denom
+  DOUBLE PRECISION :: eps_scale, denom, gamma
   COMPLEX*16 :: beta
   INTEGER :: i, j, k, l
 
@@ -59,6 +59,19 @@ SUBROUTINE ZHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
           abar(k, l) = abar(k, l) + beta * z(k, j) * DCONJG(z(l, i))
           bbar(k, l) = bbar(k, l) - beta * DCMPLX(w(i), 0.0D0) * z(k, j) * DCONJG(z(l, i))
         END DO
+      END DO
+    END DO
+  END DO
+
+  DO i = 1, n
+    gamma = 0.0D0
+    DO k = 1, n
+      gamma = gamma + DBLE(DCONJG(zd(k, i)) * z(k, i))
+    END DO
+    gamma = -0.5D0 * gamma
+    DO k = 1, n
+      DO l = 1, n
+        bbar(k, l) = bbar(k, l) + DCMPLX(gamma, 0.0D0) * z(k, i) * DCONJG(z(l, i))
       END DO
     END DO
   END DO

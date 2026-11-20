@@ -1,6 +1,7 @@
 ! Test program for DSTEMR using DSTEMR_D for derivatives
 
 program test_dstemr_d
+  use test_precheck_common, only: make_well_separated_tridiag_dp
   implicit none
   external :: dstemr, dstemr_d
   
@@ -47,6 +48,7 @@ program test_dstemr_d
     call random_number(e_orig(i)); e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
     call random_number(ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
   end do
+  call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   e_orig(n) = 0.0d0  ! DSTEMR requires E(N) as workspace
   ed_orig(n) = 0.0d0
   

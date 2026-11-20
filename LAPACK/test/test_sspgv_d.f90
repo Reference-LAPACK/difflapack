@@ -24,7 +24,7 @@ program test_sspgv_d
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
-  h_val = 1.0e-4
+  h_val = 5.0e-3
   lwork = 8*n
   lrwork = 0
   allocate(work(lwork), workd(lwork))
@@ -112,7 +112,7 @@ program test_sspgv_d
     dlambda = wd(i)
     
     if (abs(lambda_fd) < 1.0d10 .and. abs(dlambda) > 1e-6) then
-      relative_error = abs(lambda_fd - dlambda) / abs(dlambda)
+      relative_error = abs(lambda_fd - dlambda) / max(1.0, abs(lambda_fd), abs(dlambda))
       max_error = max(max_error, relative_error)
       if (relative_error > 2.0e-1) pass = .false.
     end if

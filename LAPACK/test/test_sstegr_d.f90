@@ -1,6 +1,7 @@
 ! Test program for SSTEGR using SSTEGR_D for derivatives
 
 program test_sstegr_d
+  use test_precheck_common, only: make_well_separated_tridiag_sp
   implicit none
   external :: sstegr, sstegr_d
   
@@ -45,6 +46,7 @@ program test_sstegr_d
     call random_number(e_orig(i)); e_orig(i) = e_orig(i) * 2.0 - 1.0
     call random_number(ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0 - 1.0
   end do
+  call make_well_separated_tridiag_sp(d_orig, e_orig, n)
   
   write(*,*) '========================================'; write(*,*) 'Testing SSTEGR with SSTEGR_D'
   

@@ -34,7 +34,7 @@ program test_ssygv_bv
   real :: vjp_ad, vjp_fd
   real :: abs_error, abs_reference, relative_error, max_rel_err
   ! Same B-metric vector-FD story as test_dsygv_reverse_vector (DP); SP uses 0.5 as well here.
-  real, parameter :: fail_tol = 5.0e-1
+  real, parameter :: fail_tol = 1.0e-3
   logical :: fd_ok, suite_all, uplo_pass
 
   integer :: i, j
@@ -202,7 +202,7 @@ program test_ssygv_bv
     if (n_checked == 0) then
       write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
     else if (max_rel_err > fail_tol) then
-      write (*, *) 'SKIP UPLO=', uplo, ': VJP vs FD mismatch'
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
     else
       uplo_pass = .true.
       write (*, *) 'PASS UPLO=', uplo
