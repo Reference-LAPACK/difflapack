@@ -10,7 +10,7 @@ program test_ctrtrs_bv
   character(len=1) :: uplo, trans, diag
   logical :: strict_ok, suite_ok
   integer :: seed_array(33)
-  real :: rval
+  real :: rr, ri
   complex :: a(lda, n), b(ldb, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: adb_bv(ndir, lda, n), bdb(ndir, ldb, nrhs), adb_ref(ndir, lda, n)
@@ -46,16 +46,18 @@ program test_ctrtrs_bv
               a_orig(i, j) = (0.0e0,0.0e0)
             end do
             do i = j, n
-              call random_number(rval)
-              a_orig(i, j) = (rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)) * 0.3d0
+              call random_number(rr)
+              call random_number(ri)
+              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0)
             end do
             a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              a_orig(i, j) = (rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)) * 0.3d0
+              call random_number(rr)
+              call random_number(ri)
+              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0)
             end do
             do i = j + 1, n
               a_orig(i, j) = (0.0e0,0.0e0)
@@ -66,15 +68,17 @@ program test_ctrtrs_bv
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)
+          call random_number(rr)
+          call random_number(ri)
+          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, j) = rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)
+            call random_number(rr)
+            call random_number(ri)
+            x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
           end do
         end do
       end do
@@ -131,15 +135,17 @@ program test_ctrtrs_bv
               a_dir(i, j) = (0.0e0,0.0e0)
             end do
             do i = j, n
-              call random_number(rval)
-              a_dir(i, j) = rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)
+              call random_number(rr)
+              call random_number(ri)
+              a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
             end do
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              a_dir(i, j) = rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)
+              call random_number(rr)
+              call random_number(ri)
+              a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
             end do
             do i = j + 1, n
               a_dir(i, j) = (0.0e0,0.0e0)
@@ -148,8 +154,9 @@ program test_ctrtrs_bv
         end if
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            b_dir(i, j) = rval * (2.0e0,0.0e0) - (1.0e0,0.0e0)
+            call random_number(rr)
+            call random_number(ri)
+            b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
           end do
         end do
         bdb(idir, :, :) = x_bar(idir, :, :)
@@ -159,38 +166,38 @@ program test_ctrtrs_bv
         if (info /= 0) stop 0
         adb_ref(idir, :, :) = adb_tmp(:, :)
         bdb(idir, :, :) = b_wrk(:, :)
-        vjp_ad = (0.0e0,0.0e0)
+        vjp_ad = 0.0e0
         do j = 1, n
           do i = 1, n
-            vjp_ad = vjp_ad + adb_ref(idir, i, j) * a_dir(i, j)
+            vjp_ad = vjp_ad + real(real(conjg(adb_ref(idir, i, j)) * a_dir(i, j)))
           end do
         end do
         do j = 1, nrhs
           do i = 1, n
-            vjp_ad = vjp_ad + bdb(idir, i, j) * b_dir(i, j)
+            vjp_ad = vjp_ad + real(real(conjg(bdb(idir, i, j)) * b_dir(i, j)))
           end do
         end do
         a_plus = a_orig + h * a_dir
         b_plus = b_orig + h * b_dir
         call ctrtrs(uplo, trans, diag, n, nrhs, a_plus, lda, b_plus, ldb, info_fd)
         if (info_fd /= 0) stop 0
-        j_plus = (0.0e0,0.0e0)
+        j_plus = 0.0e0
         do j = 1, nrhs
           do i = 1, n
-            j_plus = j_plus + b_plus(i, j) * x_bar(idir, i, j)
+            j_plus = j_plus + real(real(conjg(b_plus(i, j)) * x_bar(idir, i, j)))
           end do
         end do
         a_minus = a_orig - h * a_dir
         b_minus = b_orig - h * b_dir
         call ctrtrs(uplo, trans, diag, n, nrhs, a_minus, lda, b_minus, ldb, info_fd)
         if (info_fd /= 0) stop 0
-        j_minus = (0.0e0,0.0e0)
+        j_minus = 0.0e0
         do j = 1, nrhs
           do i = 1, n
-            j_minus = j_minus + b_minus(i, j) * x_bar(idir, i, j)
+            j_minus = j_minus + real(real(conjg(b_minus(i, j)) * x_bar(idir, i, j)))
           end do
         end do
-        vjp_fd = (j_plus - j_minus) / (2.0d0 * h)
+        vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
         abs_error = abs(vjp_fd - vjp_ad)
         abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
         relative_error = abs_error / abs_reference

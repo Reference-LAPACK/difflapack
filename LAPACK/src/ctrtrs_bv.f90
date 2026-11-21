@@ -51,9 +51,9 @@ SUBROUTINE CTRTRS_BV(uplo, trans, diag, n, nrhs, a, adb, lda, b, bdb, ldb, info,
       END DO
     END DO
     IF (trans == 'N' .OR. trans == 'n') THEN
-      CALL CGEMM('N', 'T', n, n, nrhs, (-1.0e0,0.0e0), btmp, ldb, b, ldb, (0.0e0,0.0e0), atmp, lda)
+      CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), btmp, ldb, b, ldb, (0.0e0,0.0e0), atmp, lda)
     ELSE
-      CALL CGEMM('N', 'T', n, n, nrhs, (-1.0e0,0.0e0), b, ldb, btmp, ldb, (0.0e0,0.0e0), atmp, lda)
+      CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), b, ldb, btmp, ldb, (0.0e0,0.0e0), atmp, lda)
     END IF
     DO j = 1, n
       DO i = 1, n

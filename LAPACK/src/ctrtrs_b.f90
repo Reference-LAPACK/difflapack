@@ -37,14 +37,14 @@ SUBROUTINE CTRTRS_B(uplo, trans, diag, n, nrhs, a, adb, lda, b, bdb, ldb, info)
       info = info_rs
       RETURN
     END IF
-    CALL CGEMM('N', 'T', n, n, nrhs, (-1.0e0,0.0e0), bdb, ldb, b, ldb, (0.0e0,0.0e0), adb, lda)
+    CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), bdb, ldb, b, ldb, (0.0e0,0.0e0), adb, lda)
   ELSE
     CALL CTRTRS(uplo, 'N', diag, n, nrhs, a, lda, bdb, ldb, info_rs)
     IF (info_rs /= 0) THEN
       info = info_rs
       RETURN
     END IF
-    CALL CGEMM('N', 'T', n, n, nrhs, (-1.0e0,0.0e0), b, ldb, bdb, ldb, (0.0e0,0.0e0), adb, lda)
+    CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), b, ldb, bdb, ldb, (0.0e0,0.0e0), adb, lda)
   END IF
 
   IF (diag == 'U' .OR. diag == 'u') THEN
