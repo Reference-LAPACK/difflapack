@@ -6,7 +6,7 @@ program test_cgelsd_b
   external :: cgelsd, cgelsd_b
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   integer, parameter :: k = min(m, n)
 
   integer :: info, info_fd, i, j, lwk, rank, rank_fd

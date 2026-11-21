@@ -14,7 +14,7 @@ contains
 
     external :: sgels, sgels_d
 
-    real, parameter :: h = 1.0e-4
+    real, parameter :: h = 1.0e-3
     integer :: sol_dim, mn, lda_v, ldb_v
     integer :: info, info_fd, i, j, lwk
     integer :: seed_array(33)
