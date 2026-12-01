@@ -1,5 +1,5 @@
 !  ZGBSVX_D: Tangent using factors in AFB and solution X (TRANS like ZGBTRS).
-!  AB and DAB use LAPACK ZGBSVX band storage: AB(KU+1+i-j,j) = A(i,j); LDAB >= KL+KU+1.
+!  AB and DAB use LAPACK DGBSVX band storage: AB(KU+1+i-j,j) = A(i,j); LDAB >= KL+KU+1.
 !
 !  =====================================================================
 SUBROUTINE ZGBSVX_D(TRANS, N, KL, KU, NRHS, AB, DAB, LDAB, AFB, LDAFB, IPIV, X, LDX, BD, LDB, INFO)
@@ -9,8 +9,8 @@ SUBROUTINE ZGBSVX_D(TRANS, N, KL, KU, NRHS, AB, DAB, LDAB, AFB, LDAFB, IPIV, X, 
   INTEGER, INTENT(IN) :: N, KL, KU, NRHS, LDAB, LDAFB, LDX, LDB
   INTEGER, INTENT(OUT) :: INFO
   INTEGER, INTENT(IN) :: IPIV(*)
-  COMPLEX*16, INTENT(IN) :: AB(LDAB, *), DAB(LDAB, *), AFB(LDAFB, *), X(LDX, *)
-  COMPLEX*16, INTENT(INOUT) :: BD(LDB, *)
+  DOUBLE COMPLEX, INTENT(IN) :: AB(LDAB, *), DAB(LDAB, *), AFB(LDAFB, *), X(LDX, *)
+  DOUBLE COMPLEX, INTENT(INOUT) :: BD(LDB, *)
 
   INTEGER :: I, J, IR, JLO, JHI, ILO, IHI, KD, INFO_RS
 
@@ -36,6 +36,17 @@ SUBROUTINE ZGBSVX_D(TRANS, N, KL, KU, NRHS, AB, DAB, LDAB, AFB, LDAFB, IPIV, X, 
         DO I = ILO, IHI
           KD = KU + 1 + I - J
           BD(J, IR) = BD(J, IR) - DAB(KD, J) * X(I, IR)
+        END DO
+      END DO
+    END DO
+  CASE ('C', 'c')
+    DO IR = 1, NRHS
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          BD(J, IR) = BD(J, IR) - CONJG(DAB(KD, J)) * X(I, IR)
         END DO
       END DO
     END DO

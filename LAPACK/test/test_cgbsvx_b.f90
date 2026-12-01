@@ -1,11 +1,11 @@
-! Reverse test for CGBSVX_B (CGBSVX AB storage); TRANS='N' and 'T'.
+! Reverse test for CGBSVX_B (CGBSVX AB storage); TRANS='N' and 'C'.
 program test_cgbsvx_b
   use lapack_linear_test_helpers, only: lapack_strict_check_cgbsv
   implicit none
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2
   integer, parameter :: ldab = kl + ku + 1, ldafb = 2 * kl + ku + 1, ldx = n, ldb = n, ldab_trf = ldafb
-  real, parameter :: h = 1.0e-3
+  real, parameter :: h = 1.0e-4
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -14,14 +14,15 @@ program test_cgbsvx_b
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, ir, ilo, ihi, kd, kdt
   integer :: ipiv(n), seed_array(33)
+  real :: rwork(n)
   logical :: strict_ok
-  real :: rr, ri, vjp_ad, vjp_fd, j_plus, j_minus, rel_err
+  real :: rr, ri
+  real :: vjp_ad, vjp_fd, j_plus, j_minus, rel_err
   complex :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: adb(ldafb, n), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   complex :: ab_orig(ldab, n), b_orig(ldb, nrhs), ab_dir(ldab, n), b_dir(ldb, nrhs)
-  complex :: ab_trf(ldab_trf, n)
-  real :: r(n), c(n), rwork(n), rcond, ferr(nrhs), berr(nrhs)
-  complex :: work(2 * n)
+  complex :: ab_trf(ldab_trf, n), work(2 * n)
+  real :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   complex :: ab_plus(ldab, n), ab_minus(ldab, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   complex :: af_w(ldafb, n), x_fd(ldx, nrhs)
   character(len=1) :: equed
@@ -94,7 +95,7 @@ program test_cgbsvx_b
   if (.not. strict_ok) stop 1
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
   do trans_idx = 1, 2
     trans = trans_values(trans_idx)
     write (*, *) 'Case: TRANS=', trans
@@ -103,8 +104,8 @@ program test_cgbsvx_b
   afb = (0.0e0, 0.0e0)
   b = b_orig
   equed = 'N'
-  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, &
-      work, rwork, info)
+  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr,  &
+        work, rwork, info)
   if (info /= 0) stop 0
 
   bdb = x_bar
@@ -130,8 +131,8 @@ program test_cgbsvx_b
   b_plus = b_orig + h * b_dir
   af_w = (0.0e0, 0.0e0)
   equed = 'N'
-  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, af_w, ldafb, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, &
-      ferr, berr, work, rwork, info_fd)
+  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, af_w, ldafb, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond,  &
+        ferr, berr, work, rwork, info_fd)
   if (info_fd /= 0) stop 0
   j_plus = 0.0e0
   do ir = 1, nrhs
@@ -144,8 +145,8 @@ program test_cgbsvx_b
   b_minus = b_orig - h * b_dir
   af_w = (0.0e0, 0.0e0)
   equed = 'N'
-  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, af_w, ldafb, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, &
-      rcond, ferr, berr, work, rwork, info_fd)
+  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, af_w, ldafb, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx,  &
+        rcond, ferr, berr, work, rwork, info_fd)
   if (info_fd /= 0) stop 0
   j_minus = 0.0e0
   do ir = 1, nrhs
@@ -155,9 +156,9 @@ program test_cgbsvx_b
   end do
 
   vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
-  rel_err = abs(vjp_fd - vjp_ad) / max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+  rel_err = abs(vjp_fd - vjp_ad) / max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
   write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', rel_err
-  if (rel_err > 3.0e-1) stop 1
+  if (rel_err > 1.0e-1) stop 1
   write (*, '(1x,a)') 'PASS (this TRANS).'
   end do
   write (*, '(1x,a)') 'PASS.'

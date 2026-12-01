@@ -1,6 +1,9 @@
-!  ZGESVX_D: Forward tangent after ZGESVX (FACT='N', no equilibration): reuse LU in AF.
+!  ZGESVX_D: Forward tangent after DGESVX (FACT='N', no equilibration): reuse LU in AF.
 !  Primal leaves A unchanged; AF holds LU; X holds the solution.  Tangent:
-!    dX = A^{-1}(dB - dA X)  via ZGETRS on AF (same algebra as ZGESV_D).
+!    dX = A^{-1}(dB - dA X)  via ZGETRS on AF (same algebra as DGESV_D).
+!
+!  Iterative refinement in DGESVX is ignored; this matches the implicit Jacobian
+!  of the one-shot triangular solve stage.
 !
 !  =====================================================================
 SUBROUTINE ZGESVX_D(TRANS, N, NRHS, AD, LDA, AF, LDAF, IPIV, X, LDX, BD, LDB, INFO)
@@ -10,20 +13,19 @@ SUBROUTINE ZGESVX_D(TRANS, N, NRHS, AD, LDA, AF, LDAF, IPIV, X, LDX, BD, LDB, IN
   INTEGER, INTENT(IN) :: N, NRHS, LDA, LDAF, LDX, LDB
   INTEGER, INTENT(OUT) :: INFO
   INTEGER, INTENT(IN) :: IPIV(*)
-  COMPLEX*16, INTENT(IN) :: AD(LDA, *)
-  COMPLEX*16, INTENT(IN) :: AF(LDAF, *), X(LDX, *)
-  COMPLEX*16, INTENT(INOUT) :: BD(LDB, *)
+  DOUBLE COMPLEX, INTENT(IN) :: AD(LDA, *)
+  DOUBLE COMPLEX, INTENT(IN) :: AF(LDAF, *), X(LDX, *)
+  DOUBLE COMPLEX, INTENT(INOUT) :: BD(LDB, *)
 
-  COMPLEX*16, PARAMETER :: neg_one = (-1.0d0, 0.0d0), one = (1.0d0, 0.0d0)
   INTEGER :: INFO_RS
 
   EXTERNAL :: ZGEMM, ZGETRS
 
   SELECT CASE (TRANS)
   CASE ('N', 'n')
-    CALL ZGEMM('N', 'N', N, NRHS, N, neg_one, AD, LDA, X, LDX, one, BD, LDB)
-  CASE ('T', 't')
-    CALL ZGEMM('T', 'N', N, NRHS, N, neg_one, AD, LDA, X, LDX, one, BD, LDB)
+    CALL ZGEMM('N', 'N', N, NRHS, N, (-1.0d0,0.0d0), AD, LDA, X, LDX, (1.0d0,0.0d0), BD, LDB)
+  CASE ('T', 't', 'C', 'c')
+    CALL ZGEMM('C', 'N', N, NRHS, N, (-1.0d0,0.0d0), AD, LDA, X, LDX, (1.0d0,0.0d0), BD, LDB)
   CASE DEFAULT
     INFO = -1
     RETURN

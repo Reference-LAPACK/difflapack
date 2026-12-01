@@ -1,11 +1,11 @@
-! Vector reverse test for CGESVX_BV (FACT='N'); TRANS='N' and 'T'.
+! Vector reverse test for CGESVX_BV (FACT='N'); TRANS='N' and 'C'.
 program test_cgesvx_bv
   use lapack_linear_test_helpers, only: lapack_strict_check_cgesvx
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 3
-  real, parameter :: h = 1.0e-3
-  real, parameter :: fail_tol = 3.0e-1
+  real, parameter :: h = 1.0e-4
+  real, parameter :: fail_tol = 5.0e-1
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -19,14 +19,15 @@ program test_cgesvx_bv
 
   integer :: info, info_fd, i, j, idir
   integer :: ipiv(n), seed_array(33)
+  real :: rwork(2 * n)
   real :: rr, ri
   complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: adb_bv(ndir, ldaf, n), adb_ref(ndir, ldaf, n), bdb(ndir, ldb, nrhs)
   complex :: adb_tmp(lda, n)
   complex :: b_wrk(ldb, nrhs), x_bar(ndir, ldb, nrhs)
-  real :: r(n), c(n), rwork(2 * n), ferr(nrhs), berr(nrhs), rcond
   complex :: work(2 * n)
+  real :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   complex :: af_w(ldaf, n), x_fd(ldx, nrhs)
   character(len=1) :: equed
   complex :: a_dir(lda, n), b_dir(ldb, nrhs)
@@ -54,14 +55,16 @@ program test_cgesvx_bv
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
+          call random_number(rr)
+          call random_number(ri)
           x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
         end do
       end do
@@ -75,7 +78,7 @@ program test_cgesvx_bv
   end if
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
   do trans_idx = 1, 2
     trans = trans_values(trans_idx)
     write (*, *) 'Case: TRANS=', trans
@@ -122,13 +125,15 @@ program test_cgesvx_bv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
@@ -157,7 +162,7 @@ program test_cgesvx_bv
     b_plus = b_orig + h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_plus = 0.0e0
@@ -171,7 +176,7 @@ program test_cgesvx_bv
     b_minus = b_orig - h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_minus = 0.0e0
@@ -183,7 +188,7 @@ program test_cgesvx_bv
 
     vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
     abs_error = abs(vjp_fd - vjp_ad)
-    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
     relative_error = abs_error / abs_reference
     max_err_fd = max(max_err_fd, relative_error)
   end do

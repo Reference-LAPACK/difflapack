@@ -43,17 +43,33 @@ SUBROUTINE CGBSVX_BV(TRANS, N, KL, KU, NRHS, AFB, ADB, LDAFB, IPIV, X, BDB, LDX,
     END DO
   END DO
 
-  DO IDIR = 1, NDIR
-    adb(IDIR, 1:LDAFB, 1:N) = (0.0e0, 0.0e0)
-    DO J = 1, N
-      ILO = MAX(1, J - KU)
-      IHI = MIN(N, J + KL)
-      DO I = ILO, IHI
-        KD = KU + 1 + I - J
-        DO K = 1, NRHS
-          adb(IDIR, KD, J) = adb(IDIR, KD, J) - bdb(IDIR, I, K) * X(J, K)
+  IF (TRANS == 'N' .OR. TRANS == 'n') THEN
+    DO IDIR = 1, NDIR
+      adb(IDIR, 1:LDAFB, 1:N) = (0.0E0, 0.0E0)
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          DO K = 1, NRHS
+            adb(IDIR, KD, J) = adb(IDIR, KD, J) - bdb(IDIR, I, K) * CONJG(X(J, K))
+          END DO
         END DO
       END DO
     END DO
-  END DO
+  ELSE
+    DO IDIR = 1, NDIR
+      adb(IDIR, 1:LDAFB, 1:N) = (0.0E0, 0.0E0)
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          DO K = 1, NRHS
+            adb(IDIR, KD, J) = adb(IDIR, KD, J) - CONJG(bdb(IDIR, J, K)) * X(I, K)
+          END DO
+        END DO
+      END DO
+    END DO
+  END IF
 END SUBROUTINE CGBSVX_BV

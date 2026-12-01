@@ -1,4 +1,4 @@
-! Test ZGBSVX_D vs central FD (FACT='N'; TRANS='N' and 'T').
+! Test ZGBSVX_D vs central FD (FACT='N'; TRANS='N' and 'C').
 ! AB uses ZGBSVX storage AB(KU+1+i-j,j); strict check converts to ZGBTRF layout.
 program test_zgbsvx_d
   use lapack_linear_test_helpers, only: lapack_strict_check_zgbsv
@@ -19,18 +19,19 @@ program test_zgbsvx_d
 
   integer :: info, info_fd, i, j, ir, ilo, ihi, kd, kdt
   integer :: ipiv(n), seed_array(33)
+  double precision :: rwork(n)
   double precision :: rr, ri
-  complex*16 :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
-  complex*16 :: dab(ldab, n), dab_full(ldab, n), bd(ldb, nrhs)
-  complex*16 :: ab_orig(ldab, n), dab_orig(ldab, n), b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
-  complex*16 :: ab_trf(ldab_trf, n)
-  double precision :: r(n), c(n), rwork(n), ferr(nrhs), berr(nrhs), rcond
-  complex*16 :: work(2 * n)
+  double complex :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
+  double complex :: dab(ldab, n), dab_full(ldab, n), bd(ldb, nrhs)
+  double complex :: ab_orig(ldab, n), dab_orig(ldab, n), b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
+  double complex :: ab_trf(ldab_trf, n)
+  double complex :: work(2 * n)
+  double precision :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   character(len=1) :: equed
-  complex*16 :: ab_plus(ldab, n), ab_minus(ldab, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
-  complex*16 :: afb_w(ldafb, n), x_plus(ldx, nrhs), x_minus(ldx, nrhs)
+  double complex :: ab_plus(ldab, n), ab_minus(ldab, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  double complex :: afb_w(ldafb, n), x_plus(ldx, nrhs), x_minus(ldx, nrhs)
+  double complex :: central_diff
   double precision :: max_err, rel_err
-  complex*16 :: central_diff
 
   external :: zgbsvx, zgbsvx_d
 
@@ -39,7 +40,7 @@ program test_zgbsvx_d
   write (*, '(1x,a)') '========================================'
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
@@ -55,11 +56,11 @@ program test_zgbsvx_d
           call random_number(rr)
           call random_number(ri)
           kd = ku + 1 + i - j
-          ab_orig(kd, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.15d0, (ri * 2.0d0 - 1.0d0) * 0.15d0, 8)
+          ab_orig(kd, j) = dcmplx((rr * 2.0d0 - 1.0d0) * 0.15d0, (ri * 2.0d0 - 1.0d0) * 0.15d0)
         end if
       end do
       kd = ku + 1
-      ab_orig(kd, j) = ab_orig(kd, j) + cmplx(4.0d0 * dble(n), 0.0d0, 8)
+      ab_orig(kd, j) = ab_orig(kd, j) + dcmplx(4.0d0 * dble(n), 0.0d0)
     end do
 
     dab_orig = (0.0d0, 0.0d0)
@@ -70,7 +71,7 @@ program test_zgbsvx_d
         call random_number(rr)
         call random_number(ri)
         kd = ku + 1 + i - j
-        dab_orig(kd, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.05d0, (ri * 2.0d0 - 1.0d0) * 0.05d0, 8)
+        dab_orig(kd, j) = dcmplx((rr * 2.0d0 - 1.0d0) * 0.05d0, (ri * 2.0d0 - 1.0d0) * 0.05d0)
       end do
     end do
 
@@ -78,7 +79,7 @@ program test_zgbsvx_d
       do i = 1, n
         call random_number(rr)
         call random_number(ri)
-        b_orig(i, ir) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        b_orig(i, ir) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
 
@@ -86,7 +87,7 @@ program test_zgbsvx_d
       do i = 1, n
         call random_number(rr)
         call random_number(ri)
-        bd_orig(i, ir) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        bd_orig(i, ir) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
 
@@ -116,7 +117,7 @@ program test_zgbsvx_d
     afb = (0.0d0, 0.0d0)
     b = b_orig
     equed = 'N'
-    call zgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx, &
+    call zgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx,  &
         rcond, ferr, berr, work, rwork, info)
     if (info /= 0) then
       write (*, *) 'ERROR: ZGBSVX returned info = ', info
@@ -138,8 +139,8 @@ program test_zgbsvx_d
         b_plus = b_orig + h * bd_orig
         afb_w = (0.0d0, 0.0d0)
         equed = 'N'
-        call zgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, afb_w, ldafb, ipiv, equed, r, c, b_plus, ldb, &
-            x_plus, ldx, rcond, ferr, berr, work, rwork, info_fd)
+        call zgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, afb_w, ldafb, ipiv, equed, r, c, b_plus, ldb,  &
+        x_plus, ldx, rcond, ferr, berr, work, rwork, info_fd)
         if (info_fd /= 0) then
           write (*, *) 'SKIP: ZGBSVX (+h) info = ', info_fd
           stop 0
@@ -149,8 +150,8 @@ program test_zgbsvx_d
         b_minus = b_orig - h * bd_orig
         afb_w = (0.0d0, 0.0d0)
         equed = 'N'
-        call zgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, afb_w, ldafb, ipiv, equed, r, c, b_minus, ldb, &
-            x_minus, ldx, rcond, ferr, berr, work, rwork, info_fd)
+        call zgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, afb_w, ldafb, ipiv, equed, r, c, b_minus, ldb,  &
+        x_minus, ldx, rcond, ferr, berr, work, rwork, info_fd)
         if (info_fd /= 0) then
           write (*, *) 'SKIP: ZGBSVX (-h) info = ', info_fd
           stop 0
@@ -163,7 +164,7 @@ program test_zgbsvx_d
           rel_err = abs(central_diff - bd(i, ir))
         end if
         max_err = max(max_err, rel_err)
-        if (rel_err > 3.0d-1) then
+        if (rel_err > 5.0d-3) then
           write (*, *) 'FAIL: rel_err at TRANS,(i,ir)=', trans, i, ir, rel_err
           stop 1
         end if

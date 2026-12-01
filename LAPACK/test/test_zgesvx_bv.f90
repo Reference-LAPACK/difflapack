@@ -1,11 +1,11 @@
-! Vector reverse test for ZGESVX_BV (FACT='N'); TRANS='N' and 'T'.
+! Vector reverse test for ZGESVX_BV (FACT='N'); TRANS='N' and 'C'.
 program test_zgesvx_bv
   use lapack_linear_test_helpers, only: lapack_strict_check_zgesvx
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 3
   double precision, parameter :: h = 1.0d-6
-  double precision, parameter :: fail_tol = 3.0d-1
+  double precision, parameter :: fail_tol = 1.0d-3
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -19,19 +19,19 @@ program test_zgesvx_bv
 
   integer :: info, info_fd, i, j, idir
   integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
-  complex*16 :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
-  complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs)
-  complex*16 :: adb_bv(ndir, ldaf, n), adb_ref(ndir, ldaf, n), bdb(ndir, ldb, nrhs)
-  complex*16 :: adb_tmp(lda, n)
-  complex*16 :: b_wrk(ldb, nrhs), x_bar(ndir, ldb, nrhs)
-  double precision :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
-  complex*16 :: work(2 * n)
   double precision :: rwork(2 * n)
-  complex*16 :: af_w(ldaf, n), x_fd(ldx, nrhs)
+  double precision :: rr, ri
+  double complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
+  double complex :: a_orig(lda, n), b_orig(ldb, nrhs)
+  double complex :: adb_bv(ndir, ldaf, n), adb_ref(ndir, ldaf, n), bdb(ndir, ldb, nrhs)
+  double complex :: adb_tmp(lda, n)
+  double complex :: b_wrk(ldb, nrhs), x_bar(ndir, ldb, nrhs)
+  double complex :: work(2 * n)
+  double precision :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
+  double complex :: af_w(ldaf, n), x_fd(ldx, nrhs)
   character(len=1) :: equed
-  complex*16 :: a_dir(lda, n), b_dir(ldb, nrhs)
-  complex*16 :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  double complex :: a_dir(lda, n), b_dir(ldb, nrhs)
+  double complex :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   double precision :: vjp_ad, vjp_fd, j_plus, j_minus
   double precision :: abs_error, abs_reference, relative_error
   double precision :: err_a, err_b, max_err_ab, max_err_fd
@@ -49,21 +49,23 @@ program test_zgesvx_bv
       do i = 1, n
         call random_number(rr)
         call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0, 8)
+        a_orig(i, j) = dcmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0)
       end do
-      a_orig(j, j) = a_orig(j, j) + cmplx(dble(n), 0.0d0, 8)
+      a_orig(j, j) = a_orig(j, j) + dcmplx(dble(n), 0.0d0)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call random_number(rr)
+        call random_number(ri)
+        b_orig(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call random_number(rr)
+          call random_number(ri)
+          x_bar(idir, i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
         end do
       end do
     end do
@@ -76,7 +78,7 @@ program test_zgesvx_bv
   end if
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
   do trans_idx = 1, 2
     trans = trans_values(trans_idx)
     write (*, *) 'Case: TRANS=', trans
@@ -85,8 +87,7 @@ program test_zgesvx_bv
   af = (0.0d0, 0.0d0)
   b = b_orig
   equed = 'N'
-  call zgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, &
-      work, rwork, info)
+  call zgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, work, rwork, info)
   if (info /= 0) stop 0
 
   suite_ok = .true.
@@ -124,14 +125,16 @@ program test_zgesvx_bv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        a_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call random_number(rr)
+        call random_number(ri)
+        a_dir(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call random_number(rr)
+        call random_number(ri)
+        b_dir(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
 
@@ -146,12 +149,12 @@ program test_zgesvx_bv
     vjp_ad = 0.0d0
     do j = 1, n
       do i = 1, n
-        vjp_ad = vjp_ad + dble(dble(conjg(adb_ref(idir, i, j)) * a_dir(i, j)))
+        vjp_ad = vjp_ad + dble(conjg(adb_ref(idir, i, j)) * a_dir(i, j))
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        vjp_ad = vjp_ad + dble(dble(conjg(bdb(idir, i, j)) * b_dir(i, j)))
+        vjp_ad = vjp_ad + dble(conjg(bdb(idir, i, j)) * b_dir(i, j))
       end do
     end do
 
@@ -159,13 +162,13 @@ program test_zgesvx_bv
     b_plus = b_orig + h * b_dir
     af_w = (0.0d0, 0.0d0)
     equed = 'N'
-    call zgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call zgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_plus = 0.0d0
     do j = 1, nrhs
       do i = 1, n
-        j_plus = j_plus + dble(dble(conjg(x_fd(i, j)) * x_bar(idir, i, j)))
+        j_plus = j_plus + dble(conjg(x_fd(i, j)) * x_bar(idir, i, j))
       end do
     end do
 
@@ -173,13 +176,13 @@ program test_zgesvx_bv
     b_minus = b_orig - h * b_dir
     af_w = (0.0d0, 0.0d0)
     equed = 'N'
-    call zgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call zgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_minus = 0.0d0
     do j = 1, nrhs
       do i = 1, n
-        j_minus = j_minus + dble(dble(conjg(x_fd(i, j)) * x_bar(idir, i, j)))
+        j_minus = j_minus + dble(conjg(x_fd(i, j)) * x_bar(idir, i, j))
       end do
     end do
 

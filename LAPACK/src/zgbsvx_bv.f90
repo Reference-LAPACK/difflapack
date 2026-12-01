@@ -8,13 +8,13 @@ SUBROUTINE ZGBSVX_BV(TRANS, N, KL, KU, NRHS, AFB, ADB, LDAFB, IPIV, X, BDB, LDX,
   INTEGER, INTENT(IN) :: N, KL, KU, NRHS, LDAFB, LDX, LDB, NDIR
   INTEGER, INTENT(OUT) :: INFO
   INTEGER, INTENT(IN) :: IPIV(*)
-  COMPLEX*16, INTENT(IN) :: AFB(LDAFB, *), X(LDX, *)
-  COMPLEX*16, INTENT(OUT) :: adb(NDIR, LDAFB, N)
-  COMPLEX*16, INTENT(INOUT) :: bdb(NDIR, LDB, NRHS)
+  DOUBLE COMPLEX, INTENT(IN) :: AFB(LDAFB, *), X(LDX, *)
+  DOUBLE COMPLEX, INTENT(OUT) :: adb(NDIR, LDAFB, N)
+  DOUBLE COMPLEX, INTENT(INOUT) :: bdb(NDIR, LDB, NRHS)
 
   CHARACTER(1) :: TS
   INTEGER :: I, J, K, IDIR, ILO, IHI, KD, INFO_RS
-  COMPLEX*16 :: BTMP(LDB, NRHS)
+  DOUBLE COMPLEX :: BTMP(LDB, NRHS)
 
   EXTERNAL :: ZGBTRS
 
@@ -43,17 +43,33 @@ SUBROUTINE ZGBSVX_BV(TRANS, N, KL, KU, NRHS, AFB, ADB, LDAFB, IPIV, X, BDB, LDX,
     END DO
   END DO
 
-  DO IDIR = 1, NDIR
-    adb(IDIR, 1:LDAFB, 1:N) = (0.0d0, 0.0d0)
-    DO J = 1, N
-      ILO = MAX(1, J - KU)
-      IHI = MIN(N, J + KL)
-      DO I = ILO, IHI
-        KD = KU + 1 + I - J
-        DO K = 1, NRHS
-          adb(IDIR, KD, J) = adb(IDIR, KD, J) - bdb(IDIR, I, K) * X(J, K)
+  IF (TRANS == 'N' .OR. TRANS == 'n') THEN
+    DO IDIR = 1, NDIR
+      adb(IDIR, 1:LDAFB, 1:N) = (0.0D0, 0.0D0)
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          DO K = 1, NRHS
+            adb(IDIR, KD, J) = adb(IDIR, KD, J) - bdb(IDIR, I, K) * CONJG(X(J, K))
+          END DO
         END DO
       END DO
     END DO
-  END DO
+  ELSE
+    DO IDIR = 1, NDIR
+      adb(IDIR, 1:LDAFB, 1:N) = (0.0D0, 0.0D0)
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          DO K = 1, NRHS
+            adb(IDIR, KD, J) = adb(IDIR, KD, J) - CONJG(bdb(IDIR, J, K)) * X(I, K)
+          END DO
+        END DO
+      END DO
+    END DO
+  END IF
 END SUBROUTINE ZGBSVX_BV

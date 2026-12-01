@@ -39,6 +39,17 @@ SUBROUTINE CGBSVX_D(TRANS, N, KL, KU, NRHS, AB, DAB, LDAB, AFB, LDAFB, IPIV, X, 
         END DO
       END DO
     END DO
+  CASE ('C', 'c')
+    DO IR = 1, NRHS
+      DO J = 1, N
+        ILO = MAX(1, J - KU)
+        IHI = MIN(N, J + KL)
+        DO I = ILO, IHI
+          KD = KU + 1 + I - J
+          BD(J, IR) = BD(J, IR) - CONJG(DAB(KD, J)) * X(I, IR)
+        END DO
+      END DO
+    END DO
   CASE DEFAULT
     INFO = -1
     RETURN

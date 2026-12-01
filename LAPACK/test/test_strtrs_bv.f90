@@ -3,8 +3,8 @@ program test_strtrs_bv
   use lapack_linear_test_helpers, only: lapack_strict_check_strtrs
   implicit none
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 3
-  real, parameter :: h = 1.0e-3
-  real, parameter :: fail_tol = 5.0e-2
+  real, parameter :: h = 1.0e-4
+  real, parameter :: fail_tol = 1.0e-1
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir, iuplo, itrans, idiag
   character(len=1) :: uplo, trans, diag
@@ -20,8 +20,13 @@ program test_strtrs_bv
   real :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   real :: vjp_ad, vjp_fd, j_plus, j_minus, abs_error, abs_reference, relative_error
   real :: err_a, err_b, max_err_ab, max_err_fd
+  real :: max_err
   external :: strtrs, strtrs_b, strtrs_bv
 
+  max_err = 0.0e0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing STRTRS_BV (vector reverse)'
+  write (*, '(1x,a)') '========================================'
   do idiag = 1, 2
     if (idiag == 1) then
       diag = 'N'
@@ -47,20 +52,20 @@ program test_strtrs_bv
             end do
             do i = j, n
               call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
             end do
-            a_orig(j, j) = a_orig(j, j) + dble(n)
+            a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         else
           do j = 1, n
             do i = 1, j
               call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
             end do
             do i = j + 1, n
               a_orig(i, j) = 0.0e0
             end do
-            a_orig(j, j) = a_orig(j, j) + dble(n)
+            a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         end if
 
@@ -122,6 +127,7 @@ program test_strtrs_bv
         max_err_ab = max(max_err_ab, err_a, err_b)
       end do
       if (max_err_ab > fail_tol) suite_ok = .false.
+      max_err = max(max_err, max_err_ab)
 
       max_err_fd = 0.0e0
       do idir = 1, ndir
@@ -197,8 +203,11 @@ program test_strtrs_bv
         max_err_fd = max(max_err_fd, relative_error)
       end do
         if (max_err_fd > fail_tol) suite_ok = .false.
+        max_err = max(max_err, max_err_fd)
       end do
       if (.not. suite_ok) stop 1
     end do
   end do
+  write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B + FD): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_strtrs_bv

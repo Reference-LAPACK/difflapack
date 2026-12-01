@@ -23,9 +23,9 @@ SUBROUTINE CGESVX_D(TRANS, N, NRHS, AD, LDA, AF, LDAF, IPIV, X, LDX, BD, LDB, IN
 
   SELECT CASE (TRANS)
   CASE ('N', 'n')
-    CALL CGEMM('N', 'N', N, NRHS, N, (-1.0e0, 0.0e0), AD, LDA, X, LDX, (1.0e0, 0.0e0), BD, LDB)
-  CASE ('T', 't')
-    CALL CGEMM('T', 'N', N, NRHS, N, (-1.0e0, 0.0e0), AD, LDA, X, LDX, (1.0e0, 0.0e0), BD, LDB)
+    CALL CGEMM('N', 'N', N, NRHS, N, (-1.0e0,0.0e0), AD, LDA, X, LDX, (1.0e0,0.0e0), BD, LDB)
+  CASE ('T', 't', 'C', 'c')
+    CALL CGEMM('C', 'N', N, NRHS, N, (-1.0e0,0.0e0), AD, LDA, X, LDX, (1.0e0,0.0e0), BD, LDB)
   CASE DEFAULT
     INFO = -1
     RETURN

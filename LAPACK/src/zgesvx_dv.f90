@@ -1,5 +1,5 @@
 !  ZGESVX_DV: Vector forward — one ZGESVX(FACT='N'), then ZGETRS per direction.
-!  Requires scratch WORK(2*N) complex, RWORK(2*N) real, FERR/BERR, R/C, EQUED (LAPACK contract).
+!  Requires scratch WORK(4*N), IWORK(N), FERR/BERR, R/C, EQUED (LAPACK contract).
 !
 !  =====================================================================
 SUBROUTINE ZGESVX_DV(FACT, TRANS, N, NRHS, A, AD, LDA, AF, LDAF, IPIV, EQUED, R, C, &
@@ -11,15 +11,16 @@ SUBROUTINE ZGESVX_DV(FACT, TRANS, N, NRHS, A, AD, LDA, AF, LDAF, IPIV, EQUED, R,
   INTEGER, INTENT(OUT) :: INFO
   CHARACTER(1), INTENT(INOUT) :: EQUED
   INTEGER, INTENT(INOUT) :: IPIV(*)
-  COMPLEX*16, INTENT(INOUT) :: A(LDA, *), AF(LDAF, *), B(LDB, *), WORK(*)
-  COMPLEX*16, INTENT(IN) :: ad(NDIR, LDA, N)
-  COMPLEX*16, INTENT(INOUT) :: bd(NDIR, LDB, NRHS)
-  COMPLEX*16, INTENT(INOUT) :: X(LDX, *)
-  DOUBLE PRECISION, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*), RWORK(*)
+  DOUBLE PRECISION, INTENT(INOUT) :: RWORK(*)
+  DOUBLE COMPLEX, INTENT(INOUT) :: A(LDA, *), AF(LDAF, *), B(LDB, *), WORK(*)
+  DOUBLE COMPLEX, INTENT(IN) :: ad(NDIR, LDA, N)
+  DOUBLE COMPLEX, INTENT(INOUT) :: bd(NDIR, LDB, NRHS)
+  DOUBLE COMPLEX, INTENT(INOUT) :: X(LDX, *)
+  DOUBLE PRECISION, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*)
   DOUBLE PRECISION, INTENT(OUT) :: RCOND
 
   INTEGER :: I, J, K, IDIR, INFO_RS
-  COMPLEX*16 :: BTMP(LDB, NRHS)
+  DOUBLE COMPLEX :: BTMP(LDB, NRHS)
 
   EXTERNAL :: ZGESVX, ZGETRS
 
@@ -47,6 +48,14 @@ SUBROUTINE ZGESVX_DV(FACT, TRANS, N, NRHS, A, AD, LDA, AF, LDAF, IPIV, EQUED, R,
         DO J = 1, N
           DO I = 1, N
             BTMP(J, K) = BTMP(J, K) - ad(IDIR, I, J) * X(I, K)
+          END DO
+        END DO
+      END DO
+    ELSE IF (TRANS == 'C' .OR. TRANS == 'c') THEN
+      DO K = 1, NRHS
+        DO J = 1, N
+          DO I = 1, N
+            BTMP(J, K) = BTMP(J, K) - CONJG(ad(IDIR, I, J)) * X(I, K)
           END DO
         END DO
       END DO

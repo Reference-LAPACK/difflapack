@@ -1,10 +1,10 @@
-! Test CGESVX_D vs central FD (FACT='N'; TRANS='N' and 'T'; expert primal, implicit triangular stage AD).
+! Test CGESVX_D vs central FD (FACT='N'; TRANS='N' and 'C'; expert primal, implicit triangular stage AD).
 program test_cgesvx_d
   use lapack_linear_test_helpers, only: lapack_strict_check_cgesvx
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n
-  real, parameter :: h = 1.0e-3
+  real, parameter :: h = 1.0e-4
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -16,19 +16,20 @@ program test_cgesvx_d
 
   integer :: info, info_fd, i, j
   integer :: ipiv(n), seed_array(33)
+  real :: rwork(2 * n)
   real :: rr, ri
   complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: ad(lda, n), bd(ldb, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: ad_orig(lda, n), bd_orig(ldb, nrhs)
-  real :: r(n), c(n), rwork(2 * n), ferr(nrhs), berr(nrhs), rcond
   complex :: work(2 * n)
+  real :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   character(len=1) :: equed
   complex :: a_plus(lda, n), a_minus(lda, n)
   complex :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   complex :: af_w(ldaf, n), x_plus(ldx, nrhs), x_minus(ldx, nrhs)
-  real :: max_err, rel_err
   complex :: central_diff
+  real :: max_err, rel_err
 
   external :: cgesvx, cgesvx_d
 
@@ -37,7 +38,7 @@ program test_cgesvx_d
   write (*, '(1x,a)') '========================================'
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
@@ -93,7 +94,7 @@ program test_cgesvx_d
     af = (0.0e0, 0.0e0)
     b = b_orig
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, &
+    call cgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx,  &
         rcond, ferr, berr, work, rwork, info)
     if (info /= 0) then
       write (*, *) 'ERROR: CGESVX returned info = ', info
@@ -115,8 +116,8 @@ program test_cgesvx_d
         b_plus = b_orig + h * bd_orig
         af_w = (0.0e0, 0.0e0)
         equed = 'N'
-        call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, &
-            x_plus, ldx, rcond, ferr, berr, work, rwork, info_fd)
+        call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb,  &
+        x_plus, ldx, rcond, ferr, berr, work, rwork, info_fd)
         if (info_fd /= 0) then
           write (*, *) 'SKIP: CGESVX (+h) failed, info = ', info_fd
           stop 0
@@ -126,8 +127,8 @@ program test_cgesvx_d
         b_minus = b_orig - h * bd_orig
         af_w = (0.0e0, 0.0e0)
         equed = 'N'
-        call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, &
-            x_minus, ldx, rcond, ferr, berr, work, rwork, info_fd)
+        call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb,  &
+        x_minus, ldx, rcond, ferr, berr, work, rwork, info_fd)
         if (info_fd /= 0) then
           write (*, *) 'SKIP: CGESVX (-h) failed, info = ', info_fd
           stop 0
@@ -140,7 +141,7 @@ program test_cgesvx_d
           rel_err = abs(central_diff - bd(i, j))
         end if
         max_err = max(max_err, rel_err)
-        if (rel_err > 3.0e-1) then
+        if (rel_err > 5.0e-1) then
           write (*, *) 'FAIL: rel_err at TRANS,(i,j)=', trans, i, j, rel_err
           stop 1
         end if

@@ -20,8 +20,13 @@ program test_dtrtrs_bv
   double precision :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   double precision :: vjp_ad, vjp_fd, j_plus, j_minus, abs_error, abs_reference, relative_error
   double precision :: err_a, err_b, max_err_ab, max_err_fd
+  double precision :: max_err
   external :: dtrtrs, dtrtrs_b, dtrtrs_bv
 
+  max_err = 0.0d0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing DTRTRS_BV (vector reverse)'
+  write (*, '(1x,a)') '========================================'
   do idiag = 1, 2
     if (idiag == 1) then
       diag = 'N'
@@ -122,6 +127,7 @@ program test_dtrtrs_bv
         max_err_ab = max(max_err_ab, err_a, err_b)
       end do
       if (max_err_ab > fail_tol) suite_ok = .false.
+      max_err = max(max_err, max_err_ab)
 
       max_err_fd = 0.0d0
       do idir = 1, ndir
@@ -197,8 +203,11 @@ program test_dtrtrs_bv
         max_err_fd = max(max_err_fd, relative_error)
       end do
         if (max_err_fd > fail_tol) suite_ok = .false.
+        max_err = max(max_err, max_err_fd)
       end do
       if (.not. suite_ok) stop 1
     end do
   end do
+  write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B + FD): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_dtrtrs_bv

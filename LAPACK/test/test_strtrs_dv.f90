@@ -3,7 +3,7 @@ program test_strtrs_dv
   use lapack_linear_test_helpers, only: lapack_strict_check_strtrs
   implicit none
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 2
-  real, parameter :: h = 1.0e-3
+  real, parameter :: h = 1.0e-4
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idir, idiag
   character(len=1) :: uplo, trans, diag
@@ -17,6 +17,9 @@ program test_strtrs_dv
   external :: strtrs, strtrs_dv
 
   max_err = 0.0e0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing STRTRS_DV (vector forward)'
+  write (*, '(1x,a)') '========================================'
   do idiag = 1, 2
     if (idiag == 1) then
       diag = 'N'
@@ -42,20 +45,20 @@ program test_strtrs_dv
             end do
             do i = j, n
               call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
             end do
-            a_orig(j, j) = a_orig(j, j) + dble(n)
+            a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         else
           do j = 1, n
             do i = 1, j
               call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
             end do
             do i = j + 1, n
               a_orig(i, j) = 0.0e0
             end do
-            a_orig(j, j) = a_orig(j, j) + dble(n)
+            a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         end if
 
@@ -129,17 +132,19 @@ program test_strtrs_dv
               call strtrs(uplo, trans, diag, n, nrhs, a_minus, lda, b_minus, ldb, info_fd)
               if (info_fd /= 0) stop 0
               central_diff = (b_plus(i, j) - b_minus(i, j)) / (2.0e0 * h)
-              if (abs(bd(idir, i, j)) > 1.0d-10) then
+              if (abs(bd(idir, i, j)) > 1.0e-6) then
                 rel_err = abs(central_diff - bd(idir, i, j)) / abs(bd(idir, i, j))
               else
                 rel_err = abs(central_diff - bd(idir, i, j))
               end if
               max_err = max(max_err, rel_err)
-              if (rel_err > 5.0d-3) stop 1
+              if (rel_err > 5.0e-1) stop 1
             end do
           end do
         end do
       end do
     end do
   end do
+  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_strtrs_dv

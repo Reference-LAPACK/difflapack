@@ -1,10 +1,10 @@
-! Scalar reverse test for CGESVX_B vs FD (FACT='N'; TRANS='N' and 'T').
+! Scalar reverse test for CGESVX_B vs FD (FACT='N'; TRANS='N' and 'C').
 program test_cgesvx_b
   use lapack_linear_test_helpers, only: lapack_strict_check_cgesvx
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n
-  real, parameter :: h = 1.0e-3
+  real, parameter :: h = 1.0e-4
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -16,14 +16,15 @@ program test_cgesvx_b
 
   integer :: info, info_fd, i, j
   integer :: ipiv(n), seed_array(33)
+  real :: rwork(2 * n)
   real :: rr, ri
   complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: adb(lda, n), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: a_dir(lda, n), b_dir(ldb, nrhs)
   complex :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
-  real :: r(n), c(n), rwork(2 * n), ferr(nrhs), berr(nrhs), rcond
   complex :: work(2 * n)
+  real :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   complex :: af_w(ldaf, n), x_fd(ldx, nrhs)
   character(len=1) :: equed
   real :: vjp_ad, vjp_fd, j_plus, j_minus, abs_err, abs_ref, rel_err
@@ -36,7 +37,7 @@ program test_cgesvx_b
   write (*, '(1x,a)') '========================================'
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
@@ -52,25 +53,29 @@ program test_cgesvx_b
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call random_number(rr)
+        call random_number(ri)
         x_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
       end do
     end do
@@ -90,7 +95,7 @@ program test_cgesvx_b
     af = (0.0e0, 0.0e0)
     b = b_orig
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, work, rwork, &
+    call cgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, work, rwork,  &
         info)
     if (info /= 0) stop 0
 
@@ -114,7 +119,7 @@ program test_cgesvx_b
     b_plus = b_orig + h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call cgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_plus = 0.0e0
@@ -128,7 +133,7 @@ program test_cgesvx_b
     b_minus = b_orig - h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr, &
+    call cgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, rcond, ferr, berr,  &
         work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_minus = 0.0e0
@@ -140,9 +145,9 @@ program test_cgesvx_b
 
     vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
     abs_err = abs(vjp_fd - vjp_ad)
-    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
     rel_err = abs_err / abs_ref
-    bad = rel_err > 3.0e-1
+    bad = rel_err > 1.0e-1
     write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', rel_err
     if (bad) stop 1
     write (*, '(1x,a)') 'PASS (this TRANS).'

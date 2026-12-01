@@ -30,15 +30,28 @@ SUBROUTINE CGBSVX_B(TRANS, N, KL, KU, NRHS, AFB, ADB, LDAFB, IPIV, X, BDB, LDX, 
     RETURN
   END IF
 
-  ADB(1:LDAFB, 1:N) = (0.0e0, 0.0e0)
-  DO J = 1, N
-    ILO = MAX(1, J - KU)
-    IHI = MIN(N, J + KL)
-    DO I = ILO, IHI
-      KD = KU + 1 + I - J
-      DO K = 1, NRHS
-        ADB(KD, J) = ADB(KD, J) - BDB(I, K) * X(J, K)
+  ADB(1:LDAFB, 1:N) = (0.0E0, 0.0E0)
+  IF (TRANS == 'N' .OR. TRANS == 'n') THEN
+    DO J = 1, N
+      ILO = MAX(1, J - KU)
+      IHI = MIN(N, J + KL)
+      DO I = ILO, IHI
+        KD = KU + 1 + I - J
+        DO K = 1, NRHS
+          ADB(KD, J) = ADB(KD, J) - BDB(I, K) * CONJG(X(J, K))
+        END DO
       END DO
     END DO
-  END DO
+  ELSE
+    DO J = 1, N
+      ILO = MAX(1, J - KU)
+      IHI = MIN(N, J + KL)
+      DO I = ILO, IHI
+        KD = KU + 1 + I - J
+        DO K = 1, NRHS
+          ADB(KD, J) = ADB(KD, J) - CONJG(BDB(J, K)) * X(I, K)
+        END DO
+      END DO
+    END DO
+  END IF
 END SUBROUTINE CGBSVX_B

@@ -9,11 +9,12 @@ SUBROUTINE CGBSVX_DV(FACT, TRANS, N, KL, KU, NRHS, AB, LDAB, AFB, LDAFB, DAB, IP
   INTEGER, INTENT(OUT) :: INFO
   CHARACTER(1), INTENT(INOUT) :: EQUED
   INTEGER, INTENT(INOUT) :: IPIV(*)
+  REAL, INTENT(INOUT) :: RWORK(*)
   COMPLEX, INTENT(INOUT) :: AB(LDAB, *), AFB(LDAFB, *), B(LDB, *), WORK(*)
   COMPLEX, INTENT(IN) :: DAB(ndir, LDAB, N)
   COMPLEX, INTENT(INOUT) :: bd(NDIR, LDB, NRHS)
   COMPLEX, INTENT(INOUT) :: X(LDX, *)
-  REAL, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*), RWORK(*)
+  REAL, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*)
   REAL, INTENT(OUT) :: RCOND
 
   INTEGER :: I, J, IR, IDIR, JLO, JHI, ILO, IHI, KD, INFO_RS
@@ -51,6 +52,17 @@ SUBROUTINE CGBSVX_DV(FACT, TRANS, N, KL, KU, NRHS, AB, LDAB, AFB, LDAFB, DAB, IP
           DO I = ILO, IHI
             KD = KU + 1 + I - J
             BTMP(J, IR) = BTMP(J, IR) - DAB(IDIR, KD, J) * X(I, IR)
+          END DO
+        END DO
+      END DO
+    CASE ('C', 'c')
+      DO IR = 1, NRHS
+        DO J = 1, N
+          ILO = MAX(1, J - KU)
+          IHI = MIN(N, J + KL)
+          DO I = ILO, IHI
+            KD = KU + 1 + I - J
+            BTMP(J, IR) = BTMP(J, IR) - CONJG(DAB(IDIR, KD, J)) * X(I, IR)
           END DO
         END DO
       END DO

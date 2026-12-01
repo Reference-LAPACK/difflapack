@@ -1,4 +1,4 @@
-!  CTRTRS_DV: Vector forward for CTRTRS (DIAG='N' or 'U'; TRANS='N', 'T', or 'C').
+!  CTRTRS_DV: Vector forward for CTRTRS (DIAG='N' or 'U'; TRANS='N' or 'T').
 !
 !  =====================================================================
 SUBROUTINE CTRTRS_DV(uplo, trans, diag, n, nrhs, a, ad, lda, b, bd, ldb, info, ndir)
@@ -12,11 +12,9 @@ SUBROUTINE CTRTRS_DV(uplo, trans, diag, n, nrhs, a, ad, lda, b, bd, ldb, info, n
   COMPLEX, INTENT(IN) :: ad(ndir, lda, n)
   COMPLEX, INTENT(INOUT) :: bd(ndir, ldb, nrhs)
 
-  COMPLEX, PARAMETER :: neg_one = (-1.0e0, 0.0e0), one = (1.0e0, 0.0e0)
   INTEGER :: idir, info_rs, i, j
   COMPLEX :: ad_dir(lda, n), bd_dir(ldb, nrhs)
   COMPLEX :: adw(n, n)
-  CHARACTER :: trs
 
   EXTERNAL :: CTRTRS, CGEMM
 
@@ -25,8 +23,7 @@ SUBROUTINE CTRTRS_DV(uplo, trans, diag, n, nrhs, a, ad, lda, b, bd, ldb, info, n
     info = -2
     RETURN
   END IF
-  IF (.NOT. (trans == 'N' .OR. trans == 'n' .OR. trans == 'T' .OR. trans == 't' &
-       .OR. trans == 'C' .OR. trans == 'c')) THEN
+  IF (.NOT. (trans == 'N' .OR. trans == 'n' .OR. trans == 'T' .OR. trans == 't' .OR. trans == 'C' .OR. trans == 'c')) THEN
     info = -1
     RETURN
   END IF
@@ -39,40 +36,28 @@ SUBROUTINE CTRTRS_DV(uplo, trans, diag, n, nrhs, a, ad, lda, b, bd, ldb, info, n
       END DO
     END DO
     IF (trans == 'N' .OR. trans == 'n') THEN
-      trs = 'N'
       IF (diag == 'U' .OR. diag == 'u') THEN
         adw(:, :) = ad_dir(1:n, 1:n)
         DO i = 1, n
-          adw(i, i) = (0.0e0, 0.0e0)
+          adw(i, i) = (0.0e0,0.0e0)
         END DO
-        CALL CGEMM('N', 'N', n, nrhs, n, neg_one, adw, n, b, ldb, one, bd_dir, ldb)
+        CALL CGEMM('N', 'N', n, nrhs, n, (-1.0e0,0.0e0), adw, n, b, ldb, (1.0e0,0.0e0), bd_dir, ldb)
       ELSE
-        CALL CGEMM('N', 'N', n, nrhs, n, neg_one, ad_dir, lda, b, ldb, one, bd_dir, ldb)
+        CALL CGEMM('N', 'N', n, nrhs, n, (-1.0e0,0.0e0), ad_dir, lda, b, ldb, (1.0e0,0.0e0), bd_dir, ldb)
       END IF
-    ELSE IF (trans == 'T' .OR. trans == 't') THEN
-      trs = 'T'
-      IF (diag == 'U' .OR. diag == 'u') THEN
-        adw(:, :) = ad_dir(1:n, 1:n)
-        DO i = 1, n
-          adw(i, i) = (0.0e0, 0.0e0)
-        END DO
-        CALL CGEMM('T', 'N', n, nrhs, n, neg_one, adw, n, b, ldb, one, bd_dir, ldb)
-      ELSE
-        CALL CGEMM('T', 'N', n, nrhs, n, neg_one, ad_dir, lda, b, ldb, one, bd_dir, ldb)
-      END IF
+      CALL CTRTRS(uplo, 'N', diag, n, nrhs, a, lda, bd_dir, ldb, info_rs)
     ELSE
-      trs = 'C'
       IF (diag == 'U' .OR. diag == 'u') THEN
         adw(:, :) = ad_dir(1:n, 1:n)
         DO i = 1, n
-          adw(i, i) = (0.0e0, 0.0e0)
+          adw(i, i) = (0.0e0,0.0e0)
         END DO
-        CALL CGEMM('C', 'N', n, nrhs, n, neg_one, adw, n, b, ldb, one, bd_dir, ldb)
+        CALL CGEMM('C', 'N', n, nrhs, n, (-1.0e0,0.0e0), adw, n, b, ldb, (1.0e0,0.0e0), bd_dir, ldb)
       ELSE
-        CALL CGEMM('C', 'N', n, nrhs, n, neg_one, ad_dir, lda, b, ldb, one, bd_dir, ldb)
+        CALL CGEMM('C', 'N', n, nrhs, n, (-1.0e0,0.0e0), ad_dir, lda, b, ldb, (1.0e0,0.0e0), bd_dir, ldb)
       END IF
+      CALL CTRTRS(uplo, 'C', diag, n, nrhs, a, lda, bd_dir, ldb, info_rs)
     END IF
-    CALL CTRTRS(uplo, trs, diag, n, nrhs, a, lda, bd_dir, ldb, info_rs)
     IF (info_rs /= 0) THEN
       info = info_rs
       RETURN

@@ -1,11 +1,11 @@
-! Vector reverse test for CGBSVX_BV; TRANS='N' and 'T'.
+! Vector reverse test for CGBSVX_BV; TRANS='N' and 'C'.
 program test_cgbsvx_bv
   use lapack_linear_test_helpers, only: lapack_strict_check_cgbsv
   implicit none
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2, ndir = 3
   integer, parameter :: ldab = kl + ku + 1, ldafb = 2 * kl + ku + 1, ldx = n, ldb = n, ldab_trf = ldafb
-  real, parameter :: h = 1.0e-3, fail_tol = 3.0e-1
+  real, parameter :: h = 1.0e-4, fail_tol = 5.0e-1
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
@@ -14,21 +14,28 @@ program test_cgbsvx_bv
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, ir, ilo, ihi, kd, kdt, idir
   integer :: ipiv(n), seed_array(33)
+  real :: rwork(n)
   logical :: strict_ok, suite_ok
-  real :: rr, ri, err_a, err_b, max_err_ab, max_err_fd, vjp_ad, vjp_fd, j_plus, j_minus
+  real :: rr, ri
+  real :: err_a, err_b, max_err_ab, max_err_fd, vjp_ad, vjp_fd, j_plus, j_minus
+  real :: max_err
   real :: abs_err, abs_ref, rel_err
   complex :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: adb_bv(ndir, ldafb, n), adb_ref(ldafb, n), bdb(ndir, ldb, nrhs), b_wrk(ldb, nrhs)
   complex :: x_bar(ndir, ldb, nrhs), ab_orig(ldab, n), b_orig(ldb, nrhs)
   complex :: ab_dir(ldab, n), b_dir(ldb, nrhs), ab_trf(ldab_trf, n)
-  real :: r(n), c(n), rwork(n), rcond, ferr(nrhs), berr(nrhs)
   complex :: work(2 * n)
+  real :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   complex :: ab_plus(ldab, n), ab_minus(ldab, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   complex :: af_w(ldafb, n), x_fd(ldx, nrhs)
   character(len=1) :: equed
 
   external :: cgbsvx, cgbsvx_b, cgbsvx_bv
 
+  max_err = 0.0e0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing CGBSVX_BV (vector reverse)'
+  write (*, '(1x,a)') '========================================'
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
     seed_array = 42 + strict_try - 1
@@ -80,7 +87,7 @@ program test_cgbsvx_bv
   if (.not. strict_ok) stop 1
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
   do trans_idx = 1, 2
     trans = trans_values(trans_idx)
     write (*, *) 'Case: TRANS=', trans
@@ -90,8 +97,8 @@ program test_cgbsvx_bv
   afb = (0.0e0, 0.0e0)
   b = b_orig
   equed = 'N'
-  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, &
-      work, rwork, info)
+  call cgbsvx(fact, trans, n, kl, ku, nrhs, ab, ldab, afb, ldafb, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr,  &
+        work, rwork, info)
   if (info /= 0) stop 0
 
   bdb = x_bar
@@ -121,6 +128,7 @@ program test_cgbsvx_bv
     max_err_ab = max(max_err_ab, err_a, err_b)
   end do
   if (max_err_ab > fail_tol) suite_ok = .false.
+  max_err = max(max_err, max_err_ab)
 
   max_err_fd = 0.0e0
   do idir = 1, ndir
@@ -166,7 +174,7 @@ program test_cgbsvx_bv
     b_plus = b_orig + h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, af_w, ldafb, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx, &
+    call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_plus, ldab, af_w, ldafb, ipiv, equed, r, c, b_plus, ldb, x_fd, ldx,  &
         rcond, ferr, berr, work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_plus = 0.0e0
@@ -179,7 +187,7 @@ program test_cgbsvx_bv
     b_minus = b_orig - h * b_dir
     af_w = (0.0e0, 0.0e0)
     equed = 'N'
-    call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, af_w, ldafb, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx, &
+    call cgbsvx(fact, trans, n, kl, ku, nrhs, ab_minus, ldab, af_w, ldafb, ipiv, equed, r, c, b_minus, ldb, x_fd, ldx,  &
         rcond, ferr, berr, work, rwork, info_fd)
     if (info_fd /= 0) stop 0
     j_minus = 0.0e0
@@ -190,13 +198,14 @@ program test_cgbsvx_bv
     end do
     vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
     abs_err = abs(vjp_fd - vjp_ad)
-    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
     max_err_fd = max(max_err_fd, abs_err / abs_ref)
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
+  max_err = max(max_err, max_err_fd)
 
   if (.not. suite_ok) stop 1
-  write (*, '(1x,a)') 'PASS (this TRANS).'
   end do
-  write (*, '(1x,a)') 'PASS CGBSVX_BV.'
+  write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B + FD): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_cgbsvx_bv

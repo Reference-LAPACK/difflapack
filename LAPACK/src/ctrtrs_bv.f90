@@ -1,4 +1,4 @@
-!  CTRTRS_BV: Vector reverse for CTRTRS (DIAG='N' or 'U'; TRANS='N', 'T', or 'C').
+!  CTRTRS_BV: Vector reverse for CTRTRS (DIAG='N' or 'U'; TRANS='N' or 'T').
 !
 !  =====================================================================
 SUBROUTINE CTRTRS_BV(uplo, trans, diag, n, nrhs, a, adb, lda, b, bdb, ldb, info, ndir)
@@ -8,12 +8,11 @@ SUBROUTINE CTRTRS_BV(uplo, trans, diag, n, nrhs, a, adb, lda, b, bdb, ldb, info,
   INTEGER, INTENT(IN) :: n, nrhs, lda, ldb, ndir
   INTEGER, INTENT(OUT) :: info
   COMPLEX, INTENT(IN) :: a(lda, *), b(ldb, *)
+  ! Tapenade-style vector layout: leading dimension is direction.
   COMPLEX, INTENT(OUT) :: adb(ndir, lda, n)
   COMPLEX, INTENT(INOUT) :: bdb(ndir, ldb, nrhs)
 
-  COMPLEX, PARAMETER :: neg_one = (-1.0e0, 0.0e0), one = (1.0e0, 0.0e0), czero = (0.0e0, 0.0e0)
-  INTEGER :: idir, ii, jj, jd, info_rs, alloc_stat
-  COMPLEX, ALLOCATABLE :: wrk(:, :)
+  INTEGER :: idir, info_rs, i, j
   COMPLEX, ALLOCATABLE :: btmp(:, :), atmp(:, :)
 
   EXTERNAL :: CTRTRS, CGEMM
@@ -23,135 +22,50 @@ SUBROUTINE CTRTRS_BV(uplo, trans, diag, n, nrhs, a, adb, lda, b, bdb, ldb, info,
     info = -2
     RETURN
   END IF
-  IF (.NOT. (trans == 'N' .OR. trans == 'n' .OR. trans == 'T' .OR. trans == 't' &
-       .OR. trans == 'C' .OR. trans == 'c')) THEN
+  IF (.NOT. (trans == 'N' .OR. trans == 'n' .OR. trans == 'T' .OR. trans == 't' .OR. trans == 'C' .OR. trans == 'c')) THEN
     info = -1
     RETURN
   END IF
 
-  IF (trans == 'N' .OR. trans == 'n') THEN
-    DO idir = 1, ndir
-      ALLOCATE(btmp(ldb, nrhs), atmp(lda, n))
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          btmp(ii, jd) = bdb(idir, ii, jd)
-        END DO
+  DO idir = 1, ndir
+    ! Solve per direction (dir-first slices are not contiguous).
+    ALLOCATE(btmp(ldb, nrhs), atmp(lda, n))
+    DO j = 1, nrhs
+      DO i = 1, n
+        btmp(i, j) = bdb(idir, i, j)
       END DO
-      CALL CTRTRS(uplo, 'C', diag, n, nrhs, a, lda, btmp, ldb, info_rs)
-      IF (info_rs /= 0) THEN
-        info = info_rs
-        DEALLOCATE(btmp, atmp)
-        RETURN
-      END IF
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          bdb(idir, ii, jd) = btmp(ii, jd)
-        END DO
-      END DO
-      CALL CGEMM('N', 'C', n, n, nrhs, neg_one, btmp, ldb, b, ldb, czero, atmp, lda)
-      DO jj = 1, n
-        DO ii = 1, n
-          adb(idir, ii, jj) = atmp(ii, jj)
-        END DO
-      END DO
-      IF (diag == 'U' .OR. diag == 'u') THEN
-        DO ii = 1, n
-          adb(idir, ii, ii) = czero
-        END DO
-      END IF
-      DEALLOCATE(btmp, atmp)
     END DO
-  ELSE IF (trans == 'T' .OR. trans == 't') THEN
-    ALLOCATE(wrk(n, n), stat=alloc_stat)
-    IF (alloc_stat /= 0) THEN
-      info = -100
+    IF (trans == 'N' .OR. trans == 'n') THEN
+      CALL CTRTRS(uplo, 'C', diag, n, nrhs, a, lda, btmp, ldb, info_rs)
+    ELSE
+      CALL CTRTRS(uplo, 'N', diag, n, nrhs, a, lda, btmp, ldb, info_rs)
+    END IF
+    IF (info_rs /= 0) THEN
+      info = info_rs
+      DEALLOCATE(btmp, atmp)
       RETURN
     END IF
-    DO idir = 1, ndir
-      ALLOCATE(btmp(ldb, nrhs), atmp(lda, n))
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          btmp(ii, jd) = bdb(idir, ii, jd)
-        END DO
+    DO j = 1, nrhs
+      DO i = 1, n
+        bdb(idir, i, j) = btmp(i, j)
       END DO
-      CALL CGEMM('N', 'C', n, n, nrhs, one, b, ldb, btmp, ldb, czero, atmp, lda)
-      DO jj = 1, n
-        DO ii = 1, n
-          adb(idir, ii, jj) = atmp(ii, jj)
-        END DO
-      END DO
-      DO jj = 1, n
-        DO ii = 1, n
-          wrk(ii, jj) = adb(idir, jj, ii)
-        END DO
-      END DO
-      CALL CTRTRS(uplo, 'N', diag, n, n, a, lda, wrk, n, info_rs)
-      IF (info_rs /= 0) THEN
-        info = info_rs
-        DEALLOCATE(wrk, btmp, atmp)
-        RETURN
-      END IF
-      DO jj = 1, n
-        DO ii = 1, n
-          adb(idir, ii, jj) = -conjg(wrk(jj, ii))
-        END DO
-      END DO
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          btmp(ii, jd) = conjg(btmp(ii, jd))
-        END DO
-      END DO
-      CALL CTRTRS(uplo, 'N', diag, n, nrhs, a, lda, btmp, ldb, info_rs)
-      IF (info_rs /= 0) THEN
-        info = info_rs
-        DEALLOCATE(wrk, btmp, atmp)
-        RETURN
-      END IF
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          bdb(idir, ii, jd) = conjg(btmp(ii, jd))
-        END DO
-      END DO
-      IF (diag == 'U' .OR. diag == 'u') THEN
-        DO ii = 1, n
-          adb(idir, ii, ii) = czero
-        END DO
-      END IF
-      DEALLOCATE(btmp, atmp)
     END DO
-    DEALLOCATE(wrk)
-  ELSE
-    DO idir = 1, ndir
-      ALLOCATE(btmp(ldb, nrhs), atmp(lda, n))
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          btmp(ii, jd) = bdb(idir, ii, jd)
-        END DO
+    IF (trans == 'N' .OR. trans == 'n') THEN
+      CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), btmp, ldb, b, ldb, (0.0e0,0.0e0), atmp, lda)
+    ELSE
+      CALL CGEMM('N', 'C', n, n, nrhs, (-1.0e0,0.0e0), b, ldb, btmp, ldb, (0.0e0,0.0e0), atmp, lda)
+    END IF
+    DO j = 1, n
+      DO i = 1, n
+        adb(idir, i, j) = atmp(i, j)
       END DO
-      CALL CTRTRS(uplo, 'N', diag, n, nrhs, a, lda, btmp, ldb, info_rs)
-      IF (info_rs /= 0) THEN
-        info = info_rs
-        DEALLOCATE(btmp, atmp)
-        RETURN
-      END IF
-      DO jd = 1, nrhs
-        DO ii = 1, n
-          bdb(idir, ii, jd) = btmp(ii, jd)
-        END DO
-      END DO
-      CALL CGEMM('N', 'C', n, n, nrhs, neg_one, b, ldb, btmp, ldb, czero, atmp, lda)
-      DO jj = 1, n
-        DO ii = 1, n
-          adb(idir, ii, jj) = atmp(ii, jj)
-        END DO
-      END DO
-      IF (diag == 'U' .OR. diag == 'u') THEN
-        DO ii = 1, n
-          adb(idir, ii, ii) = czero
-        END DO
-      END IF
-      DEALLOCATE(btmp, atmp)
     END DO
-  END IF
+    IF (diag == 'U' .OR. diag == 'u') THEN
+      DO i = 1, n
+        adb(idir, i, i) = (0.0e0,0.0e0)
+      END DO
+    END IF
+    DEALLOCATE(btmp, atmp)
+  END DO
 
 END SUBROUTINE CTRTRS_BV

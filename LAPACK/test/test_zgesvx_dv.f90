@@ -1,4 +1,4 @@
-! Vector forward test for ZGESVX_DV vs central FD; TRANS='N' and 'T'.
+! Vector forward test for ZGESVX_DV vs central FD; TRANS='N' and 'C'.
 program test_zgesvx_dv
   use lapack_linear_test_helpers, only: lapack_strict_check_zgesvx
   implicit none
@@ -16,17 +16,17 @@ program test_zgesvx_dv
 
   integer :: info, info_fd, i, j, idir
   integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
-  complex*16 :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
-  complex*16 :: ad(ndir, lda, n), bd(ndir, ldb, nrhs)
-  complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
-  double precision :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
-  complex*16 :: work(2 * n)
   double precision :: rwork(2 * n)
+  double precision :: rr, ri
+  double complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
+  double complex :: ad(ndir, lda, n), bd(ndir, ldb, nrhs)
+  double complex :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
+  double complex :: work(2 * n)
+  double precision :: r(n), c(n), ferr(nrhs), berr(nrhs), rcond
   character(len=1) :: equed
-  complex*16 :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
-  complex*16 :: af_w(ldaf, n), x_plus(ldx, nrhs), x_minus(ldx, nrhs)
-  complex*16 :: central_diff
+  double complex :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  double complex :: af_w(ldaf, n), x_plus(ldx, nrhs), x_minus(ldx, nrhs)
+  double complex :: central_diff
   double precision :: rel_err, max_err
 
   external :: zgesvx, zgesvx_dv
@@ -43,15 +43,15 @@ program test_zgesvx_dv
       do i = 1, n
         call random_number(rr)
         call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0, 8)
+        a_orig(i, j) = dcmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0)
       end do
-      a_orig(j, j) = a_orig(j, j) + cmplx(dble(n), 0.0d0, 8)
+      a_orig(j, j) = a_orig(j, j) + dcmplx(dble(n), 0.0d0)
     end do
     do j = 1, nrhs
       do i = 1, n
         call random_number(rr)
         call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        b_orig(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
       end do
     end do
     do idir = 1, ndir
@@ -59,14 +59,14 @@ program test_zgesvx_dv
         do i = 1, n
           call random_number(rr)
           call random_number(ri)
-          ad_orig(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          ad_orig(idir, i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
           call random_number(rr)
           call random_number(ri)
-          bd_orig(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          bd_orig(idir, i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
         end do
       end do
     end do
@@ -79,7 +79,7 @@ program test_zgesvx_dv
   end if
 
   trans_values(1) = 'N'
-  trans_values(2) = 'T'
+  trans_values(2) = 'C'
   do trans_idx = 1, 2
     trans = trans_values(trans_idx)
     write (*, *) 'Case: TRANS=', trans
@@ -90,8 +90,8 @@ program test_zgesvx_dv
   ad = ad_orig
   bd = bd_orig
   equed = 'N'
-  call zgesvx_dv(fact, trans, n, nrhs, a, ad, lda, af, ldaf, ipiv, equed, r, c, b, bd, ldb, x, ldx, rcond, ferr, berr, &
-      work, rwork, info, ndir)
+  call zgesvx_dv(fact, trans, n, nrhs, a, ad, lda, af, ldaf, ipiv, equed, r, c, b, bd, ldb, x, ldx, rcond, ferr, berr,  &
+        work, rwork, info, ndir)
   if (info /= 0) then
     write (*, *) 'ERROR: ZGESVX_DV info = ', info
     stop 1
@@ -105,15 +105,15 @@ program test_zgesvx_dv
         b_plus = b_orig + h * bd_orig(idir, :, :)
         af_w = (0.0d0, 0.0d0)
         equed = 'N'
-        call zgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_plus, ldx, rcond, ferr, &
-            berr, work, rwork, info_fd)
+        call zgesvx(fact, trans, n, nrhs, a_plus, lda, af_w, ldaf, ipiv, equed, r, c, b_plus, ldb, x_plus, ldx, rcond, ferr,  &
+        berr, work, rwork, info_fd)
         if (info_fd /= 0) stop 0
         a_minus = a_orig - h * ad_orig(idir, :, :)
         b_minus = b_orig - h * bd_orig(idir, :, :)
         af_w = (0.0d0, 0.0d0)
         equed = 'N'
-        call zgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_minus, ldx, rcond, &
-            ferr, berr, work, rwork, info_fd)
+        call zgesvx(fact, trans, n, nrhs, a_minus, lda, af_w, ldaf, ipiv, equed, r, c, b_minus, ldb, x_minus, ldx, rcond,  &
+        ferr, berr, work, rwork, info_fd)
         if (info_fd /= 0) stop 0
         central_diff = (x_plus(i, j) - x_minus(i, j)) / (2.0d0 * h)
         if (abs(bd(idir, i, j)) > 1.0d-10) then
@@ -122,7 +122,7 @@ program test_zgesvx_dv
           rel_err = abs(central_diff - bd(idir, i, j))
         end if
         max_err = max(max_err, rel_err)
-        if (rel_err > 3.0d-1) then
+        if (rel_err > 5.0d-3) then
           write (*, *) 'FAIL idir,i,j,rel', idir, i, j, rel_err
           stop 1
         end if

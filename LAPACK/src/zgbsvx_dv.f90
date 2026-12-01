@@ -1,4 +1,4 @@
-!  ZGBSVX_DV: One ZGBSVX then band matvec + ZGBTRS per direction (solution in X).
+!  ZGBSVX_DV: One DGBSVX then band matvec + ZGBTRS per direction (solution in X).
 !
 !  =====================================================================
 SUBROUTINE ZGBSVX_DV(FACT, TRANS, N, KL, KU, NRHS, AB, LDAB, AFB, LDAFB, DAB, IPIV, EQUED, R, C, B, LDB, X, LDX, RCOND, FERR, BERR, WORK, RWORK, BD, NDIR, INFO)
@@ -9,15 +9,16 @@ SUBROUTINE ZGBSVX_DV(FACT, TRANS, N, KL, KU, NRHS, AB, LDAB, AFB, LDAFB, DAB, IP
   INTEGER, INTENT(OUT) :: INFO
   CHARACTER(1), INTENT(INOUT) :: EQUED
   INTEGER, INTENT(INOUT) :: IPIV(*)
-  COMPLEX*16, INTENT(INOUT) :: AB(LDAB, *), AFB(LDAFB, *), B(LDB, *), WORK(*)
-  COMPLEX*16, INTENT(IN) :: DAB(ndir, LDAB, N)
-  COMPLEX*16, INTENT(INOUT) :: bd(NDIR, LDB, NRHS)
-  COMPLEX*16, INTENT(INOUT) :: X(LDX, *)
-  DOUBLE PRECISION, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*), RWORK(*)
+  DOUBLE PRECISION, INTENT(INOUT) :: RWORK(*)
+  DOUBLE COMPLEX, INTENT(INOUT) :: AB(LDAB, *), AFB(LDAFB, *), B(LDB, *), WORK(*)
+  DOUBLE COMPLEX, INTENT(IN) :: DAB(ndir, LDAB, N)
+  DOUBLE COMPLEX, INTENT(INOUT) :: bd(NDIR, LDB, NRHS)
+  DOUBLE COMPLEX, INTENT(INOUT) :: X(LDX, *)
+  DOUBLE PRECISION, INTENT(INOUT) :: R(*), C(*), FERR(*), BERR(*)
   DOUBLE PRECISION, INTENT(OUT) :: RCOND
 
   INTEGER :: I, J, IR, IDIR, JLO, JHI, ILO, IHI, KD, INFO_RS
-  COMPLEX*16 :: BTMP(LDB, NRHS)
+  DOUBLE COMPLEX :: BTMP(LDB, NRHS)
 
   EXTERNAL :: ZGBSVX, ZGBTRS
 
@@ -51,6 +52,17 @@ SUBROUTINE ZGBSVX_DV(FACT, TRANS, N, KL, KU, NRHS, AB, LDAB, AFB, LDAFB, DAB, IP
           DO I = ILO, IHI
             KD = KU + 1 + I - J
             BTMP(J, IR) = BTMP(J, IR) - DAB(IDIR, KD, J) * X(I, IR)
+          END DO
+        END DO
+      END DO
+    CASE ('C', 'c')
+      DO IR = 1, NRHS
+        DO J = 1, N
+          ILO = MAX(1, J - KU)
+          IHI = MIN(N, J + KL)
+          DO I = ILO, IHI
+            KD = KU + 1 + I - J
+            BTMP(J, IR) = BTMP(J, IR) - CONJG(DAB(IDIR, KD, J)) * X(I, IR)
           END DO
         END DO
       END DO
