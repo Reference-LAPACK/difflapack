@@ -23,7 +23,7 @@ SUBROUTINE SSYEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, &
 
 !     .. Local Arrays ..
   REAL, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  REAL, DIMENSION(:, :), ALLOCATABLE :: v, vtad, vtadv, fvtadv
+  REAL, DIMENSION(:, :), ALLOCATABLE :: v, vtad, vtadv, fvtadv, ad_tmp
 
 !     .. External Subroutines ..
   LOGICAL :: LSAME
@@ -62,7 +62,7 @@ SUBROUTINE SSYEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, &
   END IF
 
   ALLOCATE(ALOCAL(N, N), V(N, N), Fmat(N, N), AD_full(N, N), &
-       VtAd(N, N), VtAdV(N, N), FVtAdV(N, N))
+       VtAd(N, N), VtAdV(N, N), FVtAdV(N, N), ad_tmp(N, N))
   CALL SLACPY('A', N, N, A, LDA, ALOCAL, N)
   CALL SSYEVD(JOBZ, UPLO, N, ALOCAL, N, W, WORK, LWORK, IWORK, LIWORK, INFO)
   IF (INFO /= 0) THEN
@@ -111,9 +111,14 @@ SUBROUTINE SSYEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, &
     END DO
 
     CALL SHADAMARD('N', 'N', N, N, 1.0e0, Fmat, N, VtAdV, N, 0.0e0, FVtAdV, N)
-    CALL SGEMM('N', 'N', N, N, N, 1.0e0, V, N, FVtAdV, N, 0.0e0, ad(idir, 1, 1), LDA)
+    CALL SGEMM('N', 'N', N, N, N, 1.0e0, V, N, FVtAdV, N, 0.0e0, ad_tmp, N)
+    DO j = 1, N
+      DO i = 1, N
+        ad(idir, i, j) = ad_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VtAd, VtAdV, FVtAdV)
+  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VtAd, VtAdV, FVtAdV, ad_tmp)
 
 END SUBROUTINE SSYEVD_DV

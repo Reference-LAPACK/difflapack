@@ -21,7 +21,7 @@ SUBROUTINE CGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
   REAL :: den, eps_sep, smax2, sinvj
   COMPLEX, ALLOCATABLE :: acopy(:, :), v(:, :), tmp_kn(:, :), f(:, :), omegau(:, :), omegav(:, :)
   COMPLEX, ALLOCATABLE :: tmp_nk(:, :), tmp_mk2(:, :), imuu(:, :), uhs(:, :), uhdas(:, :), tmpkk(:, :)
-  COMPLEX, ALLOCATABLE :: ad_dir(:, :)
+  COMPLEX, ALLOCATABLE :: ad_dir(:, :), du_tmp(:, :), dvt_tmp(:, :)
   LOGICAL :: lsame
   EXTERNAL :: CGESDD, CGEMM, CLACPY, CLASET, LSAME
 
@@ -90,7 +90,7 @@ SUBROUTINE CGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
     RETURN
   END IF
 
-  ALLOCATE(v(n, k), tmp_kn(k, n), f(k, k), omegau(k, k), omegav(k, k))
+  ALLOCATE(v(n, k), tmp_kn(k, n), f(k, k), omegau(k, k), omegav(k, k), du_tmp(m, k), dvt_tmp(k, n))
   DO j = 1, k
     DO i = 1, n
       v(i, j) = CONJG(vt(j, i))
@@ -145,8 +145,8 @@ SUBROUTINE CGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
       END IF
     END DO
 
-    CALL CGEMM('N', 'N', m, k, k, cone, u, ldu, omegau, k, czero, du(idir, 1, 1), ldu)
-    CALL CGEMM('N', 'N', k, n, k, -cone, omegav, k, vt, ldvt, czero, dvt(idir, 1, 1), ldvt)
+    CALL CGEMM('N', 'N', m, k, k, cone, u, ldu, omegau, k, czero, du_tmp, m)
+    CALL CGEMM('N', 'N', k, n, k, -cone, omegav, k, vt, ldvt, czero, dvt_tmp, k)
 
     IF (m > n) THEN
       ALLOCATE(tmp_nk(n, k), tmp_mk2(m, k), imuu(m, m))
@@ -160,7 +160,7 @@ SUBROUTINE CGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
       CALL CGEMM('N', 'N', m, k, n, cone, ad_dir, lda, tmp_nk, n, czero, tmp_mk2, m)
       CALL CLASET('A', m, m, czero, cone, imuu, m)
       CALL CGEMM('N', 'C', m, m, k, -cone, u, ldu, u, ldu, cone, imuu, m)
-      CALL CGEMM('N', 'N', m, k, m, cone, imuu, m, tmp_mk2, m, cone, du(idir, 1, 1), ldu)
+      CALL CGEMM('N', 'N', m, k, m, cone, imuu, m, tmp_mk2, m, cone, du_tmp, m)
       DEALLOCATE(tmp_nk, tmp_mk2, imuu)
     ELSE IF (m < n) THEN
       ALLOCATE(uhs(k, m), uhdas(k, n), tmpkk(k, k), tmp_mk2(k, n))
@@ -176,14 +176,24 @@ SUBROUTINE CGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
       CALL CGEMM('N', 'N', k, n, k, cone, tmpkk, k, vt, ldvt, czero, tmp_mk2, k)
       DO j = 1, n
         DO i = 1, k
-          dvt(idir, i, j) = dvt(idir, i, j) + uhdas(i, j) - tmp_mk2(i, j)
+          dvt_tmp(i, j) = dvt_tmp(i, j) + uhdas(i, j) - tmp_mk2(i, j)
         END DO
       END DO
       DEALLOCATE(uhs, uhdas, tmpkk, tmp_mk2)
     END IF
+    DO j = 1, k
+      DO i = 1, m
+        du(idir, i, j) = du_tmp(i, j)
+      END DO
+    END DO
+    DO j = 1, n
+      DO i = 1, k
+        dvt(idir, i, j) = dvt_tmp(i, j)
+      END DO
+    END DO
     DEALLOCATE(ad_dir)
   END DO
 
-  DEALLOCATE(v, tmp_kn, f, omegau, omegav)
+  DEALLOCATE(v, tmp_kn, f, omegau, omegav, du_tmp, dvt_tmp)
 
 END SUBROUTINE CGESDD_DV

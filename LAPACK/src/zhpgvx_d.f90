@@ -80,8 +80,8 @@ SUBROUTINE ZHPGVX_D(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, i
       DO i = 1, j
         a_full(i, j) = AP(k)
         ad_full(i, j) = APD(k)
-        a_full(j, i) = a_full(i, j)  ! Symmetric
-        ad_full(j, i) = ad_full(i, j)
+        a_full(j, i) = CONJG(a_full(i, j))
+        ad_full(j, i) = CONJG(ad_full(i, j))
         k = k + 1
       END DO
     END DO
@@ -90,8 +90,8 @@ SUBROUTINE ZHPGVX_D(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, i
       DO i = j, N
         a_full(i, j) = AP(k)
         ad_full(i, j) = APD(k)
-        a_full(j, i) = a_full(i, j)  ! Symmetric
-        ad_full(j, i) = ad_full(i, j)
+        a_full(j, i) = CONJG(a_full(i, j))
+        ad_full(j, i) = CONJG(ad_full(i, j))
         k = k + 1
       END DO
     END DO
@@ -104,8 +104,8 @@ SUBROUTINE ZHPGVX_D(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, i
       DO i = 1, j
         b_full(i, j) = BP(k)
         bd_full(i, j) = BPD(k)
-        b_full(j, i) = b_full(i, j)  ! Symmetric
-        bd_full(j, i) = bd_full(i, j)
+        b_full(j, i) = CONJG(b_full(i, j))
+        bd_full(j, i) = CONJG(bd_full(i, j))
         k = k + 1
       END DO
     END DO
@@ -114,8 +114,8 @@ SUBROUTINE ZHPGVX_D(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, i
       DO i = j, N
         b_full(i, j) = BP(k)
         bd_full(i, j) = BPD(k)
-        b_full(j, i) = b_full(i, j)  ! Symmetric
-        bd_full(j, i) = bd_full(i, j)
+        b_full(j, i) = CONJG(b_full(i, j))
+        bd_full(j, i) = CONJG(bd_full(i, j))
         k = k + 1
       END DO
     END DO

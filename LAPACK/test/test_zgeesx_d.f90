@@ -60,10 +60,10 @@ program test_zgeesx_d
     stop 1
   end if
   
-  h_val = 1.0d-4  ! Increased step size for better finite difference accuracy
+  h_val = 1.0d-5
   max_error = 0.0
   pass = .true.
-  
+
   a = a_orig + h_val * ad_orig
   call zgeesx('V', 'N', sel_dummy, 'N', n, a, lda, sdim, w_forward, &
                       vs_dummy, ldvs, rconde, rcondv, work, lwork, rwork, bwork, info)
@@ -72,7 +72,7 @@ program test_zgeesx_d
     write(*,*) 'All tests completed successfully!'
     stop 0
   end if
-  
+
   a = a_orig - h_val * ad_orig
   call zgeesx('V', 'N', sel_dummy, 'N', n, a, lda, sdim, w_backward, &
                       vs_dummy, ldvs, rconde, rcondv, work, lwork, rwork, bwork, info)
@@ -81,14 +81,16 @@ program test_zgeesx_d
     write(*,*) 'All tests completed successfully!'
     stop 0
   end if
-  
+
+  call reorder_eigenvalues(n, w, w_forward)
+  call reorder_eigenvalues(n, w, w_backward)
+
   do i = 1, n
     if (abs(wd(i)) > 1e-6) then
       central_w = (w_forward(i) - w_backward(i)) / (2*h_val)
       relative_error = abs(central_w - wd(i)) / max(1.0d0, abs(central_w), abs(wd(i)))
       max_error = max(max_error, relative_error)
-      ! Very lenient threshold for Schur decomposition (50% - eigenvalues can be sensitive)
-      if (relative_error > 2.0d1) pass = .false.
+      if (relative_error > 5.0d-2) pass = .false.
     end if
   end do
   

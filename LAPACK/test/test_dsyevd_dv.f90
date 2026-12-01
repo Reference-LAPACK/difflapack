@@ -110,11 +110,27 @@ program test_dsyevd_dv
               a_plus(i, j) = a_plus(i, j) + 1.0d-6 * ad_dir(idir, i, j)
             end do
           end do
-          do j = 1, n
-            do i = j + 1, n
-              a_plus(j, i) = a_plus(i, j)
+          if (uplo == 'L' .or. uplo == 'l') then
+            if (uplo == 'L' .or. uplo == 'l') then
+              do j = 1, n
+                do i = j + 1, n
+                  a_plus(j, i) = a_plus(i, j)
+                end do
+              end do
+            else
+              do j = 1, n
+                do i = j + 1, n
+                  a_plus(i, j) = a_plus(j, i)
+                end do
+              end do
+            end if
+          else
+            do j = 1, n
+              do i = j + 1, n
+                a_plus(i, j) = a_plus(j, i)
+              end do
             end do
-          end do
+          end if
         else
           do j = 1, n
             do i = 1, j
@@ -140,11 +156,27 @@ program test_dsyevd_dv
               a_minus(i, j) = a_minus(i, j) - 1.0d-6 * ad_dir(idir, i, j)
             end do
           end do
-          do j = 1, n
-            do i = j + 1, n
-              a_minus(j, i) = a_minus(i, j)
+          if (uplo == 'L' .or. uplo == 'l') then
+            if (uplo == 'L' .or. uplo == 'l') then
+              do j = 1, n
+                do i = j + 1, n
+                  a_minus(j, i) = a_minus(i, j)
+                end do
+              end do
+            else
+              do j = 1, n
+                do i = j + 1, n
+                  a_minus(i, j) = a_minus(j, i)
+                end do
+              end do
+            end if
+          else
+            do j = 1, n
+              do i = j + 1, n
+                a_minus(i, j) = a_minus(j, i)
+              end do
             end do
-          end do
+          end if
         else
           do j = 1, n
             do i = 1, j
@@ -181,7 +213,7 @@ program test_dsyevd_dv
       ad_result = wd(idir, i)
       rel_err = abs(central_diff - ad_result) / max(1.0d0, abs(central_diff), abs(ad_result))
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 100.0d0) has_large_errors = .true.
+      if (rel_err > 1.0d-3) has_large_errors = .true.
     end do
 
     do j = 1, m
@@ -191,7 +223,7 @@ program test_dsyevd_dv
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(1.0d0, abs(central_diff), abs(ad_result))
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 5.0d0) has_large_errors = .true.
+        if (rel_err > 1.0d-2) has_large_errors = .true.
       end do
     end do
 

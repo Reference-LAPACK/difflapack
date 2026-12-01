@@ -73,7 +73,7 @@ program test_spteqr_d
 contains
 
   subroutine check_derivatives()
-    real, parameter :: h = 1.0e-4
+    real, parameter :: h = 1.0e-3
     real :: err, max_w, max_z, cd, ad
     integer :: ii, jj
     logical :: fail

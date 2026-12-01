@@ -69,7 +69,7 @@ program test_ssyev_dv
   m = n
   write(*,'(1x,a)') 'SSYEV_DV completed successfully'
   write(*,'(1x,a)') 'Checking derivatives vs central finite differences...'
-  write(*,'(1x,a,es15.8)') 'Step size h = ', 1.0e-6
+  write(*,'(1x,a,es15.8)') 'Step size h = ', 1.0e-3
   write(*,'(1x,a)') ''
 
   do idir = 1, ndir
@@ -80,14 +80,30 @@ program test_ssyev_dv
     a_plus = a_orig
     do j = 1, n
       do i = j, n
-        a_plus(i, j) = a_plus(i, j) + 1.0e-6 * ad_dir(idir, i, j)
+        a_plus(i, j) = a_plus(i, j) + 1.0e-3 * ad_dir(idir, i, j)
       end do
     end do
-    do j = 1, n
-      do i = j + 1, n
-        a_plus(j, i) = a_plus(i, j)
+    if (uplo == 'L' .or. uplo == 'l') then
+      if (uplo == 'L' .or. uplo == 'l') then
+        do j = 1, n
+          do i = j + 1, n
+            a_plus(j, i) = a_plus(i, j)
+          end do
+        end do
+      else
+        do j = 1, n
+          do i = j + 1, n
+            a_plus(i, j) = a_plus(j, i)
+          end do
+        end do
+      end if
+    else
+      do j = 1, n
+        do i = j + 1, n
+          a_plus(i, j) = a_plus(j, i)
+        end do
       end do
-    end do
+    end if
     call ssyev(jobz, uplo, n, a_plus, lda, w_fwd, work_fd, lwork, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Forward perturbation (idir=', idir, ') info = ', info_fd
@@ -97,14 +113,30 @@ program test_ssyev_dv
     a_minus = a_orig
     do j = 1, n
       do i = j, n
-        a_minus(i, j) = a_minus(i, j) - 1.0e-6 * ad_dir(idir, i, j)
+        a_minus(i, j) = a_minus(i, j) - 1.0e-3 * ad_dir(idir, i, j)
       end do
     end do
-    do j = 1, n
-      do i = j + 1, n
-        a_minus(j, i) = a_minus(i, j)
+    if (uplo == 'L' .or. uplo == 'l') then
+      if (uplo == 'L' .or. uplo == 'l') then
+        do j = 1, n
+          do i = j + 1, n
+            a_minus(j, i) = a_minus(i, j)
+          end do
+        end do
+      else
+        do j = 1, n
+          do i = j + 1, n
+            a_minus(i, j) = a_minus(j, i)
+          end do
+        end do
+      end if
+    else
+      do j = 1, n
+        do i = j + 1, n
+          a_minus(i, j) = a_minus(j, i)
+        end do
       end do
-    end do
+    end if
     call ssyev(jobz, uplo, n, a_minus, lda, w_bwd, work_fd, lwork, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Backward perturbation (idir=', idir, ') info = ', info_fd
@@ -125,21 +157,21 @@ program test_ssyev_dv
     end do
 
     do i = 1, m
-      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-6)
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-3)
       ad_result = wd(idir, i)
       rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 100.0) has_large_errors = .true.
+      if (rel_err > 5.0e-1) has_large_errors = .true.
     end do
 
     do j = 1, m
       do i = 1, n
-        central_diff = (a_plus(i,j) - a_minus(i,j)) / (2.0 * 1.0e-6)
+        central_diff = (a_plus(i,j) - a_minus(i,j)) / (2.0 * 1.0e-3)
         ad_result = ad(idir, i, j)
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 5.0) has_large_errors = .true.
+        if (rel_err > 5.0e-1) has_large_errors = .true.
       end do
     end do
 

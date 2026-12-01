@@ -29,7 +29,7 @@ program test_ssygvd_bv
   double precision :: aq(lda, n), bq(ldb, n), wq(n)
 
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
   zd = 0.0
 
   allocate(work(1), iwork(1))

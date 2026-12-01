@@ -19,7 +19,7 @@ program test_ssbgv_b
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_reference, rel_err
 
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
   zd = 0.0e0
 
   do uplo_idx = 1, 2

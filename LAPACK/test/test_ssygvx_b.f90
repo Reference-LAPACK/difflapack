@@ -11,7 +11,7 @@ program test_ssygvx_b
   integer :: lwork
   real, allocatable :: work(:), workd(:)
   integer :: iwork(5*n), ifail(n)
-  jobz='V'; range='A'; vl=0.0; vu=0.0; abstol=0.0; h=1e-4; zd=0.0
+  jobz='V'; range='A'; vl=0.0; vu=0.0; abstol=0.0; h=1e-3; zd=0.0
   lwork = 64*n
   allocate(work(lwork), workd(lwork))
   do uplo_idx=1,2
