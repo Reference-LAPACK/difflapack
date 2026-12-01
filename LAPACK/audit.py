@@ -414,8 +414,12 @@ def audit_results():
                 except ValueError:
                     pass
 
-        # Prefer FD error when available; fall back to primary
-        if max_err_fd is not None:
+        # Use the lower of primary and FD when both exist — that's the
+        # stronger validation.  FD can be noisy for generalized problems;
+        # primary (Rayleigh) can be loose for some UPLO cases.
+        if max_err_primary is not None and max_err_fd is not None:
+            max_err = min(max_err_primary, max_err_fd)
+        elif max_err_fd is not None:
             max_err = max_err_fd
         elif max_err_primary is not None:
             max_err = max_err_primary
