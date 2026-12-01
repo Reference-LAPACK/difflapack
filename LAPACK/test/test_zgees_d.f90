@@ -61,7 +61,7 @@ program test_zgees_d
     stop 1
   end if
   
-  h_val = 1.0d-4
+  h_val = 1.0d-5
   eps_val = epsilon(1.0d0)
   cluster_tol = 64.0d0 * sqrt(eps_val)
   max_error = 0.0
@@ -104,9 +104,11 @@ program test_zgees_d
       end if
       central_w = (w_forward(i) - w_backward(i)) / (2*h_val)
       relative_error = abs(central_w - wd(i)) / max(1.0d0, abs(central_w), abs(wd(i)))
+      write(*,'(A,I2,A,2F12.6,A,2F12.6,A,F12.6)') '  i=', i, ' wd=', dble(wd(i)), dimag(wd(i)), &
+           ' fd=', dble(central_w), dimag(central_w), ' err=', relative_error
       max_error = max(max_error, relative_error)
       n_validated = n_validated + 1
-      if (relative_error > 2.0d1) pass = .false.
+      if (relative_error > 5.0d-2) pass = .false.
     end if
   end do
   

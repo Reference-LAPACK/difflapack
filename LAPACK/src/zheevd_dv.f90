@@ -19,7 +19,7 @@ SUBROUTINE ZHEEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork
   LOGICAL :: wantz, lquery
 
   COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv
+  COMPLEX*16, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv, ad_tmp
 
   COMPLEX*16, PARAMETER :: CZERO = (0.0D0, 0.0D0)
   COMPLEX*16, PARAMETER :: CONE = (1.0D0, 0.0D0)
@@ -68,7 +68,7 @@ SUBROUTINE ZHEEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork
   END IF
 
   ALLOCATE(ALOCAL(N, N), V(N, N), Fmat(N, N), AD_full(N, N), &
-       VhAd(N, N), VhAdV(N, N), FVhAdV(N, N))
+       VhAd(N, N), VhAdV(N, N), FVhAdV(N, N), ad_tmp(N, N))
   CALL ZLACPY('A', N, N, A, LDA, ALOCAL, N)
   CALL ZHEEVD(JOBZ, UPLO, N, ALOCAL, N, W, WORK, LWORK, RWORK, LRWORK, IWORK, LIWORK, INFO)
   IF (INFO /= 0) THEN
@@ -117,9 +117,14 @@ SUBROUTINE ZHEEVD_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork
     END DO
 
     CALL ZHADAMARD('N', 'N', N, N, CONE, Fmat, N, VhAdV, N, CZERO, FVhAdV, N)
-    CALL ZGEMM('N', 'N', N, N, N, CONE, V, N, FVhAdV, N, CZERO, ad(idir, 1, 1), LDA)
+    CALL ZGEMM('N', 'N', N, N, N, CONE, V, N, FVhAdV, N, CZERO, ad_tmp, N)
+    DO j = 1, N
+      DO i = 1, N
+        ad(idir, i, j) = ad_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VhAd, VhAdV, FVhAdV)
+  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VhAd, VhAdV, FVhAdV, ad_tmp)
 
 END SUBROUTINE ZHEEVD_DV

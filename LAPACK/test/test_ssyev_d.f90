@@ -133,7 +133,7 @@ contains
 
   subroutine check_derivatives_numerically()
     implicit none
-    real, parameter :: h = 1.0e-4  ! Larger step for single precision
+    real, parameter :: h = 1.0e-3  ! Larger step for single precision
     real :: relative_error, max_error_w, max_error_z
     real :: central_diff, ad_result
     integer :: ii, jj
@@ -178,7 +178,7 @@ contains
       do ii = 1, n
         central_diff = (z_forward(ii,jj) - z_backward(ii,jj)) / (2.0 * h)
         ad_result = zd(ii,jj)
-        if (abs(ad_result) < 1.0e-4) cycle
+        if (abs(ad_result) < 1.0e-3) cycle
         relative_error = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-6)
         if (relative_error > 100.0) cycle
         max_error_z = max(max_error_z, relative_error)

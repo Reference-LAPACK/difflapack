@@ -71,7 +71,7 @@ program test_sspevx_dv
     max_err_w = 0.0e0
     max_err_z = 0.0e0
 
-    ap_plus = ap_orig + 1.0e-4 * ap_dir(1:npack, idir)
+    ap_plus = ap_orig + 1.0e-3 * ap_dir(1:npack, idir)
     call sspevx(jobz, range, uplo, n, ap_plus, vl, vu, il, iu, abstol, m_fd, w_fwd, z_fwd, ldz, &
          work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
@@ -79,7 +79,7 @@ program test_sspevx_dv
       stop 1
     end if
 
-    ap_minus = ap_orig - 1.0e-4 * ap_dir(1:npack, idir)
+    ap_minus = ap_orig - 1.0e-3 * ap_dir(1:npack, idir)
     call sspevx(jobz, range, uplo, n, ap_minus, vl, vu, il, iu, abstol, m_fd, w_bwd, z_bwd, ldz, &
          work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
@@ -101,21 +101,21 @@ program test_sspevx_dv
     end do
 
     do i = 1, n
-      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-4)
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-3)
       ad_result = wd(idir, i)
       rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 200.0e0) has_large_errors = .true.
+      if (rel_err > 1.0e-1) has_large_errors = .true.
     end do
 
     do j = 1, n
       do i = 1, n
-        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0e-4)
+        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0e-3)
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 100.0e0) has_large_errors = .true.
+        if (rel_err > 5.0e-1) has_large_errors = .true.
       end do
     end do
 

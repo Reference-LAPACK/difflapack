@@ -1,0 +1,207 @@
+! Scalar reverse test: J = sum stored triangle F_ij * Fbar_ij with symmetric Fbar on A;
+! vjp_ad uses symmetric pairing with SSYTRF_B output (stored triangle only).
+program test_ssytrf_b
+  use lapack_linear_test_helpers, only: lapack_strict_check_ssytrf
+  implicit none
+
+  external :: ssytrf, ssytrf_b
+
+  integer, parameter :: n = 5, lda = n
+  integer, parameter :: lwork = max(1, 128*n)
+  real, parameter :: h = 1.0e-3
+  character(len=1) :: uplo
+
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try, iup
+  logical :: strict_ok
+
+  integer :: info, info_fd, i, j, k
+  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
+  real :: rval
+  real :: a(lda, n), a_orig(lda, n)
+  real :: adb(lda, n), fbar(lda, n)
+  ! Symmetric pairing for vjp_ad: SSYTRF_B fills only the stored triangle; off-diagonal
+  ! cotangent on A is symmetrized into lower entries (see SYTRB_SYM_PROJECT).
+  real :: a_dir(lda, n)
+  real :: a_plus(lda, n), a_minus(lda, n)
+  real :: f_plus(lda, n), f_minus(lda, n)
+  real :: work(lwork)
+  real :: vjp_ad, vjp_fd, j_plus, j_minus
+  real :: abs_error, abs_reference, relative_error
+  logical :: has_large_errors
+
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing SSYTRF_B (reverse symmetric factor)'
+  write (*, '(1x,a)') '========================================'
+
+  do iup = 1, 2
+    if (iup == 1) then
+      uplo = 'L'
+    else
+      uplo = 'U'
+    end if
+    write (*, '(1x,a,1x,a)') 'UPLO =', uplo
+
+    strict_ok = .false.
+    do strict_try = 1, strict_mat_max_try
+      seed_array = 42 + strict_try - 1
+      call random_seed(put=seed_array)
+
+      do j = 1, n
+        do i = j + 1, n
+          call random_number(rval)
+          a_orig(i, j) = (rval*2.0e0 - 1.0e0) * 0.25e0
+          a_orig(j, i) = a_orig(i, j)
+        end do
+        if (mod(j, 2) == 0) then
+          a_orig(j, j) = -3.0e0*real(n)
+        else
+          a_orig(j, j) = 3.0e0*real(n)
+        end if
+      end do
+
+      do j = 1, n
+        do i = 1, j
+          call random_number(rval)
+          fbar(i, j) = rval*2.0e0 - 1.0e0
+        end do
+      end do
+      do j = 1, n
+        do i = j + 1, n
+          fbar(i, j) = fbar(j, i)
+        end do
+      end do
+      do j = 1, n
+        do i = 1, n
+          call random_number(rval)
+          a_dir(i, j) = rval*2.0e0 - 1.0e0
+        end do
+      end do
+      do j = 1, n
+        do i = j + 1, n
+          a_dir(i, j) = a_dir(j, i)
+        end do
+      end do
+
+      strict_ok = lapack_strict_check_ssytrf(uplo, n, a_orig, lda)
+      if (strict_ok) exit
+    end do
+    if (.not. strict_ok) then
+      write (*, *) 'FAIL: strict matrix check (SSYTRF) exhausted tries, UPLO =', uplo
+      stop 1
+    end if
+
+    a = a_orig
+    call ssytrf(uplo, n, a, lda, ipiv, work, lwork, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: SSYTRF returned info = ', info, ' UPLO =', uplo
+      stop 0
+    end if
+    do k = 1, n
+      if (ipiv(k) <= 0) then
+        write (*, *) 'SKIP: SSYTRF produced 2x2 pivots, UPLO =', uplo
+        stop 0
+      end if
+    end do
+
+    adb = fbar
+    call ssytrf_b(uplo, n, a, adb, lda, ipiv, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP: SSYTRF_B returned info = ', info, ' UPLO =', uplo
+      stop 0
+    end if
+
+    vjp_ad = 0.0e0
+    if (uplo == 'L' .or. uplo == 'l') then
+      do j = 1, n
+        vjp_ad = vjp_ad + adb(j, j) * a_dir(j, j)
+        do i = j + 1, n
+          vjp_ad = vjp_ad + adb(i, j) * (a_dir(i, j) + a_dir(j, i))
+        end do
+      end do
+    else
+      do j = 1, n
+        vjp_ad = vjp_ad + adb(j, j) * a_dir(j, j)
+        do i = 1, j - 1
+          vjp_ad = vjp_ad + adb(i, j) * (a_dir(i, j) + a_dir(j, i))
+        end do
+      end do
+    end if
+
+    a_plus = a_orig + h * a_dir
+    call ssytrf(uplo, n, a_plus, lda, ipiv_fd, work, lwork, info_fd)
+    if (info_fd /= 0) then
+      write (*, *) 'SKIP: SSYTRF (+h) info = ', info_fd, ' UPLO =', uplo
+      stop 0
+    end if
+    do k = 1, n
+      if (ipiv_fd(k) <= 0) then
+        write (*, *) 'SKIP: SSYTRF (+h) produced 2x2 pivots, UPLO =', uplo
+        stop 0
+      end if
+    end do
+    f_plus = a_plus
+    j_plus = 0.0e0
+    if (uplo == 'L' .or. uplo == 'l') then
+      do j = 1, n
+        do i = j, n
+          j_plus = j_plus + f_plus(i, j) * fbar(i, j)
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = 1, j
+          j_plus = j_plus + f_plus(i, j) * fbar(i, j)
+        end do
+      end do
+    end if
+
+    a_minus = a_orig - h * a_dir
+    call ssytrf(uplo, n, a_minus, lda, ipiv_fd, work, lwork, info_fd)
+    if (info_fd /= 0) then
+      write (*, *) 'SKIP: SSYTRF (-h) info = ', info_fd, ' UPLO =', uplo
+      stop 0
+    end if
+    do k = 1, n
+      if (ipiv_fd(k) <= 0) then
+        write (*, *) 'SKIP: SSYTRF (-h) produced 2x2 pivots, UPLO =', uplo
+        stop 0
+      end if
+    end do
+    f_minus = a_minus
+    j_minus = 0.0e0
+    if (uplo == 'L' .or. uplo == 'l') then
+      do j = 1, n
+        do i = j, n
+          j_minus = j_minus + f_minus(i, j) * fbar(i, j)
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = 1, j
+          j_minus = j_minus + f_minus(i, j) * fbar(i, j)
+        end do
+      end do
+    end if
+
+    vjp_fd = (j_plus - j_minus) / (2.0e0 * h)
+
+    abs_error = abs(vjp_ad - vjp_fd)
+    abs_reference = max(1.0e0, abs(vjp_fd))
+    relative_error = abs_error / abs_reference
+    has_large_errors = (relative_error > 5.0e-2)
+
+    if (has_large_errors) then
+      write (*, *) 'FAIL: VJP mismatch, UPLO =', uplo
+      write (*, *) '  vjp_ad = ', vjp_ad
+      write (*, *) '  vjp_fd = ', vjp_fd
+      write (*, *) '  relerr = ', relative_error
+      stop 1
+    end if
+
+    write (*, '(1x,a,es12.4)') 'Relative error (VJP): ', relative_error
+  end do
+
+  write (*, '(1x,a)') 'All tests completed successfully.'
+end program test_ssytrf_b
+

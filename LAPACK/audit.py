@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Three checks:
+Four checks:
   1) CODE: Array index ordering in _dv/_bv source files
-  2) CODE: Reasonable FD step sizes and tolerances in test files
-  3) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  2) CODE: Band storage UPLO consistency in banded test files
+  3) CODE: Reasonable FD step sizes and tolerances in test files
+  4) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
 
 Run:  python3 audit.py [--skip-results]
 """
@@ -75,7 +76,90 @@ def audit_indices():
 
 
 # ---------------------------------------------------------------------------
-# 2. CODE: Test parameter audit
+# 2. CODE: Band storage UPLO audit
+# ---------------------------------------------------------------------------
+def audit_band_uplo():
+    """Check banded tests that loop over UPLO properly repack band arrays.
+
+    Bug pattern: band arrays are constructed in lower-triangle format
+    (diagonal at row 1) but then passed to LAPACK with UPLO='U', which
+    expects upper-triangle format (diagonal at row kd+1).  This causes
+    Cholesky / factorisation failures or silently wrong results.
+    """
+    print("\n=== CODE: Band Storage UPLO Audit (test files) ===")
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_issues = 0
+
+    for tf in test_files:
+        basename = os.path.basename(tf).lower()
+
+        # Only banded-routine tests (sb, hb, pb in routine name)
+        if not any(pat in basename for pat in ['sb', 'hb', 'pb']):
+            continue
+
+        with open(tf) as f:
+            src = f.read()
+        lines = src.split('\n')
+
+        # Must loop over both UPLOs
+        if 'uplo_values' not in src.lower():
+            continue
+        if not ("'L'" in src and "'U'" in src):
+            continue
+
+        # Find the UPLO do-loop start line
+        uplo_loop_line = None
+        for i, line in enumerate(lines):
+            if re.search(r'do\s+uplo_idx\s*=', line, re.IGNORECASE):
+                uplo_loop_line = i
+                break
+        if uplo_loop_line is None:
+            continue
+
+        # Is band construction done before the loop?
+        before_loop = '\n'.join(lines[:uplo_loop_line])
+        after_loop = '\n'.join(lines[uplo_loop_line:])
+
+        # Signs of band construction before the loop:
+        #   Direct diagonal: ab_orig(1, j) = ... or bb_orig(1, j) = ...
+        #   Via helper: make_well_separated_banded_* called before loop
+        has_band_before = bool(
+            re.search(r'(?:ab_orig|bb_orig|ab|bb)\s*\(\s*1\s*,\s*\w+\s*\)\s*=\s*'
+                       r'(?:cmplx|dcmplx|real|dble|\d)',
+                       before_loop, re.IGNORECASE) or
+            re.search(r'make_well_separated_banded', before_loop, re.IGNORECASE))
+
+        if not has_band_before:
+            continue
+
+        # Signs of proper upper-format REPACKING inside the loop:
+        #   ab_orig/bb_orig assigned with kd+1+i-j index (upper band packing)
+        #   ab_orig/bb_orig(kd+1, j) = ...  (direct upper diagonal assignment)
+        #   make_well_separated_banded CALLED inside the loop
+        # Note: kd+1+i-j in VJP reads (ab_dir, abd) does NOT count — the
+        # band arrays themselves must be repacked, not just read differently.
+        has_upper_in_loop = bool(
+            re.search(r'(?:ab_orig|bb_orig)\s*\(\s*kd\s*\+\s*1\s*\+', after_loop) or
+            re.search(r'(?:ab_orig|bb_orig|ab|bb)\s*\(\s*(?:kd\s*\+\s*1|ldab|ldbb)\s*,'
+                       r'\s*\w+\s*\)\s*=', after_loop) or
+            re.search(r'call\s+make_well_separated_banded', after_loop, re.IGNORECASE))
+
+        if not has_upper_in_loop:
+            issue("BAND_UPLO", tf, uplo_loop_line + 1,
+                  "Band arrays built before UPLO loop with no "
+                  "UPLO-conditional repacking inside — "
+                  "UPLO='U' reads wrong band diagonal")
+            n_issues += 1
+
+    if n_issues == 0:
+        print("  [PASS] No band UPLO storage issues found")
+    else:
+        print(f"  [FAIL] {n_issues} band UPLO issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 3. CODE: Test parameter audit
 # ---------------------------------------------------------------------------
 def audit_test_params():
     print("\n=== CODE: Test Parameter Audit (test files) ===")
@@ -286,6 +370,7 @@ def main():
     print("=" * 60)
 
     n1 = audit_indices()
+    n1b = audit_band_uplo()
     n2 = audit_test_params()
     n3 = 0
     if not skip_results:
@@ -294,7 +379,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n2 + n3
+    total = n1 + n1b + n2 + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

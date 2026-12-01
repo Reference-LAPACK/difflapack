@@ -1,4 +1,11 @@
-! Single-precision generalized Hermitian eigen reverse core (itype = 1).
+! Reverse-mode adjoint for generalized Hermitian eigenproblem (itype = 1):
+!   A Z = B Z diag(w),  Z^H B Z = I.  Cotangents (wd, zd) -> Hermitian (ad, bd) in UPLO layout.
+!
+! Uses CGEMM-based Giles formula:
+!   S(i,j) = (Z^H Zd)(i,j) / (w(j)-w(i)) for i/=j,  S(i,i) = wd(i)
+!   Abar = Hermitianize( Z S Z^H )
+!   Bbar = Hermitianize( -Z diag(w) S Z^H - 0.5 Z diag(gamma) Z^H )
+!   gamma(i) = Re( z_i^H zd_i )
 
 SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, ldb_b, info)
   IMPLICIT NONE
@@ -10,14 +17,15 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
   INTEGER, INTENT(OUT) :: info
 
   LOGICAL :: LSAME
-  EXTERNAL :: LSAME
+  EXTERNAL :: LSAME, CGEMM
 
-  COMPLEX, ALLOCATABLE :: abar(:, :), bbar(:, :)
-  REAL :: eps_scale, denom, gamma
-  COMPLEX :: beta
-  INTEGER :: i, j, k, l
+  COMPLEX, ALLOCATABLE :: VhZd(:,:), S(:,:), WS(:,:)
+  COMPLEX, ALLOCATABLE :: temp(:,:), G_A(:,:), G_B(:,:)
+  COMPLEX, ALLOCATABLE :: Abar(:,:), Bbar(:,:)
+  REAL :: eps_scale, denom
+  INTEGER :: i, j
 
-  COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
+  COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0), CONE = (1.0E0, 0.0E0)
 
   info = 0
   IF (n < 1) RETURN
@@ -29,68 +37,66 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
     END DO
   END DO
 
-  ALLOCATE(abar(n, n), bbar(n, n))
-  abar = CZERO
-  bbar = CZERO
+  ALLOCATE(VhZd(n, n), S(n, n), WS(n, n))
+  ALLOCATE(temp(n, n), G_A(n, n), G_B(n, n))
+  ALLOCATE(Abar(n, n), Bbar(n, n))
+
   eps_scale = 10.0E0 * EPSILON(1.0E0)
 
-  DO i = 1, n
-    DO k = 1, n
-      DO l = 1, n
-        abar(k, l) = abar(k, l) + CMPLX(wd(i), 0.0E0) * z(k, i) * CONJG(z(l, i))
-        bbar(k, l) = bbar(k, l) - CMPLX(wd(i) * w(i), 0.0E0) * z(k, i) * CONJG(z(l, i))
-      END DO
-    END DO
-  END DO
+  CALL CGEMM('C', 'N', n, n, n, CONE, z, ldz, zd, ldz, CZERO, VhZd, n)
 
+  S = CZERO
   DO i = 1, n
     DO j = 1, n
-      IF (i == j) CYCLE
-      denom = w(j) - w(i)
-      IF (ABS(denom) <= eps_scale * MAX(ABS(w(i)), ABS(w(j)), 1.0E0)) CYCLE
-      beta = CZERO
-      DO k = 1, n
-        beta = beta + CONJG(zd(k, i)) * z(k, j)
-      END DO
-      beta = beta / CMPLX(denom, 0.0E0)
-      DO k = 1, n
-        DO l = 1, n
-          abar(k, l) = abar(k, l) + beta * z(k, j) * CONJG(z(l, i))
-          bbar(k, l) = bbar(k, l) - beta * CMPLX(w(i), 0.0E0) * z(k, j) * CONJG(z(l, i))
-        END DO
-      END DO
+      IF (i /= j) THEN
+        denom = w(j) - w(i)
+        IF (ABS(denom) > eps_scale * MAX(ABS(w(i)), ABS(w(j)), 1.0E0)) THEN
+          S(i, j) = VhZd(i, j) / CMPLX(denom, 0.0E0)
+        END IF
+      END IF
     END DO
+    S(i, i) = CMPLX(wd(i), 0.0E0)
   END DO
 
-  DO i = 1, n
-    gamma = 0.0E0
-    DO k = 1, n
-      gamma = gamma + REAL(CONJG(zd(k, i)) * z(k, i))
-    END DO
-    gamma = -0.5E0 * gamma
-    DO k = 1, n
-      DO l = 1, n
-        bbar(k, l) = bbar(k, l) + CMPLX(gamma, 0.0E0) * z(k, i) * CONJG(z(l, i))
-      END DO
-    END DO
-  END DO
+  ! G_A = Z * S * Z^H  (for Abar)
+  CALL CGEMM('N', 'N', n, n, n, CONE, z, ldz, S, n, CZERO, temp, n)
+  CALL CGEMM('N', 'C', n, n, n, CONE, temp, n, z, ldz, CZERO, G_A, n)
 
+  ! WS(i,j) = S(i,j) * w(j)  (= S * diag(w), for Bbar)
   DO j = 1, n
     DO i = 1, n
-      abar(i, j) = 0.5E0 * (abar(i, j) + CONJG(abar(j, i)))
-      bbar(i, j) = 0.5E0 * (bbar(i, j) + CONJG(bbar(j, i)))
+      WS(i, j) = S(i, j) * CMPLX(w(j), 0.0E0)
     END DO
   END DO
 
+  ! G_B = -Z * WS * Z^H - 0.5 * Z * diag(gamma) * Z^H
+  !      = -Z * (WS + 0.5*diag(gamma)) * Z^H
+  ! gamma(i) = Re(VhZd(i,i)) = Re(z_i^H zd_i)
+  DO i = 1, n
+    WS(i, i) = WS(i, i) + CMPLX(0.5E0 * REAL(VhZd(i, i)), 0.0E0)
+  END DO
+
+  CALL CGEMM('N', 'N', n, n, n, CONE, z, ldz, WS, n, CZERO, temp, n)
+  CALL CGEMM('N', 'C', n, n, n, -CONE, temp, n, z, ldz, CZERO, G_B, n)
+
+  ! Hermitianize
+  DO j = 1, n
+    DO i = 1, n
+      Abar(i, j) = 0.5E0 * (G_A(i, j) + CONJG(G_A(j, i)))
+      Bbar(i, j) = 0.5E0 * (G_B(i, j) + CONJG(G_B(j, i)))
+    END DO
+  END DO
+
+  ! Extract triangle into output
   IF (LSAME(uplo, 'L')) THEN
     DO j = 1, n
       DO i = j, n
         IF (i /= j) THEN
-          ad(i, j) = 2.0E0 * abar(i, j)
-          bd(i, j) = 2.0E0 * bbar(i, j)
+          ad(i, j) = 2.0E0 * Abar(i, j)
+          bd(i, j) = 2.0E0 * Bbar(i, j)
         ELSE
-          ad(i, j) = CMPLX(REAL(abar(i, j)), 0.0E0)
-          bd(i, j) = CMPLX(REAL(bbar(i, j)), 0.0E0)
+          ad(i, j) = CMPLX(REAL(Abar(i, j)), 0.0E0)
+          bd(i, j) = CMPLX(REAL(Bbar(i, j)), 0.0E0)
         END IF
       END DO
       DO i = 1, j - 1
@@ -102,11 +108,11 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
     DO j = 1, n
       DO i = 1, j
         IF (i /= j) THEN
-          ad(i, j) = 2.0E0 * abar(i, j)
-          bd(i, j) = 2.0E0 * bbar(i, j)
+          ad(i, j) = 2.0E0 * Abar(i, j)
+          bd(i, j) = 2.0E0 * Bbar(i, j)
         ELSE
-          ad(i, j) = CMPLX(REAL(abar(i, j)), 0.0E0)
-          bd(i, j) = CMPLX(REAL(bbar(i, j)), 0.0E0)
+          ad(i, j) = CMPLX(REAL(Abar(i, j)), 0.0E0)
+          bd(i, j) = CMPLX(REAL(Bbar(i, j)), 0.0E0)
         END IF
       END DO
       DO i = j + 1, n
@@ -116,5 +122,5 @@ SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE(n, uplo, w, wd, z, zd, ldz, ad, lda, bd, l
     END DO
   END IF
 
-  DEALLOCATE(abar, bbar)
+  DEALLOCATE(VhZd, S, WS, temp, G_A, G_B, Abar, Bbar)
 END SUBROUTINE CHEMM_EIG_GEN_REVERSE_CORE

@@ -12,7 +12,7 @@ program test_sspevx_d
   real :: ap_orig(npack), apd_orig(npack), ap_fw(npack), ap_bw(npack)
   real :: w_fw(n), w_bw(n), z_fw(ldz, n), z_bw(ldz, n), z_ref(ldz, n)
   integer :: iwork_fd(5*n), ifail_fd(n)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real :: err, max_w, max_z, cd, ad, dp
   logical :: fail
 

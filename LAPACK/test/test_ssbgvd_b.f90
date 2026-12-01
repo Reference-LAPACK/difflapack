@@ -14,7 +14,7 @@ program test_ssbgvd_b
   real :: ab_plus(ldab,n), ab_minus(ldab,n), bb_plus(ldbb,n), bb_minus(ldbb,n), zfd(ldz,n)
   real :: w_ref(n), w_plus(n), w_minus(n), w_plus_r(n), w_minus_r(n)
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_ref, rel_err
-  jobz='V'; h=1.0e-4; zd=0.0
+  jobz='V'; h=1.0e-3; zd=0.0
   allocate(work(1), iwork(1)); lwork=-1; liwork=-1
   call ssbgvd(jobz,'L',n,kd,kd,ab,ldab,bb,ldbb,w,z,ldz,work,lwork,iwork,liwork,info)
   lwork=max(1,int(work(1))); liwork=max(1,iwork(1)); deallocate(work,iwork)

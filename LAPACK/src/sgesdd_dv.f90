@@ -20,7 +20,7 @@ SUBROUTINE SGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
   INTEGER :: i, j, idir, k, lwopt, info_sv
   REAL :: den, eps_sep, smax2
   REAL, ALLOCATABLE :: acopy(:, :), v(:, :), tmp_kn(:, :), g(:, :), omegau(:, :), omegav(:, :)
-  REAL, ALLOCATABLE :: ad_dir(:, :)
+  REAL, ALLOCATABLE :: ad_dir(:, :), du_tmp(:, :), dvt_tmp(:, :)
   LOGICAL :: lsame
   EXTERNAL :: SGESDD, SGEMM, SLACPY, LSAME
 
@@ -75,7 +75,7 @@ SUBROUTINE SGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
     RETURN
   END IF
 
-  ALLOCATE(v(n, k), tmp_kn(k, n), g(k, k), omegau(k, k), omegav(k, k))
+  ALLOCATE(v(n, k), tmp_kn(k, n), g(k, k), omegau(k, k), omegav(k, k), du_tmp(m, k), dvt_tmp(k, n))
   DO j = 1, k
     DO i = 1, n
       v(i, j) = vt(j, i)
@@ -124,10 +124,20 @@ SUBROUTINE SGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
       END DO
     END DO
 
-    CALL SGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du(idir, 1, 1), ldu)
-    CALL SGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt(idir, 1, 1), ldvt)
+    CALL SGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du_tmp, m)
+    DO j = 1, k
+      DO i = 1, m
+        du(idir, i, j) = du_tmp(i, j)
+      END DO
+    END DO
+    CALL SGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt_tmp, k)
+    DO j = 1, n
+      DO i = 1, k
+        dvt(idir, i, j) = dvt_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(v, tmp_kn, g, omegau, omegav)
+  DEALLOCATE(v, tmp_kn, g, omegau, omegav, du_tmp, dvt_tmp)
 
 END SUBROUTINE SGESDD_DV

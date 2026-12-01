@@ -2,7 +2,7 @@ program test_zheevd_dv
   implicit none
   external :: zheevd, zheevd_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
-  double precision, parameter :: h = 1.0d-5, tiny_denom = 1.0d-12
+  double precision, parameter :: h = 1.0d-6, tiny_denom = 1.0d-12
   double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d0, tol_fd = 5.0d-1
   character :: jobz, uplo
   integer :: info, lwork, lrwork, liwork, idir, i, j, seed_array(33)
@@ -11,7 +11,8 @@ program test_zheevd_dv
   double precision :: max_err_primary, max_err_fd
   double precision :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
   double precision :: gapl, gapr, mingap
-  complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n), vec(n), y(n), q
+  complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n)
+  complex*16 :: vec(n), y(n), q
   double precision :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   complex*16, allocatable :: work(:), workd(:,:)
   double precision, allocatable :: rwork(:), rworkd(:,:)
@@ -66,6 +67,7 @@ program test_zheevd_dv
     stop 1
   end if
 
+  ad_orig = ad
   a = a0
   call zheevd_dv(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork, rworkd, lrwork, iwork, liwork, info, ndir)
   if (info /= 0) then
@@ -109,7 +111,7 @@ program test_zheevd_dv
         cycle
       end if
 
-      y = matmul(ad(idir, :, :), vec)
+      y = matmul(ad_orig(idir, :, :), vec)
       q = dot_product(dconjg(vec), y)
       dlam_formula = dble(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0d0, abs(dlam_formula), abs(wd(idir, i)))
@@ -117,13 +119,13 @@ program test_zheevd_dv
       max_err_primary = max(max_err_primary, rel_err)
       if (rel_err > tol_primary) failed_primary = failed_primary + 1
 
-      a = a0 + h * ad(idir, :, :)
+      a = a0 + h * ad_orig(idir, :, :)
       call zheevd(jobz, uplo, n, a, lda, w_plus, work, lwork, rwork, lrwork, iwork_fd, liwork, info)
       if (info /= 0) then
         write(*,*) 'FAIL: ZHEEVD +h info =', info
         stop 1
       end if
-      a = a0 - h * ad(idir, :, :)
+      a = a0 - h * ad_orig(idir, :, :)
       call zheevd(jobz, uplo, n, a, lda, w_minus, work, lwork, rwork, lrwork, iwork_fd, liwork, info)
       if (info /= 0) then
         write(*,*) 'FAIL: ZHEEVD -h info =', info

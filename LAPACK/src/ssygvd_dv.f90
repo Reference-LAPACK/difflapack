@@ -22,6 +22,7 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
   REAL, ALLOCATABLE :: alocal(:, :), blocal(:, :)
   REAL, ALLOCATABLE :: v(:, :), dA_v(:, :), dB_v(:, :), B_v(:, :)
   REAL, ALLOCATABLE :: B_orig(:, :), vBv_vec(:), Fmat(:, :)
+  REAL, ALLOCATABLE :: ad_full(:, :), bd_full(:, :)
 
   REAL, PARAMETER :: szero = 0.0e0, sone = 1.0e0
   REAL, PARAMETER :: EIG_TOL = 1.0e-5, DEF_TOL = 1.0e-6
@@ -94,7 +95,7 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
     END DO
   END DO
 
-  ALLOCATE(dA_v(n, n), dB_v(n, n), B_v(n, n), vBv_vec(n), Fmat(n, n))
+  ALLOCATE(dA_v(n, n), dB_v(n, n), B_v(n, n), vBv_vec(n), Fmat(n, n), ad_full(n, n), bd_full(n, n))
   CALL SGEMM('N', 'N', n, n, n, sone, B_orig, n, v, n, szero, B_v, n)
 
   DO i = 1, n
@@ -114,15 +115,25 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
     DO j = 1, n
       IF (i /= j) THEN
         IF (ABS(w(j) - w(i)) > 1.0_wp*EPSILON(1.0_wp)*MAX(ABS(w(i)), ABS(w(j)), 1.0_wp)) THEN
-          Fmat(i, j) = sone/(w(j) - w(i))
+          Fmat(i, j) = sone/(w(i) - w(j))
         END IF
       END IF
     END DO
   END DO
 
   DO idir = 1, ndir
-    CALL SGEMM('N', 'N', n, n, n, sone, ad(idir, 1, 1), lda, v, n, szero, dA_v, n)
-    CALL SGEMM('N', 'N', n, n, n, sone, bd(idir, 1, 1), ldb, v, n, szero, dB_v, n)
+    DO j = 1, n
+      DO i = 1, n
+        ad_full(i, j) = ad(idir, i, j)
+      END DO
+    END DO
+    DO j = 1, n
+      DO i = 1, n
+        bd_full(i, j) = bd(idir, i, j)
+      END DO
+    END DO
+    CALL SGEMM('N', 'N', n, n, n, sone, ad_full, n, v, n, szero, dA_v, n)
+    CALL SGEMM('N', 'N', n, n, n, sone, bd_full, n, v, n, szero, dB_v, n)
 
     DO i = 1, n
       v_dA_v = szero
@@ -152,9 +163,17 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
           END IF
         END IF
       END DO
+      v_dB_v = szero
+      DO k = 1, n
+        v_dB_v = v_dB_v + v(k, i)*dB_v(k, i)
+      END DO
+      numer = -v_dB_v / (sone + sone)
+      DO k = 1, n
+        ad(idir, k, i) = ad(idir, k, i) + numer*v(k, i)
+      END DO
     END DO
   END DO
 
-  DEALLOCATE(B_orig, alocal, blocal, v, dA_v, dB_v, B_v, vBv_vec, Fmat)
+  DEALLOCATE(B_orig, alocal, blocal, v, dA_v, dB_v, B_v, vBv_vec, Fmat, ad_full, bd_full)
 
 END SUBROUTINE SSYGVD_DV

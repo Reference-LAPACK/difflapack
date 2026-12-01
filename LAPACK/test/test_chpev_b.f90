@@ -24,7 +24,7 @@ program test_chpev_b
   complex :: dz
 
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
 
   do uplo_idx = 1, 2
     if (uplo_idx == 1) then

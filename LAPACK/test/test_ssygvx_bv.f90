@@ -33,7 +33,7 @@ program test_ssygvx_bv
   vl = 0.0
   vu = 0.0
   abstol = 0.0
-  h = 1.0e-4
+  h = 1.0e-3
   zd = 0.0
 
   allocate(work(1))

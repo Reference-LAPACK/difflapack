@@ -90,8 +90,8 @@ program test_dsygv_dv
       has_large_errors = .false.
       max_err_w = 0.0d0
       max_err_z = 0.0d0
-      a_plus = a_orig + 1.0d-6 * ad_dir(idir, 1:lda, 1:n)
-      b_plus = b_orig + 1.0d-6 * bd_dir(idir, 1:ldb, 1:n)
+      a_plus = a_orig + 1.0d-5 * ad_dir(idir, 1:lda, 1:n)
+      b_plus = b_orig + 1.0d-5 * bd_dir(idir, 1:ldb, 1:n)
       do j = 1, n
         do i = j + 1, n
           a_plus(j, i) = a_plus(i, j)
@@ -104,8 +104,8 @@ program test_dsygv_dv
         stop 1
       end if
       z_fwd(1:n, 1:n) = a_plus(1:n, 1:n)
-      a_minus = a_orig - 1.0d-6 * ad_dir(idir, 1:lda, 1:n)
-      b_minus = b_orig - 1.0d-6 * bd_dir(idir, 1:ldb, 1:n)
+      a_minus = a_orig - 1.0d-5 * ad_dir(idir, 1:lda, 1:n)
+      b_minus = b_orig - 1.0d-5 * bd_dir(idir, 1:ldb, 1:n)
       do j = 1, n
         do i = j + 1, n
           a_minus(j, i) = a_minus(i, j)
@@ -131,21 +131,21 @@ program test_dsygv_dv
         if (dot_val < 0.0d0) z_bwd(1:n,j) = -z_bwd(1:n,j)
       end do
       do i = 1, n
-        central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0d-6)
+        central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0d-5)
         ad_result = wd(idir, i)
         if (abs(ad_result) < 1.0d-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
         max_err_w = max(max_err_w, rel_err)
-        if (rel_err > 200.0d0) has_large_errors = .true.
+        if (rel_err > 1.0d-1) has_large_errors = .true.
       end do
       do j = 1, n
         do i = 1, n
-          central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0d-6)
+          central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0d-5)
           ad_result = ad(idir, i, j)
           if (abs(ad_result) < 1.0d-8) cycle
           rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
           max_err_z = max(max_err_z, rel_err)
-          if (rel_err > 500.0d0) has_large_errors = .true.
+          if (rel_err > 1.0d-1) has_large_errors = .true.
         end do
       end do
       if (has_large_errors) then

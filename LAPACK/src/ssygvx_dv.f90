@@ -10,8 +10,8 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
   INTEGER, INTENT(OUT) :: info, m
   REAL, INTENT(IN) :: abstol, vl, vu
   REAL, INTENT(INOUT) :: a(lda, n), b(ldb, n)
-  REAL, INTENT(IN) :: ad(ndir, n, lda), bd(ndir, n, ldb)
-  REAL, INTENT(OUT) :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, n, ldz)
+  REAL, INTENT(IN) :: ad(ndir, lda, n), bd(ndir, ldb, n)
+  REAL, INTENT(OUT) :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
   INTEGER :: iwork(*), iworkd(MAX(1, LIWORK), ndir), ifail(n)
 
@@ -22,6 +22,7 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
   REAL, ALLOCATABLE :: alocal(:, :), blocal(:, :)
   REAL, ALLOCATABLE :: dA_v(:, :), dB_v(:, :), B_v(:, :)
   REAL, ALLOCATABLE :: B_orig(:, :), vBv_vec(:), Fmat(:, :)
+  REAL, ALLOCATABLE :: ad_tmp(:, :), bd_tmp(:, :)
 
   REAL, PARAMETER :: szero = 0.0e0, sone = 1.0e0
   REAL, PARAMETER :: EIG_TOL = 1.0e-5, DEF_TOL = 1.0e-6
@@ -128,12 +129,21 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
     END DO
   END DO
 
+  ALLOCATE(ad_tmp(lda, n), bd_tmp(ldb, n))
   DO idir = 1, ndir
+    DO j = 1, n
+      DO i = 1, lda
+        ad_tmp(i, j) = ad(idir, i, j)
+      END DO
+      DO i = 1, ldb
+        bd_tmp(i, j) = bd(idir, i, j)
+      END DO
+    END DO
     BLOCK
       REAL, ALLOCATABLE :: AD_full(:, :), BD_full(:, :)
       ALLOCATE(AD_full(n, n), BD_full(n, n))
-      CALL SSYGVX_DV_SYM_FROM_UPLO(n, uplo, ad(idir, 1, 1), lda, AD_full, n)
-      CALL SSYGVX_DV_SYM_FROM_UPLO(n, uplo, bd(idir, 1, 1), ldb, BD_full, n)
+      CALL SSYGVX_DV_SYM_FROM_UPLO(n, uplo, ad_tmp, lda, AD_full, n)
+      CALL SSYGVX_DV_SYM_FROM_UPLO(n, uplo, bd_tmp, ldb, BD_full, n)
       CALL SGEMM('N', 'N', n, m, n, sone, AD_full, n, z, ldz, szero, dA_v, n)
       CALL SGEMM('N', 'N', n, m, n, sone, BD_full, n, z, ldz, szero, dB_v, n)
       DEALLOCATE(AD_full, BD_full)
@@ -149,7 +159,11 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
       wd(idir, i) = (v_dA_v - w(i)*v_dB_v)/vBv_vec(i)
     END DO
 
-    zd(idir, 1:n, 1:m) = szero
+    DO i = 1, m
+      DO k = 1, n
+        zd(idir, k, i) = szero
+      END DO
+    END DO
     DO i = 1, m
       lambda_i = w(i)
       DO j = 1, m
@@ -162,13 +176,22 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
           IF (ABS(denom) > DEF_TOL) THEN
             numer = numer/denom
             DO k = 1, n
-              zd(idir, k, i) = zd(idir, k, i) + Fmat(i, j)*numer*z(k, j)
+              zd(idir, k, i) = zd(idir, k, i) + Fmat(j, i)*numer*z(k, j)
             END DO
           END IF
         END IF
       END DO
+      v_dB_v = szero
+      DO k = 1, n
+        v_dB_v = v_dB_v + z(k, i)*dB_v(k, i)
+      END DO
+      numer = -v_dB_v/(2.0e0*vBv_vec(i))
+      DO k = 1, n
+        zd(idir, k, i) = zd(idir, k, i) + numer*z(k, i)
+      END DO
     END DO
   END DO
+  DEALLOCATE(ad_tmp, bd_tmp)
 
   DEALLOCATE(B_orig, alocal, blocal, dA_v, dB_v, B_v, vBv_vec, Fmat)
 
