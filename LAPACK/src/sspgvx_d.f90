@@ -1,4 +1,4 @@
-!  DSPGVXX_D: Forward-mode differentiated DSPGVX (generalized symmetric packed eigenvalue (Expert))
+!  SSPGVXX_D: Forward-mode differentiated SSPGVX (generalized symmetric packed eigenvalue (Expert))
 !
 !  Solves generalized symmetric eigenvalue problem: A*x = λ*B*x
 !  where A and B are symmetric matrices stored in packed format, and B is positive definite.
@@ -64,13 +64,13 @@ SUBROUTINE SSPGVX_D(itype, jobz, range, uplo, n, ap, apd, bp, bpd, vl, vu, il, i
   REAL :: diff_mag
   LOGICAL :: compute_z
   LOGICAL, EXTERNAL :: LSAME
-  EXTERNAL :: DSPGVX, DGEMM, SHADAMARD, DLACPY
+  EXTERNAL :: SSPGVX, SGEMM, SHADAMARD, SLACPY
 
   compute_z = LSAME(jobz, 'V')
   
   ! Allocate full matrices
   ALLOCATE(a_full(N, N), ad_full(N, N), b_full(N, N), bd_full(N, N))
-  ! Note: z_local will be allocated after M is known from DSPGVX call
+  ! Note: z_local will be allocated after M is known from SSPGVX call
   
   ! Unpack AP and APD to full symmetric matrices
   k = 1

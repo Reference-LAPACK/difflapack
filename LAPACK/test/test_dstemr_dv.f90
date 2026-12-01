@@ -119,7 +119,7 @@ program test_dstemr_dv
         if (abs(ad_result) < 1.0d-6) cycle
         rel_err = abs(central_diff - ad_result) / max(1.0d0, abs(central_diff), abs(ad_result))
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 500.0d0) has_large_errors = .true.
+        if (rel_err > 1.0d-1) has_large_errors = .true.
       end do
     end do
     if (has_large_errors) then

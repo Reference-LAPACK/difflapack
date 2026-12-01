@@ -10,7 +10,7 @@ program test_ssygvd_b
   real :: wp(n), wm(n), vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err
   real, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:)
-  jobz='V'; h=1e-4; zd=0.0
+  jobz='V'; h=1e-3; zd=0.0
   allocate(work(1), iwork(1)); lwork=-1; liwork=-1
   call ssygvd(itype,jobz,'L',n,a,lda,b,ldb,w,work,lwork,iwork,liwork,info)
   lwork=max(1,int(work(1))); liwork=max(1,iwork(1)); deallocate(work,iwork); allocate(work(lwork),workd(lwork),iwork(liwork))

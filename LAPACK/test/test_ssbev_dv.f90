@@ -55,13 +55,13 @@ program test_ssbev_dv
     has_large_errors = .false.
     max_err_w = 0.0e0
     max_err_z = 0.0e0
-    ab_plus = ab_orig + 1.0e-1 * abd_dir(idir, 1:ldab, 1:n)
+    ab_plus = ab_orig + 1.0e-3 * abd_dir(idir, 1:ldab, 1:n)
     call ssbev(jobz, uplo, n, kd, ab_plus, ldab, w_fwd, z_fwd, ldz, work_fd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Forward perturbation (idir=', idir, ') info = ', info_fd
       stop 1
     end if
-    ab_minus = ab_orig - 1.0e-1 * abd_dir(idir, 1:ldab, 1:n)
+    ab_minus = ab_orig - 1.0e-3 * abd_dir(idir, 1:ldab, 1:n)
     call ssbev(jobz, uplo, n, kd, ab_minus, ldab, w_bwd, z_bwd, ldz, work_fd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Backward perturbation (idir=', idir, ') info = ', info_fd
@@ -80,21 +80,21 @@ program test_ssbev_dv
       if (dot_val < 0.0e0) z_bwd(1:n,j) = -z_bwd(1:n,j)
     end do
     do i = 1, n
-      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-1)
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0e-3)
       ad_result = wd(idir, i)
       if (abs(ad_result) < 1.0e-8) cycle
-      rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
+      rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 500.0e0) has_large_errors = .true.
+      if (rel_err > 5.0e-1) has_large_errors = .true.
     end do
     do j = 1, n
       do i = 1, n
-        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0e-1)
+        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0e-3)
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-8) cycle
-        rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
+        rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 500.0e0) has_large_errors = .true.
+        if (rel_err > 5.0e-1) has_large_errors = .true.
       end do
     end do
     if (has_large_errors) then

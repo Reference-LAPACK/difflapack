@@ -30,6 +30,7 @@ program test_dsbevx_b
   double precision :: vjp_ad, vjp_fd
   double precision :: dw, dz, dp
   double precision :: abs_error, abs_reference, relative_error
+  double precision :: A_full(n, n), A_dir_full(n, n)
 
   integer :: i, j
   integer :: seed_array(33)
@@ -57,11 +58,27 @@ program test_dsbevx_b
     call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   end do
 
+  A_full = 0.0d0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_full(i, j) = ab_orig(1+i-j, j)
+      A_full(j, i) = ab_orig(1+i-j, j)
+    end do
+  end do
+
   ab_dir = 0.0d0
   do j = 1, n
     do i = 1, ldab
       call random_number(ab_dir(i, j))
       ab_dir(i, j) = (ab_dir(i, j) * 2.0d0 - 1.0d0) * 0.2d0
+    end do
+  end do
+
+  A_dir_full = 0.0d0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_dir_full(i, j) = ab_dir(1+i-j, j)
+      A_dir_full(j, i) = ab_dir(1+i-j, j)
     end do
   end do
 
@@ -82,6 +99,24 @@ program test_dsbevx_b
     write(*,*) '========================================'
     write(*,*) 'Testing DSBEVX reverse with UPLO=', uplo
     write(*,*) '========================================'
+
+    ab_orig = 0.0d0
+    ab_dir = 0.0d0
+    if (uplo == 'L') then
+      do j = 1, n
+        do i = j, min(n, j+kd)
+          ab_orig(1+i-j, j) = A_full(i, j)
+          ab_dir(1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = max(1, j-kd), j
+          ab_orig(kd+1+i-j, j) = A_full(i, j)
+          ab_dir(kd+1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    end if
 
     ab = ab_orig
     call dsbevx(jobz, range, uplo, n, kd, ab, ldab, q, ldq, vl, vu, il, iu, abstol, m, w_orig, z_orig, ldz, work, iwork, ifail, info)

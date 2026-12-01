@@ -98,7 +98,7 @@ program test_dstedc_dv
       if (abs(ad_result) < 1.0d-6) cycle
       rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 100.0d0) has_large_errors = .true.
+      if (rel_err > 1.0d-3) has_large_errors = .true.
     end do
     do j = 1, n
       do i = 1, n
@@ -107,7 +107,7 @@ program test_dstedc_dv
         if (abs(ad_result) < 1.0d-6) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 1000.0d0) has_large_errors = .true.
+        if (rel_err > 1.0d-2) has_large_errors = .true.
       end do
     end do
     if (has_large_errors) then

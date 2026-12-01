@@ -17,7 +17,7 @@ SUBROUTINE CHEEV_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork,
   INTEGER :: i, j
 
   COMPLEX, DIMENSION(:, :), ALLOCATABLE :: alocal, ad_full, fmat
-  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv
+  COMPLEX, DIMENSION(:, :), ALLOCATABLE :: v, vhad, vhadv, fvhadv, ad_tmp
 
   COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
   COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
@@ -41,7 +41,7 @@ SUBROUTINE CHEEV_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork,
   END IF
 
   ALLOCATE(ALOCAL(N, N), V(N, N), Fmat(N, N), AD_full(N, N), &
-       VhAd(N, N), VhAdV(N, N), FVhAdV(N, N))
+       VhAd(N, N), VhAdV(N, N), FVhAdV(N, N), ad_tmp(N, N))
   CALL CLACPY('A', N, N, A, LDA, ALOCAL, N)
   CALL CHEEV(JOBZ, UPLO, N, ALOCAL, N, W, WORK, LWORK, RWORK, INFO)
   IF (INFO /= 0) THEN
@@ -90,9 +90,14 @@ SUBROUTINE CHEEV_DV(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork,
     END DO
 
     CALL CHADAMARD('N', 'N', N, N, CONE, Fmat, N, VhAdV, N, CZERO, FVhAdV, N)
-    CALL CGEMM('N', 'N', N, N, N, CONE, V, N, FVhAdV, N, CZERO, ad(idir, 1, 1), LDA)
+    CALL CGEMM('N', 'N', N, N, N, CONE, V, N, FVhAdV, N, CZERO, ad_tmp, N)
+    DO j = 1, N
+      DO i = 1, N
+        ad(idir, i, j) = ad_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VhAd, VhAdV, FVhAdV)
+  DEALLOCATE(ALOCAL, V, Fmat, AD_full, VhAd, VhAdV, FVhAdV, ad_tmp)
 
 END SUBROUTINE CHEEV_DV

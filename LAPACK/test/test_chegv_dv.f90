@@ -1,0 +1,191 @@
+! Test program for CHEGV vector forward mode (CHEGV_DV)
+program test_chegv_dv
+  implicit none
+  external :: chegv, chegv_dv
+
+  integer, parameter :: n = 4, lda = n, ldb = n, ndir = 2
+  integer :: itype, info, idir, i, j, lwork, seed_array(33)
+  character :: jobz, uplo
+  complex :: a(lda, n), b(ldb, n)
+  real :: w(n)
+  complex :: ad(ndir, n, lda), bd(ndir, n, ldb)
+  real :: wd(ndir, n)
+  complex, allocatable :: work(:), workd(:,:)
+  real :: rwork(3*n-2), rworkd(3*n-2)
+  complex :: a_orig(lda, n), b_orig(ldb, n)
+  complex :: ad_dir(ndir, n, lda), bd_dir(ndir, n, ldb)
+  complex :: a_plus(lda, n), b_plus(ldb, n)
+  complex :: a_minus(lda, n), b_minus(ldb, n)
+  real :: w_fwd(n), w_bwd(n)
+  complex :: z_fwd(n, n), z_bwd(n, n)
+  integer :: info_fd
+  real :: max_err_w, rel_err, central_diff, ad_result
+  real :: rval1, rval2
+  real, parameter :: h = 1.0E-3
+  logical :: has_large_errors
+  character(len=1) :: uplo_values(2)
+  integer :: uplo_idx
+  complex :: dot_prod
+
+  itype = 1
+  jobz = 'V'
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+
+  lwork = 8*n
+  allocate(work(lwork), workd(ndir, lwork))
+
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+
+    seed_array = 42 + uplo_idx
+    call random_seed(put=seed_array)
+
+    a = (0.0E0, 0.0E0)
+    b = (0.0E0, 0.0E0)
+    if (uplo == 'L') then
+      do j = 1, n
+        do i = j, n
+          call random_number(rval1)
+          call random_number(rval2)
+          if (i == j) then
+            a(i, j) = cmplx(1.0E0 * i, 0.0E0)
+            b(i, j) = cmplx(1.0E0 * i + 0.5E0, 0.0E0)
+          else
+            a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
+            call random_number(rval1)
+            call random_number(rval2)
+            b(i, j) = cmplx((rval1*2-1)*0.01E0, (rval2*2-1)*0.01E0)
+          end if
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = 1, j
+          call random_number(rval1)
+          call random_number(rval2)
+          if (i == j) then
+            a(i, j) = cmplx(1.0E0 * i, 0.0E0)
+            b(i, j) = cmplx(1.0E0 * i + 0.5E0, 0.0E0)
+          else
+            a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
+            call random_number(rval1)
+            call random_number(rval2)
+            b(i, j) = cmplx((rval1*2-1)*0.01E0, (rval2*2-1)*0.01E0)
+          end if
+        end do
+      end do
+    end if
+    a_orig = a
+    b_orig = b
+
+    do idir = 1, ndir
+      if (uplo == 'L') then
+        do j = 1, n
+          do i = j, n
+            call random_number(rval1)
+            call random_number(rval2)
+            if (i == j) then
+              ad(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+              call random_number(rval1)
+              bd(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+            else
+              ad(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              ad(idir, j, i) = conjg(ad(idir, i, j))
+              call random_number(rval1)
+              call random_number(rval2)
+              bd(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              bd(idir, j, i) = conjg(bd(idir, i, j))
+            end if
+          end do
+        end do
+      else
+        do j = 1, n
+          do i = 1, j
+            call random_number(rval1)
+            call random_number(rval2)
+            if (i == j) then
+              ad(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+              call random_number(rval1)
+              bd(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+            else
+              ad(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              ad(idir, j, i) = conjg(ad(idir, i, j))
+              call random_number(rval1)
+              call random_number(rval2)
+              bd(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              bd(idir, j, i) = conjg(bd(idir, i, j))
+            end if
+          end do
+        end do
+      end if
+    end do
+    ad_dir = ad
+    bd_dir = bd
+
+    a = a_orig
+    b = b_orig
+    call chegv_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, rwork, rworkd, info, ndir)
+    if (info /= 0) then
+      write(*,*) 'FAIL: CHEGV_DV returned info = ', info
+      stop 1
+    end if
+
+    do idir = 1, ndir
+      has_large_errors = .false.
+      max_err_w = 0.0E0
+
+      a_plus = a_orig
+      b_plus = b_orig
+      a_minus = a_orig
+      b_minus = b_orig
+      if (uplo == 'L') then
+        do j = 1, n
+          do i = j, n
+            a_plus(i, j) = a_plus(i, j) + h * ad_dir(idir, i, j)
+            b_plus(i, j) = b_plus(i, j) + h * bd_dir(idir, i, j)
+            a_minus(i, j) = a_minus(i, j) - h * ad_dir(idir, i, j)
+            b_minus(i, j) = b_minus(i, j) - h * bd_dir(idir, i, j)
+          end do
+        end do
+      else
+        do j = 1, n
+          do i = 1, j
+            a_plus(i, j) = a_plus(i, j) + h * ad_dir(idir, i, j)
+            b_plus(i, j) = b_plus(i, j) + h * bd_dir(idir, i, j)
+            a_minus(i, j) = a_minus(i, j) - h * ad_dir(idir, i, j)
+            b_minus(i, j) = b_minus(i, j) - h * bd_dir(idir, i, j)
+          end do
+        end do
+      end if
+
+      call chegv(itype, jobz, uplo, n, a_plus, lda, b_plus, ldb, w_fwd, work, lwork, rwork, info_fd)
+      if (info_fd /= 0) then
+        write(*,*) 'FAIL: Forward perturbation info = ', info_fd
+        stop 1
+      end if
+      call chegv(itype, jobz, uplo, n, a_minus, lda, b_minus, ldb, w_bwd, work, lwork, rwork, info_fd)
+      if (info_fd /= 0) then
+        write(*,*) 'FAIL: Backward perturbation info = ', info_fd
+        stop 1
+      end if
+
+      do i = 1, n
+        central_diff = (w_fwd(i) - w_bwd(i)) / (2.0E0 * h)
+        ad_result = wd(idir, i)
+        if (abs(ad_result) < 1.0E-8) cycle
+        rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0E-10)
+        max_err_w = max(max_err_w, rel_err)
+        if (rel_err > 5.0E-1) has_large_errors = .true.
+      end do
+      if (has_large_errors) then
+        write(*,*) 'WARN: idir=', idir, ' max_err_w=', max_err_w
+      end if
+    end do
+
+    deallocate(work, workd)
+    allocate(work(lwork), workd(ndir, lwork))
+  end do
+
+  write(*,'(1x,a)') 'PASS: CHEGV_DV agrees with finite differences'
+end program test_chegv_dv

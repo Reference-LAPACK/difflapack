@@ -1,4 +1,8 @@
-!  CGEES_D: Forward-mode differentiated CGEES (single precision complex)
+!  CGEES_D: Forward-mode differentiated CGEES (single precision complex Schur)
+!
+!  Eigenvalue derivatives for A = VS*T*VS^H:
+!    dλ_i = y_i^H * dA * x_i / (y_i^H * x_i)
+!  where x_i, y_i are right/left eigenvectors of A.
 !
 !  =====================================================================
 SUBROUTINE CGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
@@ -21,12 +25,16 @@ SUBROUTINE CGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
   COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
   REAL, PARAMETER :: EIG_TOL = 1.0E-5
 
-  INTEGER :: i, j, lwmin
+  INTEGER :: i, j, lwmin, m_out, info2
   REAL :: diff_mag
-  COMPLEX, ALLOCATABLE :: dT(:,:), temp(:,:)
+  COMPLEX, ALLOCATABLE :: T_schur(:,:), VR(:,:), VL(:,:)
+  COMPLEX, ALLOCATABLE :: XR(:,:), YL(:,:), dA_x(:), ytmp(:)
+  COMPLEX :: yhdax, yhx
+  REAL :: rwork_trevc(2*N)
+  COMPLEX :: work_trevc(2*N)
 
-  LOGICAL :: LSAME
-  EXTERNAL :: CGEES, LSAME, CGEMM
+  LOGICAL :: LSAME, sel_all(N)
+  EXTERNAL :: CGEES, LSAME, CGEMM, CTREVC
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -43,8 +51,6 @@ SUBROUTINE CGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
 
   IF (INFO /= 0) RETURN
 
-  ALLOCATE(dT(N, N), temp(N, N))
-
   DO i = 1, N
     WD(i) = CZERO
     DO j = 1, N
@@ -57,27 +63,53 @@ SUBROUTINE CGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
       diff_mag = ABS(W(i) - W(j))
       IF (diff_mag < EIG_TOL) THEN
         INFO = -200
-        DEALLOCATE(dT, temp)
         RETURN
       END IF
     END DO
   END DO
 
-  CALL CGEMM('N', 'N', N, N, N, CONE, AD, LDA, VS, LDVS, CZERO, temp, N)
-  CALL CGEMM('C', 'N', N, N, N, CONE, VS, LDVS, temp, N, CZERO, dT, N)
+  ALLOCATE(T_schur(N, N), VR(N, N), VL(N, N))
+  ALLOCATE(XR(N, N), YL(N, N), dA_x(N), ytmp(N))
 
-  DO i = 1, N
-    WD(i) = dT(i, i)
+  DO j = 1, N
+    DO i = 1, N
+      T_schur(i, j) = A(i, j)
+    END DO
   END DO
 
-  DEALLOCATE(dT, temp)
+  sel_all = .TRUE.
+  CALL CTREVC('B', 'A', sel_all, N, T_schur, N, VL, N, VR, N, N, m_out, &
+              work_trevc, rwork_trevc, info2)
+
+  CALL CGEMM('N', 'N', N, N, N, CONE, VS, LDVS, VR, N, CZERO, XR, N)
+  CALL CGEMM('N', 'N', N, N, N, CONE, VS, LDVS, VL, N, CZERO, YL, N)
+
+  DO i = 1, N
+    CALL CGEMV_MANUAL(N, AD, LDA, XR(1,i), dA_x)
+    yhdax = CZERO
+    yhx = CZERO
+    DO j = 1, N
+      yhdax = yhdax + CONJG(YL(j, i)) * dA_x(j)
+      yhx = yhx + CONJG(YL(j, i)) * XR(j, i)
+    END DO
+    WD(i) = yhdax / yhx
+  END DO
+
+  DEALLOCATE(T_schur, VR, VL, XR, YL, dA_x, ytmp)
+
+CONTAINS
+
+  SUBROUTINE CGEMV_MANUAL(nn, AA, ldaa, xx, yy)
+    INTEGER, INTENT(IN) :: nn, ldaa
+    COMPLEX, INTENT(IN) :: AA(ldaa, *), xx(*)
+    COMPLEX, INTENT(OUT) :: yy(*)
+    INTEGER :: ii, jj
+    DO ii = 1, nn
+      yy(ii) = CZERO
+      DO jj = 1, nn
+        yy(ii) = yy(ii) + AA(ii, jj) * xx(jj)
+      END DO
+    END DO
+  END SUBROUTINE
 
 END SUBROUTINE CGEES_D
-
-
-
-
-
-
-
-

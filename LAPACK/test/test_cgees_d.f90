@@ -96,7 +96,7 @@ program test_cgees_d
       relative_error = abs(central_w - wd(i)) / max(1.0e0, abs(central_w), abs(wd(i)))
       max_error = max(max_error, relative_error)
       n_validated = n_validated + 1
-      if (relative_error > 2.0e1) pass = .false.
+      if (relative_error > 1.0e-1) pass = .false.
     end if
   end do
   

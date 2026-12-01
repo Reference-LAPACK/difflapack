@@ -11,6 +11,8 @@ program test_dstein_dv
   double precision :: d_orig(n), e_orig(n-1), dd_dir(ndir, n), ed_dir(ndir, n-1)
   double precision :: d_fwd(n), e_fwd(n-1), w_fwd(n), z_fwd(ldz, m)
   double precision :: d_bwd(n), e_bwd(n-1), w_bwd(n), z_bwd(ldz, m)
+  double precision :: d_pert_fwd(n), e_pert_fwd(n-1)
+  double precision :: d_pert_bwd(n), e_pert_bwd(n-1)
   integer :: ifail_fd(m), info_fd
   double precision :: max_err_z, rel_err, central_diff, ad_result, dot_val
   logical :: has_large_errors
@@ -49,7 +51,7 @@ program test_dstein_dv
   end if
   w(1:n) = d(1:n)
 
-  call dstein_dv(n, d_orig, dd, e_orig, ed, m, w, dd, iblock, isplit, z, zd, ldz, work, workd, iwork, ifail, info, ndir)
+  call dstein_dv(n, d_orig, dd_dir, e_orig, ed_dir, m, w, dd, iblock, isplit, z, zd, ldz, work, workd, iwork, ifail, info, ndir)
   if (info /= 0) then
     write(*,*) 'FAIL: DSTEIN_DV info = ', info
     stop 1
@@ -60,26 +62,30 @@ program test_dstein_dv
     max_err_z = 0.0d0
     d_fwd = d_orig + 1.0d-6 * dd_dir(idir, 1:n)
     e_fwd = e_orig + 1.0d-6 * ed_dir(idir, 1:n-1)
+    d_pert_fwd = d_fwd
+    e_pert_fwd = e_fwd
     call dsterf(n, d_fwd, e_fwd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Forward STERF info = ', info_fd
       stop 1
     end if
     w_fwd(1:n) = d_fwd(1:n)
-    call dstein(n, d_fwd, e_fwd, m, w_fwd, iblock, isplit, z_fwd, ldz, work, iwork, ifail_fd, info_fd)
+    call dstein(n, d_pert_fwd, e_pert_fwd, m, w_fwd, iblock, isplit, z_fwd, ldz, work, iwork, ifail_fd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Forward STEIN info = ', info_fd
       stop 1
     end if
     d_bwd = d_orig - 1.0d-6 * dd_dir(idir, 1:n)
     e_bwd = e_orig - 1.0d-6 * ed_dir(idir, 1:n-1)
+    d_pert_bwd = d_bwd
+    e_pert_bwd = e_bwd
     call dsterf(n, d_bwd, e_bwd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Backward STERF info = ', info_fd
       stop 1
     end if
     w_bwd(1:n) = d_bwd(1:n)
-    call dstein(n, d_bwd, e_bwd, m, w_bwd, iblock, isplit, z_bwd, ldz, work, iwork, ifail_fd, info_fd)
+    call dstein(n, d_pert_bwd, e_pert_bwd, m, w_bwd, iblock, isplit, z_bwd, ldz, work, iwork, ifail_fd, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Backward STEIN info = ', info_fd
       stop 1
@@ -103,7 +109,7 @@ program test_dstein_dv
         if (abs(ad_result) < 1.0d-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0d-10)
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 20.0d0) has_large_errors = .true.
+        if (rel_err > 1.0d-2) has_large_errors = .true.
       end do
     end do
     if (has_large_errors) then
