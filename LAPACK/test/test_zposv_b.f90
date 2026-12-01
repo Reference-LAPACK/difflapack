@@ -148,4 +148,7 @@ program test_zposv_b
     if (has_large_errors) stop 1
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
+
 end program test_zposv_b

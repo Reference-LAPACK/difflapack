@@ -125,4 +125,7 @@ program test_cpotrs_b
   bad = relative_error > 2.0e-1
     if (bad) stop 1
   end do
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
+
 end program test_cpotrs_b

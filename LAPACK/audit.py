@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Four checks:
+Five checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
   3) CODE: Reasonable FD step sizes and tolerances in test files
-  4) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  4) CODE: Every test must print a numerical error value
+  5) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
 
 Run:  python3 audit.py [--skip-results]
 """
@@ -233,7 +234,47 @@ def audit_test_params():
 
 
 # ---------------------------------------------------------------------------
-# 3. RESULTS: Accuracy audit (run test binaries)
+# 4. CODE: Error reporting audit — every test must print a numerical error
+# ---------------------------------------------------------------------------
+def audit_error_reporting():
+    """Check that every test file contains a write/print statement that
+    outputs a numerical error value.  Tests that exit silently make it
+    impossible to audit accuracy from output alone."""
+    print("\n=== CODE: Error Reporting Audit (test files) ===")
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_issues = 0
+    n_checked = 0
+
+    for tf in test_files:
+        basename = os.path.basename(tf)
+        m = re.match(r'test_([sdcz])(\w+)_(\w+)\.f90', basename)
+        if not m:
+            continue
+        n_checked += 1
+
+        with open(tf) as f:
+            src = f.read().lower()
+
+        has_error_print = bool(
+            re.search(r"write\s*\(.*\).*(?:rel.*err|max.*err|error)", src) or
+            re.search(r"print\s+.*(?:rel.*err|max.*err|error)", src))
+
+        if not has_error_print:
+            issue("SILENT", tf, None,
+                  "Test does not print a numerical error value — "
+                  "must report max relative error")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} test files")
+    if n_issues == 0:
+        print("  [PASS] All tests report error values")
+    else:
+        print(f"  [FAIL] {n_issues} tests are silent (no error output)")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 5. RESULTS: Accuracy audit (run test binaries)
 # ---------------------------------------------------------------------------
 def audit_results():
     print("\n=== RESULTS: Accuracy Audit (run tests) ===")
@@ -372,6 +413,7 @@ def main():
     n1 = audit_indices()
     n1b = audit_band_uplo()
     n2 = audit_test_params()
+    n2b = audit_error_reporting()
     n3 = 0
     if not skip_results:
         n3 = audit_results()
@@ -379,7 +421,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n3
+    total = n1 + n1b + n2 + n2b + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

@@ -158,4 +158,7 @@ program test_zppsvx_b
     if (rel_err > 5.0d-3) stop 1
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', rel_err
+
 end program test_zppsvx_b

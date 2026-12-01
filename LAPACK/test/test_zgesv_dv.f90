@@ -101,5 +101,8 @@ program test_zgesv_dv
       end do
     end do
   end do
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+
 end program test_zgesv_dv
 

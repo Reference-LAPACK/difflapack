@@ -74,5 +74,8 @@ program test_zgesdd_bv
 
   print *, 'PASS.'
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (BV vs B): ', max_b_diff
+
 end program test_zgesdd_bv
 

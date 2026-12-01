@@ -190,5 +190,9 @@ program test_zhesv_bv
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
 
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar| err: ', max_err_ab
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', max_err_fd
+
   if (.not. suite_ok) stop 1
 end program test_zhesv_bv

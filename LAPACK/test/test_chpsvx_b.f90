@@ -128,5 +128,8 @@ program test_chpsvx_b
   end do
   vjp_fd = (j_p - j_m) / (2.0e0 * h)
   rel_err = abs(vjp_fd - vjp_ad) / max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', rel_err
+
   if (rel_err > fail_tol) stop 1
 end program test_chpsvx_b

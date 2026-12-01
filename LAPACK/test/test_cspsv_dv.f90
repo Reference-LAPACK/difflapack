@@ -146,4 +146,7 @@ program test_cspsv_dv
     end do
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+
 end program test_cspsv_dv

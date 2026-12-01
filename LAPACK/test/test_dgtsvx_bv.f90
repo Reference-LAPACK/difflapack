@@ -177,4 +177,8 @@ program test_dgtsvx_bv
   write (*, '(1x,a)') 'PASS (this TRANS).'
   end do
   write (*, '(1x,a)') 'PASS DGTSVX_BV.'
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar| err: ', max_ab
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', max_fd
+
 end program test_dgtsvx_bv

@@ -117,5 +117,8 @@ program test_zgtsv_d
       if (rel_err > 5.0d-3) stop 1
     end do
   end do
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+
 end program test_zgtsv_d
 

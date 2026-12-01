@@ -114,5 +114,8 @@ program test_zpotrs_b
   abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
   relative_error = abs_error / abs_reference
   bad = relative_error > 2.0d-1
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
+
   if (bad) stop 1
 end program test_zpotrs_b
