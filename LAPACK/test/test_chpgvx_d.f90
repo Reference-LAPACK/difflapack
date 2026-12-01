@@ -41,7 +41,7 @@ program test_chpgvx_d
   REAL, external :: zherm_packed_rayleigh_dot
   logical :: pass
   
-  h_val = 1.0e-8
+  h_val = 1.0e-3
   lwork = 10 * n * n  ! Increased for safety
   lrwork = 10 * n * n ! Increased for safety
   liwork = 10 * n * n ! Increased for safety

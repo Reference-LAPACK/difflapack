@@ -4,7 +4,9 @@
 Five checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
-  3) CODE: Reasonable FD step sizes and tolerances in test files
+  3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
+           SP (s/c): h >= 1e-4 required, h >= 1e-3 recommended
+           DP (d/z): h >= 1e-10 required, h >= 1e-8 recommended
   4) CODE: Every test must print a numerical error value
   5) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
 
@@ -162,11 +164,56 @@ def audit_band_uplo():
 # ---------------------------------------------------------------------------
 # 3. CODE: Test parameter audit
 # ---------------------------------------------------------------------------
+def _parse_fd_steps(src_lines):
+    """Extract all FD step sizes from a test file.
+
+    Catches:
+      - Explicit: h = 1.0e-6, h_val = 1.0d-3
+      - Inline:   d_fwd = d_orig + 1.0e-6 * dd_dir(...)
+                  / (2.0 * 1.0e-6)              (FD denominator)
+    Returns list of (line_number, h_value) tuples.
+    """
+    results = []
+    sci_re = re.compile(r'([\d.]+[eEdD][+-]?\d+)')
+
+    for i, line in enumerate(src_lines, 1):
+        ll = line.lower().strip()
+        if ll.startswith('!'):
+            continue
+
+        # Pattern 1: h = <val> or h_val = <val>
+        for hm in re.finditer(r'\b(?:h|h_val|hstep)\s*=\s*([\d.]+[eEdD][+-]?\d+)', line, re.IGNORECASE):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            results.append((i, val))
+
+        # Pattern 2: inline FD perturbation — <small_number> * <dir/d_array>
+        # e.g. "+ 1.0e-6 * dd_dir" or "- 1.0d-6 * ad("
+        for hm in re.finditer(r'[+-]\s*([\d.]+[eEdD][+-]?\d+)\s*\*\s*\w*[dD]', line):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            if val < 1e-1:  # only small constants are FD steps
+                results.append((i, val))
+
+        # Pattern 3: FD denominator — / (2.0 * <val>) or / (2 * <val>)
+        for hm in re.finditer(r'/\s*\(\s*2(?:\.0)?\s*\*\s*([\d.]+[eEdD][+-]?\d+)\s*\)', line, re.IGNORECASE):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            results.append((i, val))
+
+    return results
+
+
 def audit_test_params():
     print("\n=== CODE: Test Parameter Audit (test files) ===")
     test_files = sorted(glob.glob("test/test_*.f90"))
     n_critical = 0
     n_warn = 0
+
+    # Appropriate FD step ranges:
+    #   SP (s/c): ~7 digits → optimal h ≈ ε^(1/3) ≈ 3e-3; h < 1e-4 is catastrophic
+    #   DP (d/z): ~15 digits → optimal h ≈ ε^(1/3) ≈ 6e-6; h < 1e-10 is catastrophic
+    SP_H_CRIT = 1e-4   # below this, SP FD loses nearly all significant digits
+    SP_H_WARN = 1e-3   # below this, SP FD is marginal
+    DP_H_CRIT = 1e-10  # below this, DP FD loses too many digits
+    DP_H_WARN = 1e-8   # below this, DP FD is marginal
 
     for tf in test_files:
         basename = os.path.basename(tf)
@@ -178,35 +225,44 @@ def audit_test_params():
         mode = m.group(3)
         is_sp = prec in ('s', 'c')
 
-        # Classify as eigen or linear for h threshold
-        eigen_subs = {'syev','syevd','syevr','syevx','heev','heevd','heevr','heevx',
-                      'stev','stevd','stevx','stedc','stegr','stein','stemr','steqr',
-                      'sterf','stebz','sbev','sbevd','sbevx','sbgv','sbgvd','hbgv',
-                      'hbgvd','spgvd','spevx','spgv','spgvx','hpev','hpevd','hpevx',
-                      'hpgv','hpgvx','hpgvd','sygv','sygvd','sygvx','hegvx','chegvx',
-                      'pteqr','gees','geesx','geev','geevx','gesvd','gesdd'}
-        is_eigen = routine in eigen_subs
-
         with open(tf) as f:
             src = f.read()
             lines_list = src.split('\n')
 
+        # --- FD step size checks ---
+        fd_steps = _parse_fd_steps(lines_list)
+        seen_lines = set()
+        for line_no, h_val in fd_steps:
+            if line_no in seen_lines:
+                continue
+            seen_lines.add(line_no)
+
+            if is_sp:
+                if h_val < SP_H_CRIT:
+                    issue("PARAM", tf, line_no,
+                          f"SP test uses h={h_val:.0e} — too small, FD loses all "
+                          f"precision. Use h >= 1e-3.")
+                    n_critical += 1
+                elif h_val < SP_H_WARN:
+                    issue("WARN ", tf, line_no,
+                          f"SP test uses h={h_val:.0e} — marginal for SP. "
+                          f"Consider h >= 1e-3.")
+                    n_warn += 1
+            else:
+                if h_val < DP_H_CRIT:
+                    issue("PARAM", tf, line_no,
+                          f"DP test uses h={h_val:.0e} — too small even for DP. "
+                          f"Use h >= 1e-8.")
+                    n_critical += 1
+                elif h_val < DP_H_WARN:
+                    issue("WARN ", tf, line_no,
+                          f"DP test uses h={h_val:.0e} — marginal for DP. "
+                          f"Consider h >= 1e-6.")
+                    n_warn += 1
+
+        # --- Other parameter checks ---
         for i, line in enumerate(lines_list, 1):
             ll = line.lower().strip()
-
-            # h too small for SP
-            for hm in re.finditer(r'\bh\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
-                h_val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
-                if is_sp and h_val < 1e-4:
-                    # h < 1e-4 for ANY SP test is critical
-                    issue("PARAM", tf, i,
-                          f"SP test uses h={h_val:.0e} — catastrophic for SP. Use h >= 1e-3.")
-                    n_critical += 1
-                elif is_sp and h_val < 1e-3 and is_eigen:
-                    # h < 1e-3 for SP eigen is a warning (eigen are more sensitive)
-                    issue("WARN ", tf, i,
-                          f"SP eigen test uses h={h_val:.0e} — marginal for SP. Consider h >= 1e-3.")
-                    n_warn += 1
 
             # Tolerance >= 1.0 is always critical (masks all bugs)
             for tm in re.finditer(r'(fail_tol|tol_fd)\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
