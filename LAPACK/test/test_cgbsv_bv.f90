@@ -186,9 +186,11 @@ program test_cgbsv_bv
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
 
+  write (*, *) 'Max rel error (BV vs B):', max_err_ab
+  write (*, *) 'Max rel error (FD):', max_err_fd
   if (.not. suite_ok) then
     write (*, *) 'FAIL: suite not ok'
-    write (*, *) '  max_err_ab =', max_err_ab, ' max_err_fd =', max_err_fd, ' tol =', fail_tol
     stop 1
   end if
+  write (*, *) 'PASS'
 end program test_cgbsv_bv

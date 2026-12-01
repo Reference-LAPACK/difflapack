@@ -111,5 +111,7 @@ program test_zgbsv_d
       end if
     end do
   end do
+  write(*,*) 'Max rel error:', max_err
+  write(*,*) 'PASS'
 end program test_zgbsv_d
 

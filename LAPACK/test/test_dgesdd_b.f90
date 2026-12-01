@@ -76,7 +76,7 @@ program test_dgesdd_b
         s_only_err = max(s_only_err, abs(adb(i, j) - a_p(i, j)))
       end do
     end do
-    print *, 'icase, Max |ADB - U diag(SBAR) VT| (ubar=vtbar=0): ', icase, s_only_err
+    print *, 'icase, Max err |ADB - U diag(SBAR) VT| (ubar=vtbar=0): ', icase, s_only_err
     if (s_only_err > 1.0d-10) then
       print *, 'FAIL: sbar-only pullback icase = ', icase
       stop 1

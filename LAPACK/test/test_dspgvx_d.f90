@@ -96,7 +96,7 @@ program test_dspgvx_d
   ! Forward perturbation
   ap_fwd = ap_orig + h_val * apd_orig
   bp_fwd = bp_orig + h_val * bpd_orig
-  call dspgvx(itype, 'V', range, 'L', n, ap_fwd, bp_fwd, vl, vu, il, iu, abstol, m, w_forward, z_fwd, ldz, work, lwork, iwork, liwork, ifail, info)
+  call dspgvx(itype, 'V', range, 'L', n, ap_fwd, bp_fwd, vl, vu, il, iu, abstol, m, w_forward, z_fwd, ldz, work, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Forward DSPGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
@@ -106,7 +106,7 @@ program test_dspgvx_d
   ! Backward perturbation
   ap_bwd = ap_orig - h_val * apd_orig
   bp_bwd = bp_orig - h_val * bpd_orig
-  call dspgvx(itype, 'V', range, 'L', n, ap_bwd, bp_bwd, vl, vu, il, iu, abstol, m, w_backward, z_bwd, ldz, work, lwork, iwork, liwork, ifail, info)
+  call dspgvx(itype, 'V', range, 'L', n, ap_bwd, bp_bwd, vl, vu, il, iu, abstol, m, w_backward, z_bwd, ldz, work, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Backward DSPGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'

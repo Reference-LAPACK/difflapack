@@ -133,7 +133,7 @@ program test_zhegvx_d
   do i = 1, n
     if (REAL(b_fwd(i,i)) < 0.1d0) b_fwd(i,i) = 0.1d0
   end do
-  call zhegvx(itype, 'V', range, 'L', n, a_fwd, lda, b_fwd, ldb, vl, vu, il, iu, abstol, m, w_forward, z, ldz, work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+  call zhegvx(itype, 'V', range, 'L', n, a_fwd, lda, b_fwd, ldb, vl, vu, il, iu, abstol, m, w_forward, z, ldz, work, lwork, rwork, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Forward ZHEGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
@@ -153,7 +153,7 @@ program test_zhegvx_d
   do i = 1, n
     if (REAL(b_bwd(i,i)) < 0.1d0) b_bwd(i,i) = 0.1d0
   end do
-  call zhegvx(itype, 'V', range, 'L', n, a_bwd, lda, b_bwd, ldb, vl, vu, il, iu, abstol, m, w_backward, z, ldz, work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+  call zhegvx(itype, 'V', range, 'L', n, a_bwd, lda, b_bwd, ldb, vl, vu, il, iu, abstol, m, w_backward, z, ldz, work, lwork, rwork, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Backward ZHEGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'

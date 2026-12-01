@@ -132,6 +132,9 @@ program test_cgbsv_b
   abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-12)
   relative_error = abs_error / abs_reference
   has_large_errors = relative_error > 2.0e-1
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
+
   if (has_large_errors) stop 1
 end program test_cgbsv_b
 

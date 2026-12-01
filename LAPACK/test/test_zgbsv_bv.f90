@@ -13,7 +13,7 @@ program test_zgbsv_bv
   integer :: strict_try
   logical :: strict_ok
 
-  external :: zgbsv, cgbtrf, cgbtrs, zgbsv_b, zgbsv_bv
+  external :: zgbsv, zgbtrf, zgbtrs, zgbsv_b, zgbsv_bv
 
   integer :: info, info_fd, i, j, idir, ir, ilo, ihi, kd
   integer :: ipiv(n), seed_array(33)
@@ -78,9 +78,9 @@ program test_zgbsv_bv
 
   ab = ab_orig
   b = b_orig
-  call cgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
+  call zgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
   if (info /= 0) stop 0
-  call cgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
+  call zgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
   if (info /= 0) stop 0
 
   suite_ok = .true.
@@ -186,9 +186,11 @@ program test_zgbsv_bv
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
 
+  write (*, *) 'Max rel error (BV vs B):', max_err_ab
+  write (*, *) 'Max rel error (FD):', max_err_fd
   if (.not. suite_ok) then
     write (*, *) 'FAIL: suite not ok'
-    write (*, *) '  max_err_ab =', max_err_ab, ' max_err_fd =', max_err_fd, ' tol =', fail_tol
     stop 1
   end if
+  write (*, *) 'PASS'
 end program test_zgbsv_bv

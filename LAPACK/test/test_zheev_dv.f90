@@ -3,7 +3,7 @@ program test_zheev_dv
   external :: zheev, zheev_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
   double precision, parameter :: h = 1.0d-5, tiny_denom = 1.0d-12
-  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d0, tol_fd = 5.0d-1
+  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d-2, tol_fd = 5.0d-1
   character :: jobz, uplo
   character :: uplo_values(2)
   integer :: uplo_idx
@@ -14,6 +14,7 @@ program test_zheev_dv
   double precision :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
   double precision :: gapl, gapr, mingap
   complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n)
+  complex*16 :: z_save(lda, n)
   complex*16 :: vec(n), y(n), q
   double precision :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   double precision :: rwork(3*n-2), rworkd(ndir, 3*n-2), rwork_fd(3*n-2)
@@ -75,6 +76,7 @@ program test_zheev_dv
       write(*,*) 'FAIL: ZHEEV_DV info =', info
       stop 1
     end if
+    z_save = a
 
     validated_primary = 0
     skipped_primary = 0
@@ -99,8 +101,8 @@ program test_zheev_dv
       end if
       mingap = min(gapl, gapr)
 
-      vec = a(:, i)
-      denom = dble(dot_product(dconjg(vec), vec))
+      vec = z_save(:, i)
+      denom = dble(dot_product(vec, vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1
         skipped_fd = skipped_fd + 1
@@ -113,7 +115,7 @@ program test_zheev_dv
       end if
 
       y = matmul(ad_orig(idir, :, :), vec)
-      q = dot_product(dconjg(vec), y)
+      q = dot_product(vec, y)
       dlam_formula = dble(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0d0, abs(dlam_formula), abs(wd(idir, i)))
       validated_primary = validated_primary + 1

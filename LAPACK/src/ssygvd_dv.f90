@@ -2,7 +2,7 @@
 !
 !  =====================================================================
 SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
-     work, workd, lwork, iwork, iworkd, liwork, info, ndir)
+     work, workd, lwork, iwork, liwork, info, ndir)
   IMPLICIT NONE
 
   INTEGER, INTENT(IN) :: itype, lda, ldb, lwork, liwork, n, ndir
@@ -13,7 +13,7 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
   REAL, INTENT(IN) :: bd(ndir, n, ldb)
   REAL, INTENT(OUT) :: w(n), wd(ndir, n)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
-  INTEGER :: iwork(*), iworkd(MAX(1, LIWORK), ndir)
+  INTEGER :: iwork(*)
 
   INTEGER :: idir, i, j, k, lwmin, liwmin
   REAL :: lambda_i, v_dA_v, v_dB_v, numer, denom, diff_mag

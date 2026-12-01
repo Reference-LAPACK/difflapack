@@ -68,7 +68,7 @@ program test_sstevx_dv
 
   write(*,'(1x,a)') 'SSTEVX_DV completed successfully'
   write(*,'(1x,a)') 'Checking derivatives vs central finite differences...'
-  write(*,'(1x,a,es15.8)') 'Step size h = ', 1.0e-6
+  write(*,'(1x,a,es15.8)') 'Step size h = ', 1.0e-3
   write(*,'(1x,a)') ''
 
   do idir = 1, ndir
@@ -76,16 +76,16 @@ program test_sstevx_dv
     max_err_w = 0.0e0
     max_err_z = 0.0e0
 
-    d_fwd = d_orig + 1.0e-6 * dd_dir(idir, 1:n)
-    e_fwd = e_orig + 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_fwd = d_orig + 1.0e-3 * dd_dir(idir, 1:n)
+    e_fwd = e_orig + 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstevx(jobz, range, n, d_fwd, e_fwd, vl, vu, il, iu, abstol, m_fd, w_fwd, z_fwd, ldz, work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
       write(*,*) 'FAIL: Forward perturbation (idir=', idir, ') info = ', info_fd, ' m = ', m_fd
       stop 1
     end if
 
-    d_bwd = d_orig - 1.0e-6 * dd_dir(idir, 1:n)
-    e_bwd = e_orig - 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_bwd = d_orig - 1.0e-3 * dd_dir(idir, 1:n)
+    e_bwd = e_orig - 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstevx(jobz, range, n, d_bwd, e_bwd, vl, vu, il, iu, abstol, m_fd, w_bwd, z_bwd, ldz, work, iwork_fd, ifail_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
       write(*,*) 'FAIL: Backward perturbation (idir=', idir, ') info = ', info_fd
@@ -106,7 +106,7 @@ program test_sstevx_dv
     end do
 
     do i = 1, n
-      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0e0 * 1.0e-6)
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0e0 * 1.0e-3)
       ad_result = wd(idir, i)
       rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))
       max_err_w = max(max_err_w, rel_err)
@@ -115,7 +115,7 @@ program test_sstevx_dv
 
     do j = 1, n
       do i = 1, n
-        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0e0 * 1.0e-6)
+        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0e0 * 1.0e-3)
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(1.0e0, abs(central_diff), abs(ad_result))

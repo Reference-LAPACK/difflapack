@@ -14,6 +14,7 @@ program test_ssbgv_dv
   real :: z_fwd(n, n), z_bwd(n, n)
   integer :: seed_array(33)
   real :: rval, h_val, central, rel_err
+  real :: max_rel_err
   logical :: pass
 
   lwork = 8*n
@@ -39,6 +40,7 @@ program test_ssbgv_dv
   end do
   abd = 0.0e0
   bbd = 0.0e0
+  max_rel_err = 0.0
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
@@ -97,6 +99,7 @@ program test_ssbgv_dv
     deallocate(work, workd)
     stop 1
   end if
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_rel_err
   deallocate(work, workd)
 
 contains

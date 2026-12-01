@@ -133,7 +133,7 @@ program test_chegvx_d
   do i = 1, n
     if (REAL(b_fwd(i,i)) < 0.1e0) b_fwd(i,i) = 0.1e0
   end do
-  call chegvx(itype, 'V', range, 'L', n, a_fwd, lda, b_fwd, ldb, vl, vu, il, iu, abstol, m, w_forward, z, ldz, work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+  call chegvx(itype, 'V', range, 'L', n, a_fwd, lda, b_fwd, ldb, vl, vu, il, iu, abstol, m, w_forward, z, ldz, work, lwork, rwork, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Forward CHEGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
@@ -153,7 +153,7 @@ program test_chegvx_d
   do i = 1, n
     if (REAL(b_bwd(i,i)) < 0.1e0) b_bwd(i,i) = 0.1e0
   end do
-  call chegvx(itype, 'V', range, 'L', n, a_bwd, lda, b_bwd, ldb, vl, vu, il, iu, abstol, m, w_backward, z, ldz, work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+  call chegvx(itype, 'V', range, 'L', n, a_bwd, lda, b_bwd, ldb, vl, vu, il, iu, abstol, m, w_backward, z, ldz, work, lwork, rwork, iwork, ifail, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Backward CHEGVX failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'

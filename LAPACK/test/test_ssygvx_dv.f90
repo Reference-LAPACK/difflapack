@@ -8,7 +8,8 @@ program test_ssygvx_dv
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, ndir = 2
   integer, parameter :: il = 1, iu = n, lwork = 8*n
   integer, parameter :: liwork = 3 + 5*n
-  integer :: iworkd(ndir, liwork)
+
+
   integer :: itype, info, m, idir, i, j, seed_array(33), iwork(5*n), ifail(n)
   character :: jobz, range, uplo
   real :: a(lda, n), b(ldb, n), w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
@@ -73,7 +74,7 @@ program test_ssygvx_dv
   b = b_orig
 
   call ssygvx_dv(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, 0.0e0, m, &
-    w, wd, z, zd, ldz, work, workd, lwork, iwork, iworkd, liwork, ifail, info, ndir)
+    w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
   if (info /= 0 .or. m < 1) then
     write(*,*) 'FAIL: SSYGVX_DV returned info = ', info, ' m = ', m
     stop 1
@@ -148,4 +149,8 @@ program test_ssygvx_dv
   end do
 
   write(*,'(1x,a)') 'PASS: SSYGVX_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
+  write (*, '(1x,a,es12.4)') 'Max rel err (Z): ', max_err_z
+
 end program test_ssygvx_dv

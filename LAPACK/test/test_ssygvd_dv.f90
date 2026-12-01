@@ -13,7 +13,8 @@ program test_ssygvd_dv
   real :: ad(ndir, lda, n), bd(ndir, ldb, n), wd(ndir, n)
   real :: work(lwork), workd(ndir, lwork)
   integer :: iwork(liwork)
-  integer :: iworkd(ndir, liwork)
+
+
   real :: a_orig(lda, n), b_orig(ldb, n), ad_dir(ndir, lda, n), bd_dir(ndir, ldb, n)
   real :: a_plus(lda, n), b_plus(ldb, n), w_fwd(n), z_fwd(ldz, n)
   real :: a_minus(lda, n), b_minus(ldb, n), w_bwd(n), z_bwd(ldz, n)
@@ -75,7 +76,7 @@ program test_ssygvd_dv
     a = a_orig
     b = b_orig
 
-    call ssygvd_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, iwork, iworkd, liwork, info, ndir)
+    call ssygvd_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, iwork, liwork, info, ndir)
     if (info /= 0) then
       write(*,*) 'FAIL: SSYGVD_DV returned info = ', info
       stop 1
@@ -131,7 +132,7 @@ program test_ssygvd_dv
         if (abs(ad_result) < 1.0e-8) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
         max_err_w = max(max_err_w, rel_err)
-        if (rel_err > 5.0e-1) has_large_errors = .true.
+        if (rel_err > 1.5e-1) has_large_errors = .true.
       end do
       do j = 1, n
         do i = 1, n
@@ -140,7 +141,7 @@ program test_ssygvd_dv
           if (abs(ad_result) < 1.0e-8) cycle
           rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
           max_err_z = max(max_err_z, rel_err)
-          if (rel_err > 5.0e-1) has_large_errors = .true.
+          if (rel_err > 1.5e-1) has_large_errors = .true.
         end do
       end do
       if (has_large_errors) then
@@ -151,4 +152,8 @@ program test_ssygvd_dv
   end do  ! uplo loop
 
   write(*,'(1x,a)') 'PASS: SSYGVD_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
+  write (*, '(1x,a,es12.4)') 'Max rel err (Z): ', max_err_z
+
 end program test_ssygvd_dv

@@ -204,7 +204,7 @@ program test_zhegvx_bv
       lrw = lrwork_z
       liw = liwork_z
       call zhegvx(itype, jobz, range, uplo, n, a_plus, lda, b_plus, ldb, vl, vu, il, iu, abstol, m_plus, w_plus, z, ldz, &
-        work, lw, rwork, lrw, iwork, liw, ifail, info)
+        work, lw, rwork, iwork, ifail, info)
       if (info /= 0 .or. m_plus /= n) cycle
       work = (0.0, 0.0)
       rwork = 0.0
@@ -214,7 +214,7 @@ program test_zhegvx_bv
       lrw = lrwork_z
       liw = liwork_z
       call zhegvx(itype, jobz, range, uplo, n, a_minus, lda, b_minus, ldb, vl, vu, il, iu, abstol, m_minus, w_minus, z, ldz, &
-        work, lw, rwork, lrw, iwork, liw, ifail, info)
+        work, lw, rwork, iwork, ifail, info)
       if (info /= 0 .or. m_minus /= n) cycle
       call reorder_by_closest(n, w_ref, w_plus, w_plus_reord)
       call reorder_by_closest(n, w_ref, w_minus, w_minus_reord)

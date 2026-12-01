@@ -30,7 +30,7 @@ program test_ssbgvx_dv
   abstol = 0.0e0
   lwork = 10 * n * n
   liwork = 10 * n * n
-  h_val = 1.0e-4
+  h_val = 1.0e-2
 
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork), iworkd(ndir, liwork))
 
@@ -117,6 +117,8 @@ program test_ssbgvx_dv
   write(*,*) 'PASS: SSBGVX_DV eigenvalue derivatives agree with finite differences'
   deallocate(work, workd, iwork, iworkd)
 
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+
 contains
 
   subroutine reorder_eigenvalues_sp(n_in, w_ref, w_target)
@@ -149,5 +151,6 @@ contains
     end do
     w_target = w_temp
   end subroutine reorder_eigenvalues_sp
+
 
 end program test_ssbgvx_dv

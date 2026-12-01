@@ -3,14 +3,14 @@ program test_zheevr_dv
   external :: zheevr, zheevr_dv
   integer, parameter :: n = 6, lda = n, ldz = n, ndir = 2
   double precision, parameter :: h = 1.0d-5, tiny_denom = 1.0d-12
-  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d0, tol_fd = 5.0d-1
+  double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d-2, tol_fd = 5.0d-1
   character :: jobz, range, uplo
   character :: uplo_values(2)
   integer :: uplo_idx
   integer :: info, m, lwork, lrwork, liwork, idir, i, j, mfd
   double precision :: vl, vu, abstol
   integer :: il, iu
-  complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n)
+  complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n)
   double precision :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   complex*16 :: z_ref(ldz, n), z(ldz, n), zd(ndir, ldz, n), vec(n), y(n), q
   integer :: isuppz(2*n), isuppz_fd(2*n), map_plus(n), map_minus(n)
@@ -80,6 +80,7 @@ program test_zheevr_dv
     end do
   end do
 
+  ad_orig = ad
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     write(*,*) 'Case: UPLO=', uplo
@@ -93,6 +94,7 @@ program test_zheevr_dv
     end if
 
     a = a0
+    ad = ad_orig
     call zheevr_dv(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m, w, wd, &
                    z, zd, ldz, isuppz, work, workd, lwork, rwork, rworkd, lrwork, &
                    iwork, liwork, info, ndir)
@@ -125,7 +127,7 @@ program test_zheevr_dv
       mingap = min(gapl, gapr)
 
       vec = z_ref(:, i)
-      denom = dble(dot_product(dconjg(vec), vec))
+      denom = dble(dot_product(vec, vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1
         skipped_fd = skipped_fd + 1
@@ -137,22 +139,22 @@ program test_zheevr_dv
         cycle
       end if
 
-      y = matmul(ad(idir, :, :), vec)
-      q = dot_product(dconjg(vec), y)
+      y = matmul(ad_orig(idir, :, :), vec)
+      q = dot_product(vec, y)
       dlam_formula = dble(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0d0, abs(dlam_formula), abs(wd(idir, i)))
       validated_primary = validated_primary + 1
       max_err_primary = max(max_err_primary, rel_err)
       if (rel_err > tol_primary) failed_primary = failed_primary + 1
 
-      a = a0 + h * ad(idir, :, :)
+      a = a0 + h * ad_orig(idir, :, :)
       call zheevr(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, mfd, w_plus, z, &
                   ldz, isuppz_fd, work, lwork, rwork, lrwork, iwork, liwork, info)
       if (info /= 0) then
         write(*,*) 'FAIL: ZHEEVR +h info =', info
         stop 1
       end if
-      a = a0 - h * ad(idir, :, :)
+      a = a0 - h * ad_orig(idir, :, :)
       call zheevr(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, mfd, w_minus, z, &
                   ldz, isuppz_fd, work, lwork, rwork, lrwork, iwork, liwork, info)
       if (info /= 0) then

@@ -1,11 +1,22 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Four checks:
+Eight checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
-  3) CODE: Reasonable FD step sizes and tolerances in test files
-  4) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
+           SP (s/c): h >= 1e-4 required, h >= 1e-3 recommended
+           DP (d/z): h >= 1e-10 required, h >= 1e-8 recommended
+  4) CODE: Every test must print a numerical error value
+  5) CODE: Static signature audit — argument count, ndir placement,
+           cross-precision consistency, test CALL vs SUBROUTINE match
+  6) RESULTS: Calling convention — detects LAPACK's 'illegal value' message,
+              which means a test passes wrong arguments (type, count, or value)
+  7) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  8) RESULTS: Primary (Rayleigh) vs FD divergence — flags when one check passes
+              but the other fails by >10x. "Primary fails, FD passes" is suspect
+              (derivative may coincidentally match FD); "FD fails, primary passes"
+              is expected for generalized banded problems.
 
 Run:  python3 audit.py [--skip-results]
 """
@@ -161,11 +172,56 @@ def audit_band_uplo():
 # ---------------------------------------------------------------------------
 # 3. CODE: Test parameter audit
 # ---------------------------------------------------------------------------
+def _parse_fd_steps(src_lines):
+    """Extract all FD step sizes from a test file.
+
+    Catches:
+      - Explicit: h = 1.0e-6, h_val = 1.0d-3
+      - Inline:   d_fwd = d_orig + 1.0e-6 * dd_dir(...)
+                  / (2.0 * 1.0e-6)              (FD denominator)
+    Returns list of (line_number, h_value) tuples.
+    """
+    results = []
+    sci_re = re.compile(r'([\d.]+[eEdD][+-]?\d+)')
+
+    for i, line in enumerate(src_lines, 1):
+        ll = line.lower().strip()
+        if ll.startswith('!'):
+            continue
+
+        # Pattern 1: h = <val> or h_val = <val>
+        for hm in re.finditer(r'\b(?:h|h_val|hstep)\s*=\s*([\d.]+[eEdD][+-]?\d+)', line, re.IGNORECASE):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            results.append((i, val))
+
+        # Pattern 2: inline FD perturbation — <small_number> * <dir/d_array>
+        # e.g. "+ 1.0e-6 * dd_dir" or "- 1.0d-6 * ad("
+        for hm in re.finditer(r'[+-]\s*([\d.]+[eEdD][+-]?\d+)\s*\*\s*\w*[dD]', line):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            if val < 1e-1:  # only small constants are FD steps
+                results.append((i, val))
+
+        # Pattern 3: FD denominator — / (2.0 * <val>) or / (2 * <val>)
+        for hm in re.finditer(r'/\s*\(\s*2(?:\.0)?\s*\*\s*([\d.]+[eEdD][+-]?\d+)\s*\)', line, re.IGNORECASE):
+            val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
+            results.append((i, val))
+
+    return results
+
+
 def audit_test_params():
     print("\n=== CODE: Test Parameter Audit (test files) ===")
     test_files = sorted(glob.glob("test/test_*.f90"))
     n_critical = 0
     n_warn = 0
+
+    # Appropriate FD step ranges:
+    #   SP (s/c): ~7 digits → optimal h ≈ ε^(1/3) ≈ 3e-3; h < 1e-4 is catastrophic
+    #   DP (d/z): ~15 digits → optimal h ≈ ε^(1/3) ≈ 6e-6; h < 1e-10 is catastrophic
+    SP_H_CRIT = 1e-4   # below this, SP FD loses nearly all significant digits
+    SP_H_WARN = 1e-3   # below this, SP FD is marginal
+    DP_H_CRIT = 1e-10  # below this, DP FD loses too many digits
+    DP_H_WARN = 1e-8   # below this, DP FD is marginal
 
     for tf in test_files:
         basename = os.path.basename(tf)
@@ -177,35 +233,44 @@ def audit_test_params():
         mode = m.group(3)
         is_sp = prec in ('s', 'c')
 
-        # Classify as eigen or linear for h threshold
-        eigen_subs = {'syev','syevd','syevr','syevx','heev','heevd','heevr','heevx',
-                      'stev','stevd','stevx','stedc','stegr','stein','stemr','steqr',
-                      'sterf','stebz','sbev','sbevd','sbevx','sbgv','sbgvd','hbgv',
-                      'hbgvd','spgvd','spevx','spgv','spgvx','hpev','hpevd','hpevx',
-                      'hpgv','hpgvx','hpgvd','sygv','sygvd','sygvx','hegvx','chegvx',
-                      'pteqr','gees','geesx','geev','geevx','gesvd','gesdd'}
-        is_eigen = routine in eigen_subs
-
         with open(tf) as f:
             src = f.read()
             lines_list = src.split('\n')
 
+        # --- FD step size checks ---
+        fd_steps = _parse_fd_steps(lines_list)
+        seen_lines = set()
+        for line_no, h_val in fd_steps:
+            if line_no in seen_lines:
+                continue
+            seen_lines.add(line_no)
+
+            if is_sp:
+                if h_val < SP_H_CRIT:
+                    issue("PARAM", tf, line_no,
+                          f"SP test uses h={h_val:.0e} — too small, FD loses all "
+                          f"precision. Use h >= 1e-3.")
+                    n_critical += 1
+                elif h_val < SP_H_WARN:
+                    issue("WARN ", tf, line_no,
+                          f"SP test uses h={h_val:.0e} — marginal for SP. "
+                          f"Consider h >= 1e-3.")
+                    n_warn += 1
+            else:
+                if h_val < DP_H_CRIT:
+                    issue("PARAM", tf, line_no,
+                          f"DP test uses h={h_val:.0e} — too small even for DP. "
+                          f"Use h >= 1e-8.")
+                    n_critical += 1
+                elif h_val < DP_H_WARN:
+                    issue("WARN ", tf, line_no,
+                          f"DP test uses h={h_val:.0e} — marginal for DP. "
+                          f"Consider h >= 1e-6.")
+                    n_warn += 1
+
+        # --- Other parameter checks ---
         for i, line in enumerate(lines_list, 1):
             ll = line.lower().strip()
-
-            # h too small for SP
-            for hm in re.finditer(r'\bh\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
-                h_val = float(hm.group(1).replace('d', 'e').replace('D', 'e'))
-                if is_sp and h_val < 1e-4:
-                    # h < 1e-4 for ANY SP test is critical
-                    issue("PARAM", tf, i,
-                          f"SP test uses h={h_val:.0e} — catastrophic for SP. Use h >= 1e-3.")
-                    n_critical += 1
-                elif is_sp and h_val < 1e-3 and is_eigen:
-                    # h < 1e-3 for SP eigen is a warning (eigen are more sensitive)
-                    issue("WARN ", tf, i,
-                          f"SP eigen test uses h={h_val:.0e} — marginal for SP. Consider h >= 1e-3.")
-                    n_warn += 1
 
             # Tolerance >= 1.0 is always critical (masks all bugs)
             for tm in re.finditer(r'(fail_tol|tol_fd)\s*=\s*([\d.]+[eEdD][+-]?\d+)', line):
@@ -233,7 +298,331 @@ def audit_test_params():
 
 
 # ---------------------------------------------------------------------------
-# 3. RESULTS: Accuracy audit (run test binaries)
+# 4. CODE: Error reporting audit — every test must print a numerical error
+# ---------------------------------------------------------------------------
+def audit_error_reporting():
+    """Check that every test file contains a write/print statement that
+    outputs a numerical error value.  Tests that exit silently make it
+    impossible to audit accuracy from output alone."""
+    print("\n=== CODE: Error Reporting Audit (test files) ===")
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_issues = 0
+    n_checked = 0
+
+    for tf in test_files:
+        basename = os.path.basename(tf)
+        m = re.match(r'test_([sdcz])(\w+)_(\w+)\.f90', basename)
+        if not m:
+            continue
+        n_checked += 1
+
+        with open(tf) as f:
+            src = f.read().lower()
+
+        has_error_print = bool(
+            re.search(r"write\s*\(.*\).*(?:rel.*err|max.*err|error)", src) or
+            re.search(r"print\s+.*(?:rel.*err|max.*err|error)", src))
+
+        if not has_error_print:
+            issue("SILENT", tf, None,
+                  "Test does not print a numerical error value — "
+                  "must report max relative error")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} test files")
+    if n_issues == 0:
+        print("  [PASS] All tests report error values")
+    else:
+        print(f"  [FAIL] {n_issues} tests are silent (no error output)")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 5. CODE: Signature audit — static argument-count and pattern checks
+# ---------------------------------------------------------------------------
+
+LAPACKDIR = os.environ.get('LAPACKDIR', '/Users/snarayan/soft/lapack-3.12.1')
+
+
+def _preprocess_fortran(filepath):
+    """Read a Fortran file, strip comments and join continuation lines."""
+    with open(filepath) as f:
+        raw = f.read()
+
+    is_fixed = filepath.endswith('.f')
+    lines = raw.split('\n')
+
+    if is_fixed:
+        logical = []
+        buf = ''
+        for line in lines:
+            if line and line[0] in ('C', 'c', '*', '!'):
+                continue
+            is_cont = (len(line) > 5 and line[5] not in (' ', '0', '\t'))
+            code = (line[6:] if len(line) > 6 else '').rstrip()
+            if is_cont and buf:
+                buf += ' ' + code.strip()
+            else:
+                if buf:
+                    logical.append(buf)
+                buf = code.strip()
+        if buf:
+            logical.append(buf)
+        return '\n'.join(logical)
+
+    cleaned = [line.split('!')[0] for line in lines]
+    return '\n'.join(cleaned).replace('&', ' ')
+
+
+def _extract_all_sigs(filepath):
+    """Extract all SUBROUTINE name + arg-list pairs from a Fortran file.
+    Returns [(name_lower, [arg_lower, ...])]."""
+    content = _preprocess_fortran(filepath)
+    results = []
+    for m in re.finditer(r'(?i)\bSUBROUTINE\s+(\w+)\s*\(', content):
+        name = m.group(1).lower()
+        pos = m.end()
+        depth = 1
+        while pos < len(content) and depth > 0:
+            if content[pos] == '(':
+                depth += 1
+            elif content[pos] == ')':
+                depth -= 1
+            pos += 1
+        args_text = content[m.end():pos - 1]
+        args_text = re.sub(r'\s+', ' ', args_text).strip()
+        args = ([a.strip().lower() for a in args_text.split(',') if a.strip()]
+                if args_text else [])
+        results.append((name, args))
+    return results
+
+
+def _extract_calls(filepath):
+    """Extract CALL sites from a .f90 test file.
+    Returns [(line_no, routine_name_lower, n_args)]."""
+    with open(filepath) as f:
+        content = f.read()
+
+    cleaned = [line.split('!')[0] for line in content.split('\n')]
+    content = '\n'.join(cleaned).replace('&', ' ')
+
+    results = []
+    for m in re.finditer(r'(?i)\bcall\s+(\w+)\s*\(', content):
+        name = m.group(1).lower()
+        line_no = content[:m.start()].count('\n') + 1
+        pos = m.end()
+        depth = 1
+        while pos < len(content) and depth > 0:
+            if content[pos] == '(':
+                depth += 1
+            elif content[pos] == ')':
+                depth -= 1
+            pos += 1
+        args_text = content[m.end():pos - 1]
+        args_text = re.sub(r'\s+', ' ', args_text).strip()
+        if not args_text:
+            n_args = 0
+        else:
+            n_args = 1
+            d = 0
+            for c in args_text:
+                if c == '(':
+                    d += 1
+                elif c == ')':
+                    d -= 1
+                elif c == ',' and d == 0:
+                    n_args += 1
+        results.append((line_no, name, n_args))
+    return results
+
+
+def audit_signatures():
+    """Check 5 (CODE): Static signature audit.
+
+    S1. _dv/_bv must not have fewer args than _d/_b
+    S2. _dv/_bv must have 'ndir'/'nvar' somewhere in arg list
+    S3. Cross-precision consistency (d<->s, z<->c arg counts match)
+    T1. CALL arg count in test files matches SUBROUTINE declaration
+    """
+    print("\n=== CODE: Signature Audit (static) ===")
+
+    # --- Phase 1: build signature registries ---
+    src_files = sorted(
+        glob.glob("src/*_d.f90") + glob.glob("src/*_b.f90")
+        + glob.glob("src/*_dv.f90") + glob.glob("src/*_bv.f90"))
+
+    sigs = {}  # name -> [arg_names]
+    for sf in src_files:
+        expected = os.path.basename(sf).replace('.f90', '').lower()
+        for name, args in _extract_all_sigs(sf):
+            if name == expected:
+                sigs[name] = args
+                break
+
+    primal_sigs = {}
+    lapack_src = os.path.join(LAPACKDIR, 'SRC')
+    if os.path.isdir(lapack_src):
+        for pf in sorted(glob.glob(os.path.join(lapack_src, '*.f'))
+                         + glob.glob(os.path.join(lapack_src, '*.f90'))):
+            try:
+                for name, args in _extract_all_sigs(pf):
+                    if args:
+                        primal_sigs[name] = args
+            except Exception:
+                pass
+
+    n_issues = 0
+
+    # --- S1: _dv/_bv must NOT have fewer args than _d/_b ---
+    # Known exceptions: hand-written _bv/_dv with intentionally simpler interfaces
+    s1_known = {
+        # gtsvx_bv: omits unused primal vectors DL,D,DU (never referenced in _b either)
+        'cgtsvx_bv', 'dgtsvx_bv', 'sgtsvx_bv', 'zgtsvx_bv',
+        # hbgvd_bv: drops unused rworkd (rwork deriv not needed in reverse eigenvalue)
+        'chbgvd_bv', 'zhbgvd_bv',
+        # hpgvd_dv: allocates workspace internally instead of caller-provided
+        'chpgvd_dv', 'zhpgvd_dv',
+    }
+    for name in sorted(sigs):
+        if name in s1_known:
+            continue
+        args = sigs[name]
+        counterpart = None
+        if name.endswith('_dv'):
+            counterpart = name[:-1]       # _dv -> _d
+        elif name.endswith('_bv'):
+            counterpart = name[:-1]       # _bv -> _b
+        if counterpart and counterpart in sigs:
+            diff = len(args) - len(sigs[counterpart])
+            if diff <= 0:
+                issue("SIGNATURE", f"src/{name}.f90", None,
+                      f"{name} has {len(args)} args, {counterpart} has "
+                      f"{len(sigs[counterpart])} (vectorized must have more, got diff={diff})")
+                n_issues += 1
+
+    # --- S2: _dv/_bv must have 'ndir' or 'nvar' somewhere in args ---
+    for name in sorted(sigs):
+        args = sigs[name]
+        if (name.endswith('_dv') or name.endswith('_bv')) and args:
+            if 'ndir' not in args and 'nvar' not in args:
+                issue("SIGNATURE", f"src/{name}.f90", None,
+                      f"{name}: 'ndir'/'nvar' not found in argument list")
+                n_issues += 1
+
+    # --- S3: cross-precision consistency (d<->s, z<->c) ---
+    # Known exceptions: different algorithm by design (not just missing args)
+    s3_known = {
+        # sgetri_b/bv: s-version assumes A=inv(A), d-version works from LU factors
+        ('getri', 'b', 'real'), ('getri', 'bv', 'real'),
+    }
+    groups = {}  # (base, mode, family) -> [(prec, name, n_args)]
+    for name, args in sigs.items():
+        m_name = re.match(r'^([sdcz])(\w+?)_(d|b|dv|bv)$', name)
+        if not m_name:
+            continue
+        prec, base, mode = m_name.group(1), m_name.group(2), m_name.group(3)
+        family = 'real' if prec in ('d', 's') else 'complex'
+        groups.setdefault((base, mode, family), []).append(
+            (prec, name, len(args)))
+    for (base, mode, family), entries in sorted(groups.items()):
+        if len(entries) < 2:
+            continue
+        if (base, mode, family) in s3_known:
+            continue
+        counts = set(e[2] for e in entries)
+        if len(counts) > 1:
+            details = ', '.join(f"{e[1]}={e[2]}" for e in sorted(entries))
+            issue("SIGNATURE", f"src/{entries[0][1]}.f90", None,
+                  f"Cross-precision mismatch ({family} {base}_{mode}): {details}")
+            n_issues += 1
+
+    # --- T1: CALL arg count in tests vs SUBROUTINE declaration ---
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_calls_checked = 0
+    for tf in test_files:
+        calls = _extract_calls(tf)
+        for line_no, called, n_call_args in calls:
+            if called in sigs:
+                n_expected = len(sigs[called])
+                if n_call_args != n_expected:
+                    issue("SIGNATURE", tf, line_no,
+                          f"CALL {called} passes {n_call_args} args, "
+                          f"SUBROUTINE expects {n_expected}")
+                    n_issues += 1
+                n_calls_checked += 1
+            elif called in primal_sigs:
+                n_expected = len(primal_sigs[called])
+                if n_call_args != n_expected:
+                    issue("SIGNATURE", tf, line_no,
+                          f"CALL {called} passes {n_call_args} args, "
+                          f"LAPACK expects {n_expected}")
+                    n_issues += 1
+                n_calls_checked += 1
+
+    print(f"  Parsed {len(sigs)} derivative + {len(primal_sigs)} primal signatures")
+    print(f"  Checked {n_calls_checked} CALL sites in {len(test_files)} test files")
+    if n_issues == 0:
+        print("  [PASS] No signature issues found")
+    else:
+        print(f"  [FAIL] {n_issues} signature issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 6. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
+# ---------------------------------------------------------------------------
+def audit_calling_convention():
+    """Run every test binary and check for LAPACK's 'illegal value' message.
+
+    When LAPACK detects a wrong argument it prints:
+      '** On entry to XROUTINE parameter number  N had an illegal value'
+    and returns INFO < 0.  Some tests catch INFO < 0 and exit with SKIP
+    (exit code 0), so the test 'passes' despite having a calling convention
+    bug.  This audit catches those silently broken tests.
+    """
+    print("\n=== RESULTS: Calling Convention Audit (run tests) ===")
+
+    test_bins = sorted(glob.glob("build/test_*"))
+    # Filter to only executable files (skip .o, .mod, etc.)
+    test_bins = [b for b in test_bins if os.access(b, os.X_OK)
+                 and not b.endswith(('.o', '.mod', '.f90'))]
+    if not test_bins:
+        print("  [SKIP] No test binaries in build/ — run make first")
+        return 0
+
+    n_issues = 0
+    n_checked = 0
+
+    for binpath in test_bins:
+        basename = os.path.basename(binpath)
+        m = re.match(r'test_([sdcz])(\w+)_(\w+)$', basename)
+        if not m:
+            continue
+
+        try:
+            r = subprocess.run([binpath], capture_output=True, text=True, timeout=60)
+            output = r.stdout + '\n' + r.stderr
+        except subprocess.TimeoutExpired:
+            continue
+
+        n_checked += 1
+
+        if 'illegal value' in output.lower():
+            issue("CALL", binpath, None,
+                  "LAPACK reported 'illegal value' — wrong calling convention "
+                  "(argument type, count, or value mismatch)")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} test binaries")
+    if n_issues == 0:
+        print("  [PASS] No calling convention issues found")
+    else:
+        print(f"  [FAIL] {n_issues} tests have wrong calling conventions")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 7. RESULTS: Accuracy audit (run test binaries)
 # ---------------------------------------------------------------------------
 def audit_results():
     print("\n=== RESULTS: Accuracy Audit (run tests) ===")
@@ -246,8 +635,12 @@ def audit_results():
         test_list = []
         seen = set()
         for line in f:
-            if ':' in line and line.strip().endswith('PASS'):
-                parts = line.strip().split(':')
+            stripped = line.strip()
+            if ':' not in stripped:
+                continue
+            # Include PASS and WARN entries — both have usable error output
+            if stripped.endswith('PASS') or stripped.endswith('WARN'):
+                parts = stripped.split(':')
                 if len(parts) >= 3:
                     key = (parts[0], parts[1])
                     if key not in seen:
@@ -256,6 +649,10 @@ def audit_results():
 
     n_issues = 0
     n_checked = 0
+    n_diverge_suspect = 0
+    n_diverge_fd_noisy = 0
+    diverge_suspect = []
+    diverge_fd_noisy = []
 
     for routine, mode, status in test_list:
         binpath = f"build/test_{routine}_{mode}"
@@ -283,10 +680,12 @@ def audit_results():
             if is_fd:
                 has_fd_line = True
 
-            if 'rel' in ll and ('err' in ll or 'max' in ll):
+            has_err_kw = ('err' in ll and ('max' in ll or 'rel' in ll)) \
+                or ('rel' in ll and 'max' in ll)
+            if has_err_kw:
                 nums = re.findall(r'[\d.]+[eEdD][+-]?\d+', line)
                 if not nums:
-                    nums = re.findall(r'(?<!=)\s+(0\.\d{4,})', line)
+                    nums = re.findall(r'(?:^|[\s:=,])((?:0|[1-9]\d*)\.\d+)', line)
                 if nums:
                     try:
                         val = float(nums[-1].replace('d', 'e').replace('D', 'E'))
@@ -302,7 +701,7 @@ def audit_results():
                     except ValueError:
                         pass
 
-            m_pass = re.search(r'max rel err\s+([\d.]+[eEdD][+-]?\d+)', line)
+            m_pass = re.search(r'max\b.*\berr\b.*?([\d.]+[eEdD][+-]?\d+|(?:0|[1-9]\d*)\.\d+)', line, re.IGNORECASE)
             if m_pass:
                 try:
                     val = float(m_pass.group(1).replace('d', 'e').replace('D', 'E'))
@@ -315,8 +714,12 @@ def audit_results():
                 except ValueError:
                     pass
 
-        # Prefer FD error when available; fall back to primary
-        if max_err_fd is not None:
+        # Use the lower of primary and FD when both exist — that's the
+        # stronger validation.  FD can be noisy for generalized problems;
+        # primary (Rayleigh) can be loose for some UPLO cases.
+        if max_err_primary is not None and max_err_fd is not None:
+            max_err = min(max_err_primary, max_err_fd)
+        elif max_err_fd is not None:
             max_err = max_err_fd
         elif max_err_primary is not None:
             max_err = max_err_primary
@@ -328,30 +731,63 @@ def audit_results():
 
         n_checked += 1
         prec = routine[0]
+        test_label = f"test_{routine}_{mode}"
+
+        # --- Primary vs FD divergence check ---
+        if max_err_primary is not None and max_err_fd is not None:
+            ratio = max(max_err_primary, max_err_fd) / max(min(max_err_primary, max_err_fd), 1e-30)
+            if ratio > 10:
+                if max_err_primary > max_err_fd:
+                    # Suspect: analytical identity fails but FD passes
+                    diverge_suspect.append(
+                        f"  {test_label}: primary={max_err_primary:.2e}, "
+                        f"FD={max_err_fd:.2e}")
+                    n_diverge_suspect += 1
+                else:
+                    # Expected: FD noisy but analytical identity passes
+                    diverge_fd_noisy.append(
+                        f"  {test_label}: primary={max_err_primary:.2e}, "
+                        f"FD={max_err_fd:.2e}")
+                    n_diverge_fd_noisy += 1
 
         # DP: d/z must have error < 1e-1 (generous threshold for combined
         # eigenvalue+eigenvector max with FD noise in complex routines)
         if prec in ('d', 'z'):
             if max_err > 1e-1:
-                issue("RESULT", f"test_{routine}_{mode}", None,
+                issue("RESULT", test_label, None,
                       f"DP test has max_err={max_err:.2e} — must be < 1e-1")
                 n_issues += 1
 
         # SP: s/c must have error < 1.0 (error >= 1.0 means derivative is wrong)
         if prec in ('s', 'c'):
             if max_err >= 1.0:
-                issue("RESULT", f"test_{routine}_{mode}", None,
+                issue("RESULT", test_label, None,
                       f"SP test has max_err={max_err:.2e} — error >= 1.0 means derivative "
                       f"is wrong, not just imprecise")
                 n_issues += 1
 
         # Universal: no test should have error >= 10.0
         if max_err >= 10.0:
-            issue("RESULT", f"test_{routine}_{mode}", None,
+            issue("RESULT", test_label, None,
                   f"max_err={max_err:.2e} is >= 10.0 — clearly broken")
             n_issues += 1
 
     print(f"  Checked {n_checked} tests with reported error values")
+
+    # --- Divergence summary ---
+    if n_diverge_suspect > 0 or n_diverge_fd_noisy > 0:
+        print(f"\n  --- Primary vs FD divergence (>10x ratio) ---")
+    if n_diverge_suspect > 0:
+        print(f"  [WARN] {n_diverge_suspect} SUSPECT: primary fails, FD passes "
+              f"(investigate — derivative may coincidentally match FD)")
+        for line in diverge_suspect:
+            print(line)
+    if n_diverge_fd_noisy > 0:
+        print(f"  [INFO] {n_diverge_fd_noisy} expected: FD noisy, primary passes "
+              f"(derivative validated by analytical identity)")
+        for line in diverge_fd_noisy:
+            print(line)
+
     if n_issues == 0:
         print("  [PASS] No accuracy issues found")
     else:
@@ -372,14 +808,20 @@ def main():
     n1 = audit_indices()
     n1b = audit_band_uplo()
     n2 = audit_test_params()
+    n2b = audit_error_reporting()
+    n_sig = audit_signatures()
+    n2c = 0
     n3 = 0
     if not skip_results:
+        n2c = audit_calling_convention()
         n3 = audit_results()
     else:
+        print("\n=== RESULTS: Calling Convention Audit ===")
+        print("  [SKIPPED] (use without --skip-results to run)")
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

@@ -158,4 +158,7 @@ program test_cppsvx_b
     if (rel_err > 2.0e-1) stop 1
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', rel_err
+
 end program test_cppsvx_b

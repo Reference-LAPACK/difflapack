@@ -172,4 +172,8 @@ program test_ssysvx_bv
     write (*, '(1x,a)') 'PASS.'
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar| err: ', max_err_ab
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', max_err_fd
+
 end program test_ssysvx_bv

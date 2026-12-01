@@ -157,4 +157,8 @@ program test_ssygv_dv
   end do  ! uplo loop
 
   write(*,'(1x,a)') 'PASS: SSYGV_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
+  write (*, '(1x,a,es12.4)') 'Max rel err (Z): ', max_err_z
+
 end program test_ssygv_dv

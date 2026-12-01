@@ -132,6 +132,7 @@ program test_chbgv_d
     stop 1
   end if
   write(*,*) 'PASS: CHBGV_D eigenvalue derivative checks passed'
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_primary
   write(*,*) 'All tests completed successfully!'
 
 contains

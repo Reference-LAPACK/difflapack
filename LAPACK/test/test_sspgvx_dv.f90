@@ -65,10 +65,10 @@ program test_sspgvx_dv
     bp_bwd = bp_orig - h_val * bpd(:, idir)
 
     call sspgvx(itype, jobz, range, uplo, n, ap_fwd, bp_fwd, vl, vu, il, iu, abstol, m, w_fwd, z, ldz, &
-                work, lwork, iwork, liwork, ifail, info)
+                work, iwork, ifail, info)
     if (info /= 0) cycle
     call sspgvx(itype, jobz, range, uplo, n, ap_bwd, bp_bwd, vl, vu, il, iu, abstol, m, w_bwd, z, ldz, &
-                work, lwork, iwork, liwork, ifail, info)
+                work, iwork, ifail, info)
     if (info /= 0) cycle
 
     call reorder_eigenvalues_sp(n, w, w_fwd)
@@ -89,6 +89,8 @@ program test_sspgvx_dv
   end if
   write(*,*) 'PASS: SSPGVX_DV eigenvalue derivatives agree with finite differences'
   deallocate(z, zd, work, workd, iwork)
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
 
 contains
 
@@ -158,5 +160,6 @@ contains
     end do
     w_target = w_temp
   end subroutine reorder_eigenvalues_sp
+
 
 end program test_sspgvx_dv

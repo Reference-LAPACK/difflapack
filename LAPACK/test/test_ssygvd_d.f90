@@ -10,7 +10,7 @@ program test_ssygvd_d
   REAL :: a(lda, n), b(ldb, n), w(n)
   REAL :: ad(lda, n), bd(ldb, n), wd(n)
   REAL, allocatable :: work(:), workd(:)
-  INTEGER, allocatable :: iwork(:), iworkd(:)
+  INTEGER, allocatable :: iwork(:)
   
   REAL :: a_orig(lda, n), b_orig(ldb, n)
   REAL :: ad_orig(lda, n), bd_orig(ldb, n)
@@ -29,7 +29,7 @@ program test_ssygvd_d
   ! Set workspace sizes (increased for safety)
   lwork = 10 * (1 + 6*n + 2*n**2)  ! 10x the minimum
   liwork = 10 * max(3 + 5*n, 1)     ! 10x the minimum
-  allocate(work(lwork), workd(lwork), iwork(liwork), iworkd(liwork))
+  allocate(work(lwork), workd(lwork), iwork(liwork))
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -94,7 +94,7 @@ program test_ssygvd_d
     bd = bd_orig
   
     call ssygvd_d(itype, 'V', uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
-                 work, workd, lwork, iwork, iworkd, liwork, info)
+                 work, workd, lwork, iwork, liwork, info)
   
     if (info == -300 .or. info == -301 .or. info == -302) then
       write(*,*) 'SKIP: Numerical condition not met (INFO=', info, ')'
@@ -105,7 +105,7 @@ program test_ssygvd_d
       stop 1
     end if
   
-    h_val = 1.0e-2  ! Larger for single precision to avoid zero finite difference
+    h_val = 1.0e-1  ! Large h needed: perturbation directions are O(1e-3), so eigenvalue derivatives are O(1e-5); small h gives FD noise in SP
     max_error = 0.0
     pass = .true.
   
@@ -165,11 +165,7 @@ program test_ssygvd_d
       if (abs(lambda_fd) < 1.0e10 .and. abs(dlambda) > 1e-6) then
         relative_error = abs(lambda_fd - dlambda) / abs(dlambda)
         max_error = max(max_error, relative_error)
-        ! Lenient threshold for single precision generalized divide-and-conquer (45% = 0.45)
-        ! SSYGVD has higher errors due to single precision limits and divide-and-conquer algorithm
-        ! Note: 42% error is high but appears to be due to single precision numerical limitations
-        ! The code uses B_orig correctly, so this is likely a precision issue rather than a bug
-        if (relative_error > 6.5e-1) pass = .false.
+        if (relative_error > 1.5e-1) pass = .false.
       else if (abs(lambda_fd) < 1.0e10 .and. abs(dlambda) <= 1e-6 .and. abs(lambda_fd) <= 1e-6) then
         ! If dlambda is very small, use absolute error
         relative_error = abs(lambda_fd - dlambda)

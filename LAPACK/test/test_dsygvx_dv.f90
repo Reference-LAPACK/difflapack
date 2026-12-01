@@ -146,4 +146,8 @@ program test_dsygvx_dv
   end do
 
   write(*,'(1x,a)') 'PASS: DSYGVX_DV agrees with finite differences'
+
+  write (*, '(1x,a,es22.14)') 'Max rel err (W): ', max_err_w
+  write (*, '(1x,a,es22.14)') 'Max rel err (Z): ', max_err_z
+
 end program test_dsygvx_dv

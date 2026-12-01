@@ -126,4 +126,8 @@ program test_dspevx_dv
   end do
 
   write(*,'(1x,a)') 'PASS: DSPEVX_DV agrees with finite differences'
+
+  write (*, '(1x,a,es22.14)') 'Max rel err (W): ', max_err_w
+  write (*, '(1x,a,es22.14)') 'Max rel err (Z): ', max_err_z
+
 end program test_dspevx_dv

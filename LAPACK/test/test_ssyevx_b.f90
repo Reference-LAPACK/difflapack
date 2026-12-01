@@ -1,9 +1,10 @@
 ! Test program for SSYEVX reverse mode (adjoint) — LAPACK *SYEVX uses IFAIL (not ISUPPZ)
 program test_ssyevx_b
+  use, intrinsic :: iso_fortran_env, only: real64
   use test_precheck_common, only: has_tiny_eigengap_real_sp
   implicit none
 
-  external :: ssyevx, ssyevx_b
+  external :: ssyevx, ssyevx_b, dsyevx
 
   integer, parameter :: n = 4, lda = n, ldz = n
 
@@ -24,16 +25,10 @@ program test_ssyevx_b
   real :: ad(lda, n)
 
   real :: w_orig(n), z_orig(ldz, n)
-  real :: w_plus(n), w_minus(n)
-  real :: z_plus(ldz, n), z_minus(ldz, n)
 
   real :: a_orig(lda, n), a_dir(lda, n)
-  real :: a_plus(lda, n), a_minus(lda, n)
 
-  real :: h
   real :: vjp_ad, vjp_fd
-  real :: dw, dz
-  real :: dot_product_val
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j
@@ -63,8 +58,6 @@ program test_ssyevx_b
   lwork = max(8 * n, int(work(1)))
   deallocate(work)
   allocate(work(lwork), workd(lwork))
-
-  h = 1.0e-3
 
   do jobz_idx = 1, 2
     jobz = jobz_values(jobz_idx)
@@ -176,7 +169,12 @@ program test_ssyevx_b
 
     a = a_orig
     ad = 0.0e0
-    call compute_ad_for_current_uplo()
+    workd = 0.0e0
+    call ssyevx_b(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info)
+    if (info /= 0) then
+      write(*,*) 'SKIP: SSYEVX_B returned info = ', info
+      stop 0
+    end if
 
     write(*,*) 'Function calls completed successfully'
     write(*,*) ''
@@ -211,8 +209,7 @@ contains
     write(*,*) '========================================'
     write(*,*) 'Checking derivatives numerically'
     write(*,*) '========================================'
-    write(*,*) 'Using central differences: (f(x+h) - f(x-h)) / (2h)'
-    write(*,*) 'Step size h =', h
+    write(*,*) 'Using central differences in double precision on promoted A (reference FD).'
     write(*,*) ''
 
     vjp_ad = 0.0e0
@@ -230,78 +227,13 @@ contains
       end do
     end if
 
-    a_plus = 0.0e0
-    a_minus = 0.0e0
-    if (uplo == 'L') then
-      do jj = 1, n
-        do ii = jj, n
-          a_plus(ii, jj) = a_orig(ii, jj) + h * a_dir(ii, jj)
-          a_minus(ii, jj) = a_orig(ii, jj) - h * a_dir(ii, jj)
-        end do
-      end do
-    else
-      do jj = 1, n
-        do ii = 1, jj
-          a_plus(ii, jj) = a_orig(ii, jj) + h * a_dir(ii, jj)
-          a_minus(ii, jj) = a_orig(ii, jj) - h * a_dir(ii, jj)
-        end do
-      end do
-    end if
-
-    a = a_plus
-    call ssyevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w_plus, z_plus, ldz, work, lwork, iwork, ifail, info)
-    if (info /= 0) then
-      write(*,*) 'SKIP: SSYEVX returned info = ', info
-      stop 0
-    end if
-
-    a = a_minus
-    call ssyevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w_minus, z_minus, ldz, work, lwork, iwork, ifail, info)
-    if (info /= 0) then
-      write(*,*) 'SKIP: SSYEVX returned info = ', info
-      stop 0
-    end if
-
-    do jj = 1, m
-      dot_product_val = 0.0e0
-      do ii = 1, n
-        dot_product_val = dot_product_val + z_plus(ii, jj) * z_orig(ii, jj)
-      end do
-      if (dot_product_val < 0.0e0) then
-        do ii = 1, n
-          z_plus(ii, jj) = -z_plus(ii, jj)
-        end do
-      end if
-
-      dot_product_val = 0.0e0
-      do ii = 1, n
-        dot_product_val = dot_product_val + z_minus(ii, jj) * z_orig(ii, jj)
-      end do
-      if (dot_product_val < 0.0e0) then
-        do ii = 1, n
-          z_minus(ii, jj) = -z_minus(ii, jj)
-        end do
-      end if
-    end do
-
-    vjp_fd = 0.0e0
-    do ii = 1, m
-      dw = (w_plus(ii) - w_minus(ii)) / (2.0e0 * h)
-      vjp_fd = vjp_fd + wd(ii) * dw
-    end do
-
-    do jj = 1, m
-      do ii = 1, n
-        dz = (z_plus(ii, jj) - z_minus(ii, jj)) / (2.0e0 * h)
-        vjp_fd = vjp_fd + zd(ii, jj) * dz
-      end do
-    end do
+    call vjp_finite_diff_double_reference(vjp_fd)
 
     abs_error = abs(vjp_fd - vjp_ad)
-    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 0.01e0)
+    abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-10)
     relative_error = abs_error / abs_reference
     max_rel_vjp = relative_error
-    if (relative_error > 2.0e-1) then
+    if (relative_error > 5.0e-2) then
       has_large_errors = .true.
     end if
 
@@ -309,9 +241,9 @@ contains
     if (has_large_errors) then
       write(*,*) 'FAIL: VJP mismatch vs finite differences'
       stop 1
-    else if (max_rel_vjp < 1.0e-6) then
+    else if (max_rel_vjp < 1.0e-3) then
       write(*,*) 'PASS: Derivatives are accurate to machine precision'
-    else if (max_rel_vjp < 1.0e-4) then
+    else if (max_rel_vjp < 5.0e-2) then
       write(*,*) 'PASS: Derivatives are reasonably accurate'
     else
       write(*,*) 'WARNING: Derivatives may have significant errors'
@@ -319,18 +251,188 @@ contains
 
   end subroutine check_vjp_against_finite_differences
 
-  subroutine compute_ad_for_current_uplo()
-    implicit none
+  subroutine vjp_finite_diff_double_reference(vjp_fd_out)
+    real, intent(out) :: vjp_fd_out
 
-    workd = 0.0e0
+    real(real64), parameter :: hdp = 1.0d-5
+    integer :: lwk, infod, md, ii, jj
+    real(real64), allocatable :: wk(:)
+    integer, allocatable :: iwk(:)
+    integer :: ifl(n)
+    real(real64) :: a_dp(lda, n), aplus(lda, n), aminus(lda, n)
+    real(real64) :: zref(ldz, n), wref(n), wpl(n), wmi(n), zpl(ldz, n), zmi(ldz, n)
+    real(real64) :: dotd, dwd, dzd, acc
+    real(real64) :: vld, vud, abstold
+    integer :: ild, iud
 
-    call ssyevx_b(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info)
+    vld = real(vl, real64)
+    vud = real(vu, real64)
+    abstold = 0.0d0
+    ild = il
+    iud = iu
+    if (range == 'V') then
+      vld = -1.0d6
+      vud = 1.0d6
+    end if
 
-    if (info /= 0) then
-      write(*,*) 'SKIP: SSYEVX_B returned info = ', info
+    allocate(wk(1), iwk(5*n))
+    lwk = -1
+    a_dp = 0.0d0
+    if (uplo == 'L') then
+      do jj = 1, n
+        do ii = jj, n
+          a_dp(ii, jj) = real(a_orig(ii, jj), real64)
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = 1, jj
+          a_dp(ii, jj) = real(a_orig(ii, jj), real64)
+        end do
+      end do
+    end if
+
+    call dsyevx(jobz, range, uplo, n, a_dp, lda, vld, vud, ild, iud, abstold, md, wref, zref, ldz, wk, lwk, iwk, ifl, infod)
+    if (infod /= 0) then
+      write(*,*) 'SKIP: DSYEVX workspace query info = ', infod
+      stop 0
+    end if
+    lwk = max(1, int(wk(1)))
+    deallocate(wk)
+    allocate(wk(lwk))
+
+    if (uplo == 'L') then
+      do jj = 1, n
+        do ii = jj, n
+          a_dp(ii, jj) = real(a_orig(ii, jj), real64)
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = 1, jj
+          a_dp(ii, jj) = real(a_orig(ii, jj), real64)
+        end do
+      end do
+    end if
+    call dsyevx(jobz, range, uplo, n, a_dp, lda, vld, vud, ild, iud, abstold, md, wref, zref, ldz, wk, lwk, iwk, ifl, infod)
+    if (infod /= 0) then
+      write(*,*) 'SKIP: DSYEVX (ref) info = ', infod
       stop 0
     end if
 
-  end subroutine compute_ad_for_current_uplo
+    aplus = 0.0d0
+    aminus = 0.0d0
+    if (uplo == 'L') then
+      do jj = 1, n
+        do ii = jj, n
+          aplus(ii, jj) = real(a_orig(ii, jj), real64) + hdp * real(a_dir(ii, jj), real64)
+          aminus(ii, jj) = real(a_orig(ii, jj), real64) - hdp * real(a_dir(ii, jj), real64)
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = 1, jj
+          aplus(ii, jj) = real(a_orig(ii, jj), real64) + hdp * real(a_dir(ii, jj), real64)
+          aminus(ii, jj) = real(a_orig(ii, jj), real64) - hdp * real(a_dir(ii, jj), real64)
+        end do
+      end do
+    end if
+
+    call dsyevx(jobz, range, uplo, n, aplus, lda, vld, vud, ild, iud, abstold, md, wpl, zpl, ldz, wk, lwk, iwk, ifl, infod)
+    if (infod /= 0) then
+      write(*,*) 'SKIP: DSYEVX (+h) info = ', infod
+      stop 0
+    end if
+
+    call dsyevx(jobz, range, uplo, n, aminus, lda, vld, vud, ild, iud, abstold, md, wmi, zmi, ldz, wk, lwk, iwk, ifl, infod)
+    if (infod /= 0) then
+      write(*,*) 'SKIP: DSYEVX (-h) info = ', infod
+      stop 0
+    end if
+
+    call align_eigpairs_to_ref64(n, ldz, zref, wpl, zpl)
+    call align_eigpairs_to_ref64(n, ldz, zref, wmi, zmi)
+
+    do jj = 1, m
+      dotd = 0.0d0
+      do ii = 1, n
+        dotd = dotd + zpl(ii, jj) * zref(ii, jj)
+      end do
+      if (dotd < 0.0d0) zpl(:, jj) = -zpl(:, jj)
+
+      dotd = 0.0d0
+      do ii = 1, n
+        dotd = dotd + zmi(ii, jj) * zref(ii, jj)
+      end do
+      if (dotd < 0.0d0) zmi(:, jj) = -zmi(:, jj)
+    end do
+
+    acc = 0.0d0
+    do ii = 1, m
+      dwd = (wpl(ii) - wmi(ii)) / (2.0d0 * hdp)
+      acc = acc + real(wd(ii), real64) * dwd
+    end do
+    do jj = 1, m
+      do ii = 1, n
+        dzd = (zpl(ii, jj) - zmi(ii, jj)) / (2.0d0 * hdp)
+        acc = acc + real(zd(ii, jj), real64) * dzd
+      end do
+    end do
+
+    vjp_fd_out = real(acc, kind(1.0e0))
+    deallocate(wk, iwk)
+  end subroutine vjp_finite_diff_double_reference
+
+  subroutine align_eigpairs_to_ref64(nn, ldz, z_ref, w, z)
+    integer, intent(in) :: nn, ldz
+    real(real64), intent(in) :: z_ref(ldz, nn)
+    real(real64), intent(inout) :: w(nn), z(ldz, nn)
+    integer :: best_perm(nn), perm(nn), k
+    logical :: used(nn)
+    real(real64) :: best_score, wtmp(nn), ztmp(ldz, nn)
+
+    if (nn < 1) return
+    best_score = -1.0d30
+    used = .false.
+    call perm_search_eigen64(1, nn, ldz, z_ref, z, used, perm, best_perm, best_score, 0.0d0)
+    do k = 1, nn
+      wtmp(k) = w(best_perm(k))
+      ztmp(:, k) = z(:, best_perm(k))
+    end do
+    w = wtmp
+    z = ztmp
+  end subroutine align_eigpairs_to_ref64
+
+  recursive subroutine perm_search_eigen64(depth, nn, ldz, z_ref, z_tgt, used, perm, best_perm, best_score, cur_score)
+    integer, intent(in) :: depth, nn, ldz
+    real(real64), intent(in) :: z_ref(ldz, nn), z_tgt(ldz, nn)
+    logical, intent(inout) :: used(nn)
+    integer, intent(inout) :: perm(nn), best_perm(nn)
+    real(real64), intent(inout) :: best_score
+    real(real64), intent(in) :: cur_score
+    integer :: j, ii
+    real(real64) :: ov
+
+    if (depth > nn) then
+      if (cur_score > best_score) then
+        best_score = cur_score
+        best_perm = perm
+      end if
+      return
+    end if
+
+    do j = 1, nn
+      if (used(j)) cycle
+      ov = 0.0d0
+      do ii = 1, nn
+        ov = ov + z_ref(ii, depth) * z_tgt(ii, j)
+      end do
+      used(j) = .true.
+      perm(depth) = j
+      call perm_search_eigen64(depth + 1, nn, ldz, z_ref, z_tgt, used, perm, best_perm, best_score, &
+          cur_score + abs(ov))
+      used(j) = .false.
+    end do
+  end subroutine perm_search_eigen64
 
 end program test_ssyevx_b

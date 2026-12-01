@@ -163,4 +163,8 @@ program test_zhpsvx_bv
 
   if (.not. suite_ok) stop 1
   write (*, '(1x,a)') 'PASS.'
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar| err: ', max_err_ab
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', max_err_fd
+
 end program test_zhpsvx_bv

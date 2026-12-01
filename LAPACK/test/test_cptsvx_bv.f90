@@ -159,4 +159,8 @@ program test_cptsvx_bv
 
   if (.not. suite_ok) stop 1
   write (*, '(1x,a)') 'PASS.'
+
+  write (*, '(1x,a,es12.4)') 'Max |BV - scalar| err: ', max_ab
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', max_fd
+
 end program test_cptsvx_bv

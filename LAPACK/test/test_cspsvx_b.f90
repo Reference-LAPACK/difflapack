@@ -161,4 +161,7 @@ program test_cspsvx_b
     if (relative_error > fail_tol) stop 1
   end do  ! uplo loop
 
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
+
 end program test_cspsvx_b

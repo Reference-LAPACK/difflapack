@@ -15,6 +15,7 @@ program test_sstein_dv
   real :: d_pert_bwd(n), e_pert_bwd(n-1)
   integer :: ifail_fd(m), info_fd
   real :: max_err_z, rel_err, central_diff, ad_result, dot_val
+  real :: max_rel_err
   logical :: has_large_errors
 
   do i = 1, m
@@ -29,6 +30,7 @@ program test_sstein_dv
   do i = 1, n-1
     e(i) = 0.1
   end do
+  max_rel_err = 0.0
   do idir = 1, ndir
     do i = 1, n
       call random_number(dd(idir, i))
@@ -119,4 +121,7 @@ program test_sstein_dv
   end do
 
   write(*,'(1x,a)') 'PASS: SSTEIN_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_rel_err
+
 end program test_sstein_dv

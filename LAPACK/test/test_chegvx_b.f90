@@ -148,7 +148,7 @@ program test_chegvx_b
     iwork = 0
     ifail = 0
     call chegvx(itype, jobz, range, uplo, n, a_plus, lda, b_plus, ldb, vl, vu, il, iu, abstol, m, w_plus, z, ldz, &
-                work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+                work, lwork, rwork, iwork, ifail, info)
     if (info /= 0 .or. m /= n) then
       write (*, *) 'SKIP: LAPACK INFO or m/=n', info, m
       stop 0
@@ -158,7 +158,7 @@ program test_chegvx_b
     iwork = 0
     ifail = 0
     call chegvx(itype, jobz, range, uplo, n, a_minus, lda, b_minus, ldb, vl, vu, il, iu, abstol, m, w_minus, z, ldz, &
-                work, lwork, rwork, lrwork, iwork, liwork, ifail, info)
+                work, lwork, rwork, iwork, ifail, info)
     if (info /= 0 .or. m /= n) then
       write (*, *) 'SKIP: LAPACK INFO or m/=n', info, m
       stop 0
