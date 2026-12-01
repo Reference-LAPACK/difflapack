@@ -5,7 +5,7 @@ program test_ssygvx_d
   integer, parameter :: n = 4
   integer, parameter :: lda = n, ldb = n, ldz = n
   integer :: info, lwork, liwork, m, il, iu
-  integer, allocatable :: iwork(:), iworkd(:), ifail(:)
+  integer, allocatable :: iwork(:), ifail(:)
   REAL :: vl, vu, abstol
   CHARACTER(LEN=1) :: range
   integer :: itype = 1  ! A*x = λ*B*x
@@ -34,7 +34,7 @@ program test_ssygvx_d
   abstol = 0.0e0
   lwork = 10 * n * n  ! Increased for safety
   liwork = 10 * n * n ! Increased for safety
-  allocate(work(lwork), workd(lwork), iwork(liwork), iworkd(liwork), ifail(n))
+  allocate(work(lwork), workd(lwork), iwork(liwork), ifail(n))
   
   write(*,*) '========================================'
   write(*,*) 'Testing SSYGVX with SSYGVX_D'
@@ -93,7 +93,7 @@ program test_ssygvx_d
   ad = ad_orig
   bd = bd_orig
   
-  call ssygvx_d(itype, 'V', range, 'L', n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, iworkd, liwork, ifail, info)
+  call ssygvx_d(itype, 'V', range, 'L', n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info)
   
   if (info == -300 .or. info == -301 .or. info == -302) then
     write(*,*) 'SKIP: Numerical condition not met (INFO=', info, ')'

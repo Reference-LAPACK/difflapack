@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Seven checks:
+Eight checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
   3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
            SP (s/c): h >= 1e-4 required, h >= 1e-3 recommended
            DP (d/z): h >= 1e-10 required, h >= 1e-8 recommended
   4) CODE: Every test must print a numerical error value
-  5) RESULTS: Calling convention — detects LAPACK's 'illegal value' message,
+  5) CODE: Static signature audit — argument count, ndir placement,
+           cross-precision consistency, test CALL vs SUBROUTINE match
+  6) RESULTS: Calling convention — detects LAPACK's 'illegal value' message,
               which means a test passes wrong arguments (type, count, or value)
-  6) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
-  7) RESULTS: Primary (Rayleigh) vs FD divergence — flags when one check passes
+  7) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  8) RESULTS: Primary (Rayleigh) vs FD divergence — flags when one check passes
               but the other fails by >10x. "Primary fails, FD passes" is suspect
               (derivative may coincidentally match FD); "FD fails, primary passes"
               is expected for generalized banded problems.
@@ -336,7 +338,238 @@ def audit_error_reporting():
 
 
 # ---------------------------------------------------------------------------
-# 5. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
+# 5. CODE: Signature audit — static argument-count and pattern checks
+# ---------------------------------------------------------------------------
+
+LAPACKDIR = os.environ.get('LAPACKDIR', '/Users/snarayan/soft/lapack-3.12.1')
+
+
+def _preprocess_fortran(filepath):
+    """Read a Fortran file, strip comments and join continuation lines."""
+    with open(filepath) as f:
+        raw = f.read()
+
+    is_fixed = filepath.endswith('.f')
+    lines = raw.split('\n')
+
+    if is_fixed:
+        logical = []
+        buf = ''
+        for line in lines:
+            if line and line[0] in ('C', 'c', '*', '!'):
+                continue
+            is_cont = (len(line) > 5 and line[5] not in (' ', '0', '\t'))
+            code = (line[6:] if len(line) > 6 else '').rstrip()
+            if is_cont and buf:
+                buf += ' ' + code.strip()
+            else:
+                if buf:
+                    logical.append(buf)
+                buf = code.strip()
+        if buf:
+            logical.append(buf)
+        return '\n'.join(logical)
+
+    cleaned = [line.split('!')[0] for line in lines]
+    return '\n'.join(cleaned).replace('&', ' ')
+
+
+def _extract_all_sigs(filepath):
+    """Extract all SUBROUTINE name + arg-list pairs from a Fortran file.
+    Returns [(name_lower, [arg_lower, ...])]."""
+    content = _preprocess_fortran(filepath)
+    results = []
+    for m in re.finditer(r'(?i)\bSUBROUTINE\s+(\w+)\s*\(', content):
+        name = m.group(1).lower()
+        pos = m.end()
+        depth = 1
+        while pos < len(content) and depth > 0:
+            if content[pos] == '(':
+                depth += 1
+            elif content[pos] == ')':
+                depth -= 1
+            pos += 1
+        args_text = content[m.end():pos - 1]
+        args_text = re.sub(r'\s+', ' ', args_text).strip()
+        args = ([a.strip().lower() for a in args_text.split(',') if a.strip()]
+                if args_text else [])
+        results.append((name, args))
+    return results
+
+
+def _extract_calls(filepath):
+    """Extract CALL sites from a .f90 test file.
+    Returns [(line_no, routine_name_lower, n_args)]."""
+    with open(filepath) as f:
+        content = f.read()
+
+    cleaned = [line.split('!')[0] for line in content.split('\n')]
+    content = '\n'.join(cleaned).replace('&', ' ')
+
+    results = []
+    for m in re.finditer(r'(?i)\bcall\s+(\w+)\s*\(', content):
+        name = m.group(1).lower()
+        line_no = content[:m.start()].count('\n') + 1
+        pos = m.end()
+        depth = 1
+        while pos < len(content) and depth > 0:
+            if content[pos] == '(':
+                depth += 1
+            elif content[pos] == ')':
+                depth -= 1
+            pos += 1
+        args_text = content[m.end():pos - 1]
+        args_text = re.sub(r'\s+', ' ', args_text).strip()
+        if not args_text:
+            n_args = 0
+        else:
+            n_args = 1
+            d = 0
+            for c in args_text:
+                if c == '(':
+                    d += 1
+                elif c == ')':
+                    d -= 1
+                elif c == ',' and d == 0:
+                    n_args += 1
+        results.append((line_no, name, n_args))
+    return results
+
+
+def audit_signatures():
+    """Check 5 (CODE): Static signature audit.
+
+    S1. _dv/_bv must not have fewer args than _d/_b
+    S2. _dv/_bv must have 'ndir'/'nvar' somewhere in arg list
+    S3. Cross-precision consistency (d<->s, z<->c arg counts match)
+    T1. CALL arg count in test files matches SUBROUTINE declaration
+    """
+    print("\n=== CODE: Signature Audit (static) ===")
+
+    # --- Phase 1: build signature registries ---
+    src_files = sorted(
+        glob.glob("src/*_d.f90") + glob.glob("src/*_b.f90")
+        + glob.glob("src/*_dv.f90") + glob.glob("src/*_bv.f90"))
+
+    sigs = {}  # name -> [arg_names]
+    for sf in src_files:
+        expected = os.path.basename(sf).replace('.f90', '').lower()
+        for name, args in _extract_all_sigs(sf):
+            if name == expected:
+                sigs[name] = args
+                break
+
+    primal_sigs = {}
+    lapack_src = os.path.join(LAPACKDIR, 'SRC')
+    if os.path.isdir(lapack_src):
+        for pf in sorted(glob.glob(os.path.join(lapack_src, '*.f'))
+                         + glob.glob(os.path.join(lapack_src, '*.f90'))):
+            try:
+                for name, args in _extract_all_sigs(pf):
+                    if args:
+                        primal_sigs[name] = args
+            except Exception:
+                pass
+
+    n_issues = 0
+
+    # --- S1: _dv/_bv must NOT have fewer args than _d/_b ---
+    # Known exceptions: hand-written _bv/_dv with intentionally simpler interfaces
+    s1_known = {
+        # gtsvx_bv: omits unused primal vectors DL,D,DU (never referenced in _b either)
+        'cgtsvx_bv', 'dgtsvx_bv', 'sgtsvx_bv', 'zgtsvx_bv',
+        # hbgvd_bv: drops unused rworkd (rwork deriv not needed in reverse eigenvalue)
+        'chbgvd_bv', 'zhbgvd_bv',
+        # hpgvd_dv: allocates workspace internally instead of caller-provided
+        'chpgvd_dv', 'zhpgvd_dv',
+    }
+    for name in sorted(sigs):
+        if name in s1_known:
+            continue
+        args = sigs[name]
+        counterpart = None
+        if name.endswith('_dv'):
+            counterpart = name[:-1]       # _dv -> _d
+        elif name.endswith('_bv'):
+            counterpart = name[:-1]       # _bv -> _b
+        if counterpart and counterpart in sigs:
+            diff = len(args) - len(sigs[counterpart])
+            if diff <= 0:
+                issue("SIGNATURE", f"src/{name}.f90", None,
+                      f"{name} has {len(args)} args, {counterpart} has "
+                      f"{len(sigs[counterpart])} (vectorized must have more, got diff={diff})")
+                n_issues += 1
+
+    # --- S2: _dv/_bv must have 'ndir' or 'nvar' somewhere in args ---
+    for name in sorted(sigs):
+        args = sigs[name]
+        if (name.endswith('_dv') or name.endswith('_bv')) and args:
+            if 'ndir' not in args and 'nvar' not in args:
+                issue("SIGNATURE", f"src/{name}.f90", None,
+                      f"{name}: 'ndir'/'nvar' not found in argument list")
+                n_issues += 1
+
+    # --- S3: cross-precision consistency (d<->s, z<->c) ---
+    # Known exceptions: different algorithm by design (not just missing args)
+    s3_known = {
+        # sgetri_b/bv: s-version assumes A=inv(A), d-version works from LU factors
+        ('getri', 'b', 'real'), ('getri', 'bv', 'real'),
+    }
+    groups = {}  # (base, mode, family) -> [(prec, name, n_args)]
+    for name, args in sigs.items():
+        m_name = re.match(r'^([sdcz])(\w+?)_(d|b|dv|bv)$', name)
+        if not m_name:
+            continue
+        prec, base, mode = m_name.group(1), m_name.group(2), m_name.group(3)
+        family = 'real' if prec in ('d', 's') else 'complex'
+        groups.setdefault((base, mode, family), []).append(
+            (prec, name, len(args)))
+    for (base, mode, family), entries in sorted(groups.items()):
+        if len(entries) < 2:
+            continue
+        if (base, mode, family) in s3_known:
+            continue
+        counts = set(e[2] for e in entries)
+        if len(counts) > 1:
+            details = ', '.join(f"{e[1]}={e[2]}" for e in sorted(entries))
+            issue("SIGNATURE", f"src/{entries[0][1]}.f90", None,
+                  f"Cross-precision mismatch ({family} {base}_{mode}): {details}")
+            n_issues += 1
+
+    # --- T1: CALL arg count in tests vs SUBROUTINE declaration ---
+    test_files = sorted(glob.glob("test/test_*.f90"))
+    n_calls_checked = 0
+    for tf in test_files:
+        calls = _extract_calls(tf)
+        for line_no, called, n_call_args in calls:
+            if called in sigs:
+                n_expected = len(sigs[called])
+                if n_call_args != n_expected:
+                    issue("SIGNATURE", tf, line_no,
+                          f"CALL {called} passes {n_call_args} args, "
+                          f"SUBROUTINE expects {n_expected}")
+                    n_issues += 1
+                n_calls_checked += 1
+            elif called in primal_sigs:
+                n_expected = len(primal_sigs[called])
+                if n_call_args != n_expected:
+                    issue("SIGNATURE", tf, line_no,
+                          f"CALL {called} passes {n_call_args} args, "
+                          f"LAPACK expects {n_expected}")
+                    n_issues += 1
+                n_calls_checked += 1
+
+    print(f"  Parsed {len(sigs)} derivative + {len(primal_sigs)} primal signatures")
+    print(f"  Checked {n_calls_checked} CALL sites in {len(test_files)} test files")
+    if n_issues == 0:
+        print("  [PASS] No signature issues found")
+    else:
+        print(f"  [FAIL] {n_issues} signature issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 6. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
 # ---------------------------------------------------------------------------
 def audit_calling_convention():
     """Run every test binary and check for LAPACK's 'illegal value' message.
@@ -389,7 +622,7 @@ def audit_calling_convention():
 
 
 # ---------------------------------------------------------------------------
-# 6. RESULTS: Accuracy audit (run test binaries)
+# 7. RESULTS: Accuracy audit (run test binaries)
 # ---------------------------------------------------------------------------
 def audit_results():
     print("\n=== RESULTS: Accuracy Audit (run tests) ===")
@@ -576,6 +809,7 @@ def main():
     n1b = audit_band_uplo()
     n2 = audit_test_params()
     n2b = audit_error_reporting()
+    n_sig = audit_signatures()
     n2c = 0
     n3 = 0
     if not skip_results:
@@ -587,7 +821,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n2c + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

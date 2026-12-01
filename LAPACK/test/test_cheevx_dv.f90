@@ -3,7 +3,7 @@ program test_cheevx_dv
   external :: cheevx, cheevx_dv
   integer, parameter :: n = 6, lda = n, ldz = n, ndir = 2
   real, parameter :: h = 1.0e-1, tiny_denom = 1.0e-7
-  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-1, tol_fd = 5.0e-1
+  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-2, tol_fd = 5.0e-1
   character :: jobz, range, uplo
   character :: jobz_values(2), range_values(3), uplo_values(2)
   integer :: info, m, lwork, ifail(n), idir, i, j, mfd
@@ -149,7 +149,7 @@ program test_cheevx_dv
       mingap = min(gapl, gapr)
 
       vec = z_ref(:, i)
-      denom = real(dot_product(conjg(vec), vec))
+      denom = real(dot_product(vec, vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1
         skipped_fd = skipped_fd + 1
@@ -162,7 +162,7 @@ program test_cheevx_dv
       end if
 
       y = matmul(ad_orig(idir, :, :), vec)
-      q = dot_product(conjg(vec), y)
+      q = dot_product(vec, y)
       dlam_formula = real(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0e0, abs(dlam_formula), abs(wd(idir, i)))
       validated_primary = validated_primary + 1

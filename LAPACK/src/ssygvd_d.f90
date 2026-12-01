@@ -18,7 +18,7 @@
 !
 !  =====================================================================
 SUBROUTINE SSYGVD_D(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
-                   work, workd, lwork, iwork, iworkd, liwork, info)
+                   work, workd, lwork, iwork, liwork, info)
   IMPLICIT NONE
 
   ! Arguments
@@ -31,7 +31,7 @@ SUBROUTINE SSYGVD_D(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
   REAL, INTENT(IN) :: bd(ldb, *)
   REAL, INTENT(OUT) :: w(*), wd(*)
   REAL :: work(*), workd(*)
-  INTEGER :: iwork(*), iworkd(*)
+  INTEGER :: iwork(*)
   
   ! Local: copy of eigenvectors for computation
   REAL, ALLOCATABLE :: z(:,:), zd(:,:)

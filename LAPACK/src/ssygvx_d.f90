@@ -17,11 +17,11 @@
 !  =====================================================================
 SUBROUTINE SSYGVX_D(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
                     vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, &
-                    work, workd, lwork, iwork, iworkd, liwork, ifail, info)
+                    work, workd, lwork, iwork, ifail, info)
   IMPLICIT NONE
 
   ! Arguments
-  INTEGER, INTENT(IN) :: itype, lda, ldb, ldz, lwork, liwork, n, il, iu
+  INTEGER, INTENT(IN) :: itype, lda, ldb, ldz, lwork, n, il, iu
   CHARACTER, INTENT(IN) :: jobz, range, uplo
   INTEGER, INTENT(OUT) :: info, m
   REAL, INTENT(IN) :: abstol, vl, vu
@@ -29,7 +29,7 @@ SUBROUTINE SSYGVX_D(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
   REAL, INTENT(IN) :: ad(lda, *), bd(ldb, *)
   REAL, INTENT(OUT) :: w(*), wd(*), z(ldz, *), zd(ldz, *)
   REAL :: work(*), workd(*)
-  INTEGER :: iwork(*), iworkd(*), ifail(*)
+  INTEGER :: iwork(*), ifail(*)
 
   ! Parameters
   REAL, PARAMETER :: SZERO = 0.0E0

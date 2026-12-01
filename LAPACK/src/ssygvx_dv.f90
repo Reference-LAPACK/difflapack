@@ -2,10 +2,10 @@
 !
 !  =====================================================================
 SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
-     vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, iworkd, liwork, ifail, info, ndir)
+     vl, vu, il, iu, abstol, m, w, wd, z, zd, ldz, work, workd, lwork, iwork, ifail, info, ndir)
   IMPLICIT NONE
 
-  INTEGER, INTENT(IN) :: itype, lda, ldb, ldz, lwork, liwork, n, il, iu, ndir
+  INTEGER, INTENT(IN) :: itype, lda, ldb, ldz, lwork, n, il, iu, ndir
   CHARACTER, INTENT(IN) :: jobz, range, uplo
   INTEGER, INTENT(OUT) :: info, m
   REAL, INTENT(IN) :: abstol, vl, vu
@@ -13,7 +13,7 @@ SUBROUTINE SSYGVX_DV(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, &
   REAL, INTENT(IN) :: ad(ndir, lda, n), bd(ndir, ldb, n)
   REAL, INTENT(OUT) :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
   REAL :: work(*), workd(MAX(1, LWORK), ndir)
-  INTEGER :: iwork(*), iworkd(MAX(1, LIWORK), ndir), ifail(n)
+  INTEGER :: iwork(*), ifail(n)
 
   INTEGER :: idir, i, j, k, lwmin
   REAL :: lambda_i, v_dA_v, v_dB_v, numer, denom, diff_mag

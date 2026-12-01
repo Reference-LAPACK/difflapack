@@ -131,6 +131,7 @@ program test_zhbgv_d
   end if
 
   write(*,*) 'PASS: ZHBGV_D eigenvalue derivative checks passed'
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_primary
   write(*,*) 'All tests completed successfully!'
 
 contains

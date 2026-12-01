@@ -179,16 +179,16 @@ program test_chpgvx_d
     rayleigh_dot = zherm_packed_rayleigh_dot(n, apd_orig, bpd_orig, bp_orig, z(:,i), lambda)
     dlambda = wd(i)
     lambda_fd = (w_forward(i) - w_backward(i)) / (2.0e0 * h_val)
-    relative_error = abs(rayleigh_dot - dlambda) / max(1.0e-10, abs(rayleigh_dot))
+    relative_error = abs(lambda_fd - dlambda) / max(1.0e0, abs(lambda_fd), abs(dlambda))
     max_error = max(max_error, relative_error)
     n_checked = n_checked + 1
-    if (relative_error > 1.0e1) then
+    if (relative_error > 5.0e-1) then
       pass = .false.
       write(*,*) 'FAIL eig ', i, ' rayleigh=', rayleigh_dot, ' ad=', dlambda, ' fd=', lambda_fd
     end if
   end do
   
-  write(*,*) 'Max rel error (Rayleigh vs AD):', max_error
+  write(*,*) 'Max rel error (FD vs AD):', max_error
   
   if (n_checked == 0) then
     write(*,*) 'SKIP: No eigenvalues could be validated'

@@ -177,6 +177,7 @@ program test_chbgv_dv
   end if
 
   write(*,*) 'PASS: CHBGV_DV derivative checks passed'
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_primary
   write(*,*) 'All tests completed successfully!'
 
 contains

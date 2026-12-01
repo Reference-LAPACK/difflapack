@@ -3,7 +3,7 @@ program test_cheev_dv
   external :: cheev, cheev_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
   real, parameter :: h = 1.0e-1, tiny_denom = 1.0e-7
-  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-1, tol_fd = 5.0e-1
+  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-2, tol_fd = 5.0e-1
   character :: jobz, uplo
   character :: uplo_values(2)
   integer :: uplo_idx
@@ -13,7 +13,7 @@ program test_cheev_dv
   real :: max_err_primary, max_err_fd
   real :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
   real :: gapl, gapr, mingap
-  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), vec(n), y(n)
+  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n), vec(n), y(n)
   real :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   real :: rwork(3*n-2), rworkd(ndir, 3*n-2), rwork_fd(3*n-2)
   complex, allocatable :: work(:), workd(:,:), work_fd(:)
@@ -57,6 +57,8 @@ program test_cheev_dv
     end do
   end do
 
+  ad_orig = ad
+
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     write(*,*) 'Case: UPLO=', uplo
@@ -69,6 +71,7 @@ program test_cheev_dv
     end if
 
     a = a0
+    ad = ad_orig
     call cheev_dv(jobz, uplo, n, a, ad, lda, w, wd, work, workd, lwork, rwork, rworkd, info, ndir)
     if (info /= 0) then
       write(*,*) 'FAIL: CHEEV_DV info =', info
@@ -99,7 +102,7 @@ program test_cheev_dv
       mingap = min(gapl, gapr)
 
       vec = a(:, i)
-      denom = real(dot_product(conjg(vec), vec))
+      denom = real(dot_product(vec, vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1
         skipped_fd = skipped_fd + 1
@@ -111,8 +114,8 @@ program test_cheev_dv
         cycle
       end if
 
-      y = matmul(ad(idir, :, :), vec)
-      q = dot_product(conjg(vec), y)
+      y = matmul(ad_orig(idir, :, :), vec)
+      q = dot_product(vec, y)
       dlam_formula = real(q) / denom
 
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0e0, abs(dlam_formula), abs(wd(idir, i)))
@@ -120,13 +123,13 @@ program test_cheev_dv
       max_err_primary = max(max_err_primary, rel_err)
       if (rel_err > tol_primary) failed_primary = failed_primary + 1
 
-      a = a0 + h * ad(idir, :, :)
+      a = a0 + h * ad_orig(idir, :, :)
       call cheev(jobz, uplo, n, a, lda, w_plus, work_fd, lwork, rwork_fd, info)
       if (info /= 0) then
         write(*,*) 'FAIL: CHEEV +h info =', info
         stop 1
       end if
-      a = a0 - h * ad(idir, :, :)
+      a = a0 - h * ad_orig(idir, :, :)
       call cheev(jobz, uplo, n, a, lda, w_minus, work_fd, lwork, rwork_fd, info)
       if (info /= 0) then
         write(*,*) 'FAIL: CHEEV -h info =', info

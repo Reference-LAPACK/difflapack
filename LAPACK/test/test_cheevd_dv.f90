@@ -3,7 +3,7 @@ program test_cheevd_dv
   external :: cheevd, cheevd_dv
   integer, parameter :: n = 6, lda = n, ndir = 2
   real, parameter :: h = 1.0e-1, tiny_denom = 1.0e-7
-  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-1, tol_fd = 5.0e-1
+  real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-2, tol_fd = 5.0e-1
   character :: jobz, uplo
   integer :: info, lwork, lrwork, liwork, idir, i, j, seed_array(33)
   integer :: validated_primary, skipped_primary, failed_primary
@@ -11,7 +11,7 @@ program test_cheevd_dv
   real :: max_err_primary, max_err_fd
   real :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
   real :: gapl, gapr, mingap
-  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), vec(n), y(n), wkq(1)
+  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n), vec(n), y(n), wkq(1)
   real :: w_ref(n), w(n), wd(ndir, n)
   real :: w_plus(n), w_minus(n)
   complex :: q
@@ -63,6 +63,8 @@ program test_cheevd_dv
     end do
   end do
 
+  ad_orig = ad
+
   a = a0
   call cheevd(jobz, uplo, n, a, lda, w_ref, work, lwork, rwork, lrwork, iwork, liwork, info)
   if (info /= 0) then
@@ -101,7 +103,7 @@ program test_cheevd_dv
       mingap = min(gapl, gapr)
 
       vec = a(:, i)
-      denom = real(dot_product(conjg(vec), vec))
+      denom = real(dot_product(vec, vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1
         skipped_fd = skipped_fd + 1
@@ -113,21 +115,21 @@ program test_cheevd_dv
         cycle
       end if
 
-      y = matmul(ad(idir, :, :), vec)
-      q = dot_product(conjg(vec), y)
+      y = matmul(ad_orig(idir, :, :), vec)
+      q = dot_product(vec, y)
       dlam_formula = real(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0e0, abs(dlam_formula), abs(wd(idir, i)))
       validated_primary = validated_primary + 1
       max_err_primary = max(max_err_primary, rel_err)
       if (rel_err > tol_primary) failed_primary = failed_primary + 1
 
-      a = a0 + h * ad(idir, :, :)
+      a = a0 + h * ad_orig(idir, :, :)
       call cheevd(jobz, uplo, n, a, lda, w_plus, work, lwork, rwork, lrwork, iwork_fd, liwork, info)
       if (info /= 0) then
         write(*,*) 'FAIL: CHEEVD +h info =', info
         stop 1
       end if
-      a = a0 - h * ad(idir, :, :)
+      a = a0 - h * ad_orig(idir, :, :)
       call cheevd(jobz, uplo, n, a, lda, w_minus, work, lwork, rwork, lrwork, iwork_fd, liwork, info)
       if (info /= 0) then
         write(*,*) 'FAIL: CHEEVD -h info =', info

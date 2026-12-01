@@ -65,10 +65,10 @@ program test_dspgvx_dv
     bp_bwd = bp_orig - h_val * bpd(:, idir)
 
     call dspgvx(itype, jobz, range, uplo, n, ap_fwd, bp_fwd, vl, vu, il, iu, abstol, m, w_fwd, z, ldz, &
-                work, lwork, iwork, liwork, ifail, info)
+                work, iwork, ifail, info)
     if (info /= 0) cycle
     call dspgvx(itype, jobz, range, uplo, n, ap_bwd, bp_bwd, vl, vu, il, iu, abstol, m, w_bwd, z, ldz, &
-                work, lwork, iwork, liwork, ifail, info)
+                work, iwork, ifail, info)
     if (info /= 0) cycle
 
     call reorder_eigenvalues_sp(n, w, w_fwd)
