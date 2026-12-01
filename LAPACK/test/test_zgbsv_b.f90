@@ -3,7 +3,7 @@ program test_zgbsv_b
   use lapack_linear_test_helpers, only: lapack_strict_check_zgbsv
   implicit none
 
-  external :: zgbsv, cgbtrf, cgbtrs, zgbsv_b
+  external :: zgbsv, zgbtrf, zgbtrs, zgbsv_b
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2
   integer, parameter :: ldab = 2 * kl + ku + 1
@@ -81,9 +81,9 @@ program test_zgbsv_b
 
   ab = ab_orig
   b = b_orig
-  call cgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
+  call zgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
   if (info /= 0) stop 0
-  call cgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
+  call zgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
   if (info /= 0) stop 0
 
   bdb = x_bar
@@ -135,6 +135,10 @@ program test_zgbsv_b
 
   write (*, '(1x,a,es12.4)') 'Max rel err (VJP vs FD): ', relative_error
 
-  if (has_large_errors) stop 1
+  if (has_large_errors) then
+    write(*,*) 'FAIL'
+    stop 1
+  end if
+  write(*,*) 'PASS'
 end program test_zgbsv_b
 

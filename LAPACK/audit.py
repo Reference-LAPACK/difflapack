@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Five checks:
+Seven checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
   3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
            SP (s/c): h >= 1e-4 required, h >= 1e-3 recommended
            DP (d/z): h >= 1e-10 required, h >= 1e-8 recommended
   4) CODE: Every test must print a numerical error value
-  5) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  5) RESULTS: Calling convention — detects LAPACK's 'illegal value' message,
+              which means a test passes wrong arguments (type, count, or value)
+  6) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
+  7) RESULTS: Primary (Rayleigh) vs FD divergence — flags when one check passes
+              but the other fails by >10x. "Primary fails, FD passes" is suspect
+              (derivative may coincidentally match FD); "FD fails, primary passes"
+              is expected for generalized banded problems.
 
 Run:  python3 audit.py [--skip-results]
 """
@@ -330,7 +336,60 @@ def audit_error_reporting():
 
 
 # ---------------------------------------------------------------------------
-# 5. RESULTS: Accuracy audit (run test binaries)
+# 5. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
+# ---------------------------------------------------------------------------
+def audit_calling_convention():
+    """Run every test binary and check for LAPACK's 'illegal value' message.
+
+    When LAPACK detects a wrong argument it prints:
+      '** On entry to XROUTINE parameter number  N had an illegal value'
+    and returns INFO < 0.  Some tests catch INFO < 0 and exit with SKIP
+    (exit code 0), so the test 'passes' despite having a calling convention
+    bug.  This audit catches those silently broken tests.
+    """
+    print("\n=== RESULTS: Calling Convention Audit (run tests) ===")
+
+    test_bins = sorted(glob.glob("build/test_*"))
+    # Filter to only executable files (skip .o, .mod, etc.)
+    test_bins = [b for b in test_bins if os.access(b, os.X_OK)
+                 and not b.endswith(('.o', '.mod', '.f90'))]
+    if not test_bins:
+        print("  [SKIP] No test binaries in build/ — run make first")
+        return 0
+
+    n_issues = 0
+    n_checked = 0
+
+    for binpath in test_bins:
+        basename = os.path.basename(binpath)
+        m = re.match(r'test_([sdcz])(\w+)_(\w+)$', basename)
+        if not m:
+            continue
+
+        try:
+            r = subprocess.run([binpath], capture_output=True, text=True, timeout=60)
+            output = r.stdout + '\n' + r.stderr
+        except subprocess.TimeoutExpired:
+            continue
+
+        n_checked += 1
+
+        if 'illegal value' in output.lower():
+            issue("CALL", binpath, None,
+                  "LAPACK reported 'illegal value' — wrong calling convention "
+                  "(argument type, count, or value mismatch)")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} test binaries")
+    if n_issues == 0:
+        print("  [PASS] No calling convention issues found")
+    else:
+        print(f"  [FAIL] {n_issues} tests have wrong calling conventions")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 6. RESULTS: Accuracy audit (run test binaries)
 # ---------------------------------------------------------------------------
 def audit_results():
     print("\n=== RESULTS: Accuracy Audit (run tests) ===")
@@ -343,8 +402,12 @@ def audit_results():
         test_list = []
         seen = set()
         for line in f:
-            if ':' in line and line.strip().endswith('PASS'):
-                parts = line.strip().split(':')
+            stripped = line.strip()
+            if ':' not in stripped:
+                continue
+            # Include PASS and WARN entries — both have usable error output
+            if stripped.endswith('PASS') or stripped.endswith('WARN'):
+                parts = stripped.split(':')
                 if len(parts) >= 3:
                     key = (parts[0], parts[1])
                     if key not in seen:
@@ -353,6 +416,10 @@ def audit_results():
 
     n_issues = 0
     n_checked = 0
+    n_diverge_suspect = 0
+    n_diverge_fd_noisy = 0
+    diverge_suspect = []
+    diverge_fd_noisy = []
 
     for routine, mode, status in test_list:
         binpath = f"build/test_{routine}_{mode}"
@@ -431,30 +498,63 @@ def audit_results():
 
         n_checked += 1
         prec = routine[0]
+        test_label = f"test_{routine}_{mode}"
+
+        # --- Primary vs FD divergence check ---
+        if max_err_primary is not None and max_err_fd is not None:
+            ratio = max(max_err_primary, max_err_fd) / max(min(max_err_primary, max_err_fd), 1e-30)
+            if ratio > 10:
+                if max_err_primary > max_err_fd:
+                    # Suspect: analytical identity fails but FD passes
+                    diverge_suspect.append(
+                        f"  {test_label}: primary={max_err_primary:.2e}, "
+                        f"FD={max_err_fd:.2e}")
+                    n_diverge_suspect += 1
+                else:
+                    # Expected: FD noisy but analytical identity passes
+                    diverge_fd_noisy.append(
+                        f"  {test_label}: primary={max_err_primary:.2e}, "
+                        f"FD={max_err_fd:.2e}")
+                    n_diverge_fd_noisy += 1
 
         # DP: d/z must have error < 1e-1 (generous threshold for combined
         # eigenvalue+eigenvector max with FD noise in complex routines)
         if prec in ('d', 'z'):
             if max_err > 1e-1:
-                issue("RESULT", f"test_{routine}_{mode}", None,
+                issue("RESULT", test_label, None,
                       f"DP test has max_err={max_err:.2e} — must be < 1e-1")
                 n_issues += 1
 
         # SP: s/c must have error < 1.0 (error >= 1.0 means derivative is wrong)
         if prec in ('s', 'c'):
             if max_err >= 1.0:
-                issue("RESULT", f"test_{routine}_{mode}", None,
+                issue("RESULT", test_label, None,
                       f"SP test has max_err={max_err:.2e} — error >= 1.0 means derivative "
                       f"is wrong, not just imprecise")
                 n_issues += 1
 
         # Universal: no test should have error >= 10.0
         if max_err >= 10.0:
-            issue("RESULT", f"test_{routine}_{mode}", None,
+            issue("RESULT", test_label, None,
                   f"max_err={max_err:.2e} is >= 10.0 — clearly broken")
             n_issues += 1
 
     print(f"  Checked {n_checked} tests with reported error values")
+
+    # --- Divergence summary ---
+    if n_diverge_suspect > 0 or n_diverge_fd_noisy > 0:
+        print(f"\n  --- Primary vs FD divergence (>10x ratio) ---")
+    if n_diverge_suspect > 0:
+        print(f"  [WARN] {n_diverge_suspect} SUSPECT: primary fails, FD passes "
+              f"(investigate — derivative may coincidentally match FD)")
+        for line in diverge_suspect:
+            print(line)
+    if n_diverge_fd_noisy > 0:
+        print(f"  [INFO] {n_diverge_fd_noisy} expected: FD noisy, primary passes "
+              f"(derivative validated by analytical identity)")
+        for line in diverge_fd_noisy:
+            print(line)
+
     if n_issues == 0:
         print("  [PASS] No accuracy issues found")
     else:
@@ -476,14 +576,18 @@ def main():
     n1b = audit_band_uplo()
     n2 = audit_test_params()
     n2b = audit_error_reporting()
+    n2c = 0
     n3 = 0
     if not skip_results:
+        n2c = audit_calling_convention()
         n3 = audit_results()
     else:
+        print("\n=== RESULTS: Calling Convention Audit ===")
+        print("  [SKIPPED] (use without --skip-results to run)")
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n3
+    total = n1 + n1b + n2 + n2b + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")
