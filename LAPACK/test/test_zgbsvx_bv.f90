@@ -18,6 +18,7 @@ program test_zgbsvx_bv
   logical :: strict_ok, suite_ok
   double precision :: rr, ri
   double precision :: err_a, err_b, max_err_ab, max_err_fd, vjp_ad, vjp_fd, j_plus, j_minus
+  double precision :: max_err
   double precision :: abs_err, abs_ref, rel_err
   double complex :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   double complex :: adb_bv(ndir, ldafb, n), adb_ref(ldafb, n), bdb(ndir, ldb, nrhs), b_wrk(ldb, nrhs)
@@ -31,6 +32,10 @@ program test_zgbsvx_bv
 
   external :: zgbsvx, zgbsvx_b, zgbsvx_bv
 
+  max_err = 0.0d0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing ZGBSVX_BV (vector reverse)'
+  write (*, '(1x,a)') '========================================'
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
     seed_array = 42 + strict_try - 1
@@ -123,6 +128,7 @@ program test_zgbsvx_bv
     max_err_ab = max(max_err_ab, err_a, err_b)
   end do
   if (max_err_ab > fail_tol) suite_ok = .false.
+  max_err = max(max_err, max_err_ab)
 
   max_err_fd = 0.0d0
   do idir = 1, ndir
@@ -196,9 +202,10 @@ program test_zgbsvx_bv
     max_err_fd = max(max_err_fd, abs_err / abs_ref)
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
+  max_err = max(max_err, max_err_fd)
 
   if (.not. suite_ok) stop 1
-  write (*, '(1x,a)') 'PASS (this TRANS).'
   end do
-  write (*, '(1x,a)') 'PASS ZGBSVX_BV.'
+  write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B + FD): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_zgbsvx_bv

@@ -18,6 +18,9 @@ program test_ctrtrs_dv
   external :: ctrtrs, ctrtrs_dv
 
   max_err = (0.0e0,0.0e0)
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing CTRTRS_DV (vector forward)'
+  write (*, '(1x,a)') '========================================'
   do idiag = 1, 2
     if (idiag == 1) then
       diag = 'N'
@@ -149,4 +152,6 @@ program test_ctrtrs_dv
       end do
     end do
   end do
+  write (*, '(1x,a,es12.4)') 'Max relative error (dX): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_ctrtrs_dv

@@ -16,8 +16,13 @@ program test_dtrtrs_b
   double precision :: x_bar(ldb, nrhs), a_dir(lda, n), b_dir(ldb, nrhs)
   double precision :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   double precision :: vjp_ad, vjp_fd, j_plus, j_minus, abs_error, abs_reference, relative_error
+  double precision :: max_err
   logical :: bad
 
+  max_err = 0.0d0
+  write (*, '(1x,a)') '========================================'
+  write (*, '(1x,a)') 'Testing DTRTRS_B (reverse)'
+  write (*, '(1x,a)') '========================================'
   do idiag = 1, 2
     if (idiag == 1) then
       diag = 'N'
@@ -142,9 +147,12 @@ program test_dtrtrs_b
         abs_error = abs(vjp_fd - vjp_ad)
         abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
         relative_error = abs_error / abs_reference
+        max_err = max(max_err, relative_error)
         bad = relative_error > 1.0d-3
         if (bad) stop 1
       end do
     end do
   end do
+  write (*, '(1x,a,es12.4)') 'Max relative error (VJP vs FD): ', max_err
+  write (*, '(1x,a)') 'All tests completed successfully.'
 end program test_dtrtrs_b
