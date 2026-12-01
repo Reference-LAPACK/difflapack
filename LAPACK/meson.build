@@ -31,7 +31,7 @@ if build_tests
       tname,
       srcs,
       link_language: 'fortran',
-      dependencies: libdifflapack_src,
+      dependencies: [libblas, liblapack],
       install: false,
     )
     test(
