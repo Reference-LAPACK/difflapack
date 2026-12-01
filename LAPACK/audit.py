@@ -324,10 +324,12 @@ def audit_results():
             if is_fd:
                 has_fd_line = True
 
-            if 'rel' in ll and ('err' in ll or 'max' in ll):
+            has_err_kw = ('err' in ll and ('max' in ll or 'rel' in ll)) \
+                or ('rel' in ll and 'max' in ll)
+            if has_err_kw:
                 nums = re.findall(r'[\d.]+[eEdD][+-]?\d+', line)
                 if not nums:
-                    nums = re.findall(r'(?<!=)\s+(0\.\d{4,})', line)
+                    nums = re.findall(r'(?:^|[\s:=,])((?:0|[1-9]\d*)\.\d+)', line)
                 if nums:
                     try:
                         val = float(nums[-1].replace('d', 'e').replace('D', 'E'))
@@ -343,7 +345,7 @@ def audit_results():
                     except ValueError:
                         pass
 
-            m_pass = re.search(r'max rel err\s+([\d.]+[eEdD][+-]?\d+)', line)
+            m_pass = re.search(r'max\b.*\berr\b.*?([\d.]+[eEdD][+-]?\d+|(?:0|[1-9]\d*)\.\d+)', line, re.IGNORECASE)
             if m_pass:
                 try:
                     val = float(m_pass.group(1).replace('d', 'e').replace('D', 'E'))

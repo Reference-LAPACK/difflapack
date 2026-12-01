@@ -102,6 +102,8 @@ program test_dsbgvd_dv
   write(*,*) 'PASS: DSBGVD_DV eigenvalue derivatives agree with finite differences'
   deallocate(work, workd, iwork, iworkd, iwork_fd)
 
+  write (*, '(1x,a,es22.14)') 'Max rel err: ', max_err
+
 contains
 
   subroutine reorder_eigenvalues_dp(n_in, w_ref, w_target)
@@ -134,5 +136,6 @@ contains
     end do
     w_target = w_temp
   end subroutine reorder_eigenvalues_dp
+
 
 end program test_dsbgvd_dv

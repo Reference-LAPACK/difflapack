@@ -188,4 +188,7 @@ program test_chegv_dv
   end do
 
   write(*,'(1x,a)') 'PASS: CHEGV_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
+
 end program test_chegv_dv

@@ -76,6 +76,8 @@ program test_sspgv_dv
   write(*,*) 'PASS: SSPGV_DV eigenvalue derivatives agree with finite differences'
   deallocate(z, zd, work, workd)
 
+  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_err
+
 contains
 
   subroutine init_packed_pair(ap0, bp0, apd0, bpd0, n, npack, ndir)
@@ -144,5 +146,6 @@ contains
     end do
     w_target = w_temp
   end subroutine reorder_eigenvalues_sp
+
 
 end program test_sspgv_dv

@@ -89,4 +89,7 @@ program test_sstebz_dv
   end do
 
   write(*,'(1x,a)') 'PASS: SSTEBZ_DV agrees with finite differences'
+
+  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
+
 end program test_sstebz_dv

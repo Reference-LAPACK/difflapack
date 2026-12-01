@@ -15,6 +15,7 @@ program test_dsbgv_dv
   double precision :: z_fwd(n, n), z_bwd(n, n)
   integer :: idir, i, j, seed_array(33)
   double precision :: rval, h_val, central, rel_err
+  double precision :: max_rel_err
   logical :: pass
 
   lwork = 8*n
@@ -40,6 +41,7 @@ program test_dsbgv_dv
   end do
   abd = 0.0d0
   bbd = 0.0d0
+  max_rel_err = 0.0d0
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
@@ -112,6 +114,7 @@ program test_dsbgv_dv
   end if
   write(*,'(1x,a)') 'All tests completed successfully!'
   write(*,'(1x,a)') '========================================'
+  write (*, '(1x,a,es22.14)') 'Max rel err: ', max_rel_err
   deallocate(work, workd)
 
 contains

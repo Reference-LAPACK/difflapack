@@ -75,7 +75,7 @@ program test_cgesvd_b
         s_only_err = max(s_only_err, abs(adb(i, j) - ad(i, j)))
       end do
     end do
-    print *, 'icase, Max |ADB - U diag(SBAR) VT| (ubar=vtbar=0): ', icase, s_only_err
+    print *, 'icase, Max err |ADB - U diag(SBAR) VT| (ubar=vtbar=0): ', icase, s_only_err
     if (s_only_err > 1.0e-6) then
       print *, 'FAIL: sbar-only icase = ', icase
       stop 1

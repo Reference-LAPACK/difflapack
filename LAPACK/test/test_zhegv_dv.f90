@@ -188,4 +188,7 @@ program test_zhegv_dv
   end do
 
   write(*,'(1x,a)') 'PASS: ZHEGV_DV agrees with finite differences'
+
+  write (*, '(1x,a,es22.14)') 'Max rel err (W): ', max_err_w
+
 end program test_zhegv_dv

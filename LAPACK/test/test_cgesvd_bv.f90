@@ -73,7 +73,7 @@ program test_cgesvd_bv
       end do
     end do
   end do
-  print *, 'Max |ADB - U diag(SBAR) VT| per entry: ', max_err
+  print *, 'Max err |ADB - U diag(SBAR) VT| per entry: ', max_err
   if (max_err > 5.0e-6) stop 1
 
   deallocate (work)
