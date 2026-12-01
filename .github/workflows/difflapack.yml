@@ -61,7 +61,6 @@ jobs:
         working-directory: LAPACK
         run: |
           set -euo pipefail
-          make "${{ matrix.mode }}"
           chmod +x runscript.sh
           ./runscript.sh test --mode "${{ matrix.mode }}" \
             -c gfortran -l "$LAPACKDIR" \
