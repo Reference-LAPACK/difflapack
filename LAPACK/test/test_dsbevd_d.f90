@@ -21,6 +21,7 @@ program test_dsbevd_d
   integer, allocatable :: iwork(:)
   
   double precision :: ab_orig(ldab, n), abd_orig(ldab, n), z_orig(ldz, n)
+  double precision :: A_full(n, n), A_dir_full(n, n)
   double precision :: ab_forward(ldab, n), z_forward(ldz, n), w_forward(n)
   double precision :: ab_backward(ldab, n), z_backward(ldz, n), w_backward(n)
   double precision, allocatable :: work_fd(:)
@@ -57,6 +58,14 @@ program test_dsbevd_d
     call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   end do
   
+  A_full = 0.0d0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_full(i, j) = ab_orig(1+i-j, j)
+      A_full(j, i) = ab_orig(1+i-j, j)
+    end do
+  end do
+
   abd_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
@@ -64,7 +73,15 @@ program test_dsbevd_d
       abd_orig(i, j) = abd_orig(i, j) * 2.0d0 - 1.0d0
     end do
   end do
-  
+
+  A_dir_full = 0.0d0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_dir_full(i, j) = abd_orig(1+i-j, j)
+      A_dir_full(j, i) = abd_orig(1+i-j, j)
+    end do
+  end do
+
   write(*,*) '========================================'
   write(*,*) 'Testing DSBEVD with DSBEVD_D'
   write(*,*) '========================================'
@@ -72,7 +89,25 @@ program test_dsbevd_d
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     write(*,*) 'Testing UPLO = ', uplo
-    
+
+    ab_orig = 0.0d0
+    abd_orig = 0.0d0
+    if (uplo == 'L') then
+      do j = 1, n
+        do i = j, min(n, j+kd)
+          ab_orig(1+i-j, j) = A_full(i, j)
+          abd_orig(1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = max(1, j-kd), j
+          ab_orig(kd+1+i-j, j) = A_full(i, j)
+          abd_orig(kd+1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    end if
+
     ab = ab_orig
     call dsbevd(jobz, uplo, n, kd, ab, ldab, w, z_orig, ldz, work, lwork, iwork, liwork, info)
     if (info /= 0) then

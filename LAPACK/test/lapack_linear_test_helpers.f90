@@ -118,6 +118,16 @@ module lapack_linear_test_helpers
   public :: lapack_strict_check_chpsvx
   public :: lapack_strict_check_cspsvx
   public :: lapack_strict_check_ctrtrs
+  public :: lapack_strict_check_ssytrf
+  public :: lapack_strict_check_ssytri
+  public :: lapack_strict_check_csytrf
+  public :: lapack_strict_check_csytri
+  public :: lapack_strict_check_zsytrf
+  public :: lapack_strict_check_zsytri
+  public :: lapack_strict_check_zhetrf
+  public :: lapack_strict_check_zhetri
+  public :: lapack_strict_check_chetrf
+  public :: lapack_strict_check_chetri
 
 contains
 
@@ -1087,7 +1097,7 @@ contains
     call zhetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
     if (info /= 0) return
 
-    call zhecon(uplo, n, af, lda, ipiv, anorm, rcond, zwork, rwork, info)
+    call zhecon(uplo, n, af, lda, ipiv, anorm, rcond, zwork, info)
     lapack_strict_check_zhesv = (info == 0 .and. rcond >= strict_rcond_gen)
   end function lapack_strict_check_zhesv
 
@@ -1476,7 +1486,7 @@ contains
     call chetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
     if (info /= 0) return
 
-    call checon(uplo, n, af, lda, ipiv, anorm, rcond, zwork, rwork, info)
+    call checon(uplo, n, af, lda, ipiv, anorm, rcond, zwork, info)
     lapack_strict_check_chesv = (info == 0 .and. rcond >= strict_rcond_gen_c)
   end function lapack_strict_check_chesv
 
@@ -1639,5 +1649,304 @@ contains
     complex, intent(in) :: ap(*)
     lapack_strict_check_cspsvx = lapack_strict_check_cspsv(uplo, n, ap)
   end function lapack_strict_check_cspsvx
+
+
+  logical function lapack_strict_check_csytrf(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex, intent(in) :: a(lda, n)
+
+    complex :: af(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info
+    complex :: wf(64*max(1, n))
+    real :: rwork(max(3*n, 1))
+    real :: anorm, rcond
+    real, external :: clansy
+
+    lapack_strict_check_csytrf = .false.
+    if (n <= 0) return
+
+    anorm = clansy('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call csytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call csycon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    lapack_strict_check_csytrf = (info == 0 .and. rcond >= strict_rcond_gen_c)
+  end function lapack_strict_check_csytrf
+
+
+  logical function lapack_strict_check_csytri(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex, intent(in) :: a(lda, n)
+
+    complex :: af(lda, n), af_inv(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info, info_inv
+    complex :: wf(64*max(1, n)), wtri(n)
+    real :: rwork(max(3*n, 1))
+    real :: anorm, rcond
+    real, external :: clansy
+
+    lapack_strict_check_csytri = .false.
+    if (n <= 0) return
+
+    anorm = clansy('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call csytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call csycon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    if (info /= 0 .or. rcond < strict_rcond_gen_c) return
+
+    af_inv(1:lda, 1:n) = af(1:lda, 1:n)
+    call csytri(uplo, n, af_inv, lda, ipiv, wtri, info_inv)
+    lapack_strict_check_csytri = (info_inv == 0)
+  end function lapack_strict_check_csytri
+
+
+  logical function lapack_strict_check_zsytrf(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex*16, intent(in) :: a(lda, n)
+
+    complex*16 :: af(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info
+    complex*16 :: wf(64*max(1, n))
+    double precision :: rwork(max(3*n, 1))
+    double precision :: anorm, rcond
+    double precision, external :: zlansy
+
+    lapack_strict_check_zsytrf = .false.
+    if (n <= 0) return
+
+    anorm = zlansy('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call zsytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call zsycon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    lapack_strict_check_zsytrf = (info == 0 .and. rcond >= strict_rcond_gen)
+  end function lapack_strict_check_zsytrf
+
+
+  logical function lapack_strict_check_zsytri(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex*16, intent(in) :: a(lda, n)
+
+    complex*16 :: af(lda, n), af_inv(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info, info_inv
+    complex*16 :: wf(64*max(1, n)), wtri(n)
+    double precision :: rwork(max(3*n, 1))
+    double precision :: anorm, rcond
+    double precision, external :: zlansy
+
+    lapack_strict_check_zsytri = .false.
+    if (n <= 0) return
+
+    anorm = zlansy('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call zsytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call zsycon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    if (info /= 0 .or. rcond < strict_rcond_gen) return
+
+    af_inv(1:lda, 1:n) = af(1:lda, 1:n)
+    call zsytri(uplo, n, af_inv, lda, ipiv, wtri, info_inv)
+    lapack_strict_check_zsytri = (info_inv == 0)
+  end function lapack_strict_check_zsytri
+
+
+  logical function lapack_strict_check_ssytrf(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    real, intent(in) :: a(lda, n)
+
+    real :: af(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), iwork(n), k, info
+    real :: wf(64*max(1, n))
+    real :: anorm, rcond
+    real, external :: slansy
+
+    lapack_strict_check_ssytrf = .false.
+    if (n <= 0) return
+
+    anorm = slansy('1', uplo, n, a, lda, work)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call ssytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call ssycon(uplo, n, af, lda, ipiv, anorm, rcond, work, iwork, info)
+    lapack_strict_check_ssytrf = (info == 0 .and. rcond >= strict_rcond_gen)
+  end function lapack_strict_check_ssytrf
+
+
+  logical function lapack_strict_check_ssytri(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    real, intent(in) :: a(lda, n)
+
+    real :: af(lda, n), af_inv(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), iwork(n), k, info, info_inv
+    real :: wf(64*max(1, n)), wtri(n)
+    real :: anorm, rcond
+    real, external :: slansy
+
+    lapack_strict_check_ssytri = .false.
+    if (n <= 0) return
+
+    anorm = slansy('1', uplo, n, a, lda, work)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call ssytrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call ssycon(uplo, n, af, lda, ipiv, anorm, rcond, work, iwork, info)
+    if (info /= 0 .or. rcond < strict_rcond_gen) return
+
+    af_inv(1:lda, 1:n) = af(1:lda, 1:n)
+    call ssytri(uplo, n, af_inv, lda, ipiv, wtri, info_inv)
+    lapack_strict_check_ssytri = (info_inv == 0)
+  end function lapack_strict_check_ssytri
+
+
+  logical function lapack_strict_check_zhetrf(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex*16, intent(in) :: a(lda, n)
+
+    complex*16 :: af(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info
+    complex*16 :: wf(64*max(1, n))
+    double precision :: rwork(max(3*n, 1))
+    double precision :: anorm, rcond
+    double precision, external :: zlanhe
+
+    lapack_strict_check_zhetrf = .false.
+    if (n <= 0) return
+
+    anorm = zlanhe('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call zhetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call zhecon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    lapack_strict_check_zhetrf = (info == 0 .and. rcond >= strict_rcond_gen)
+  end function lapack_strict_check_zhetrf
+
+
+  logical function lapack_strict_check_zhetri(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex*16, intent(in) :: a(lda, n)
+
+    complex*16 :: af(lda, n), af_inv(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info, info_inv
+    complex*16 :: wf(64*max(1, n)), wtri(n)
+    double precision :: rwork(max(3*n, 1))
+    double precision :: anorm, rcond
+    double precision, external :: zlanhe
+
+    lapack_strict_check_zhetri = .false.
+    if (n <= 0) return
+
+    anorm = zlanhe('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call zhetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call zhecon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    if (info /= 0 .or. rcond < strict_rcond_gen) return
+
+    af_inv(1:lda, 1:n) = af(1:lda, 1:n)
+    call zhetri(uplo, n, af_inv, lda, ipiv, wtri, info_inv)
+    lapack_strict_check_zhetri = (info_inv == 0)
+  end function lapack_strict_check_zhetri
+
+
+  logical function lapack_strict_check_chetrf(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex, intent(in) :: a(lda, n)
+
+    complex :: af(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info
+    complex :: wf(64*max(1, n))
+    real :: rwork(max(3*n, 1))
+    real :: anorm, rcond
+    real, external :: clanhe
+
+    lapack_strict_check_chetrf = .false.
+    if (n <= 0) return
+
+    anorm = clanhe('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call chetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call checon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    lapack_strict_check_chetrf = (info == 0 .and. rcond >= strict_rcond_gen_c)
+  end function lapack_strict_check_chetrf
+
+
+  logical function lapack_strict_check_chetri(uplo, n, a, lda)
+    character(1), intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    complex, intent(in) :: a(lda, n)
+
+    complex :: af(lda, n), af_inv(lda, n), work(max(3*n, 1))
+    integer :: ipiv(n), k, info, info_inv
+    complex :: wf(64*max(1, n)), wtri(n)
+    real :: rwork(max(3*n, 1))
+    real :: anorm, rcond
+    real, external :: clanhe
+
+    lapack_strict_check_chetri = .false.
+    if (n <= 0) return
+
+    anorm = clanhe('1', uplo, n, a, lda, rwork)
+    af(1:lda, 1:n) = a(1:lda, 1:n)
+    call chetrf(uplo, n, af, lda, ipiv, wf, 64*max(1, n), info)
+    if (info /= 0) return
+    do k = 1, n
+      if (ipiv(k) <= 0) return
+    end do
+
+    call checon(uplo, n, af, lda, ipiv, anorm, rcond, work, info)
+    if (info /= 0 .or. rcond < strict_rcond_gen_c) return
+
+    af_inv(1:lda, 1:n) = af(1:lda, 1:n)
+    call chetri(uplo, n, af_inv, lda, ipiv, wtri, info_inv)
+    lapack_strict_check_chetri = (info_inv == 0)
+  end function lapack_strict_check_chetri
+
 
 end module lapack_linear_test_helpers

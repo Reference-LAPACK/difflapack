@@ -29,7 +29,7 @@ program test_sspgvx_b
   real :: w_plus(n), w_minus(n), z_plus(ldz, n), z_minus(ldz, n)
 
   real :: b_den(n, n)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd, dw, dz
   real :: abs_error, abs_reference, relative_error
   integer :: i, j, k, seed_array(33)

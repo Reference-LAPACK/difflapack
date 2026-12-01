@@ -1,0 +1,142 @@
+! STRTRS_D vs FD (DIAG='N'/'U'; TRANS='N'/'T'; UPLO 'L'/'U').
+program test_strtrs_d
+  use lapack_linear_test_helpers, only: lapack_strict_check_strtrs
+  implicit none
+  integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
+  real, parameter :: h = 1.0e-3
+  integer, parameter :: strict_mat_max_try = 128
+  integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idiag
+  character(len=1) :: uplo, trans, diag
+  logical :: strict_ok
+  integer :: seed_array(33)
+  real :: rval
+  real :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
+  real :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(lda, n), bd_orig(ldb, nrhs)
+  real :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
+  real :: max_err, rel_err, central_diff
+  external :: strtrs, strtrs_d
+
+  max_err = 0.0e0
+  do idiag = 1, 2
+    if (idiag == 1) then
+      diag = 'N'
+    else
+      diag = 'U'
+    end if
+
+    do iuplo = 1, 2
+      if (iuplo == 1) then
+        uplo = 'L'
+      else
+        uplo = 'U'
+      end if
+
+      strict_ok = .false.
+      do strict_try = 1, strict_mat_max_try
+        seed_array = 42 + strict_try - 1 + iuplo * 17 + idiag * 29
+        call random_seed(put=seed_array)
+        if (uplo == 'L' .or. uplo == 'l') then
+          do j = 1, n
+            do i = 1, j - 1
+              a_orig(i, j) = 0.0e0
+            end do
+            do i = j, n
+              call random_number(rval)
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+            end do
+            a_orig(j, j) = a_orig(j, j) + dble(n)
+          end do
+        else
+          do j = 1, n
+            do i = 1, j
+              call random_number(rval)
+              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+            end do
+            do i = j + 1, n
+              a_orig(i, j) = 0.0e0
+            end do
+            a_orig(j, j) = a_orig(j, j) + dble(n)
+          end do
+        end if
+
+        do j = 1, nrhs
+          do i = 1, n
+            call random_number(rval)
+            b_orig(i, j) = rval * 2.0e0 - 1.0e0
+          end do
+        end do
+
+        if (uplo == 'L' .or. uplo == 'l') then
+          do j = 1, n
+            do i = 1, j - 1
+              ad_orig(i, j) = 0.0e0
+            end do
+            do i = j, n
+              call random_number(rval)
+              ad_orig(i, j) = rval * 2.0e0 - 1.0e0
+            end do
+          end do
+        else
+          do j = 1, n
+            do i = 1, j
+              call random_number(rval)
+              ad_orig(i, j) = rval * 2.0e0 - 1.0e0
+            end do
+            do i = j + 1, n
+              ad_orig(i, j) = 0.0e0
+            end do
+          end do
+        end if
+
+        do j = 1, nrhs
+          do i = 1, n
+            call random_number(rval)
+            bd_orig(i, j) = rval * 2.0e0 - 1.0e0
+          end do
+        end do
+
+        strict_ok = lapack_strict_check_strtrs(uplo, diag, n, a_orig, lda)
+        if (strict_ok) exit
+      end do
+      if (.not. strict_ok) stop 1
+
+      do itrans = 1, 2
+        if (itrans == 1) then
+          trans = 'N'
+        else
+          trans = 'T'
+        end if
+
+        a = a_orig
+        b = b_orig
+        call strtrs(uplo, trans, diag, n, nrhs, a, lda, b, ldb, info)
+        if (info /= 0) stop 1
+        ad = ad_orig
+        bd = bd_orig
+        call strtrs_d(uplo, trans, diag, n, nrhs, a, ad, lda, b, bd, ldb, info)
+        if (info /= 0) stop 1
+
+        do j = 1, nrhs
+          do i = 1, n
+            a_plus = a_orig + h * ad_orig
+            b_plus = b_orig + h * bd_orig
+            call strtrs(uplo, trans, diag, n, nrhs, a_plus, lda, b_plus, ldb, info_fd)
+            if (info_fd /= 0) stop 0
+            a_minus = a_orig - h * ad_orig
+            b_minus = b_orig - h * bd_orig
+            call strtrs(uplo, trans, diag, n, nrhs, a_minus, lda, b_minus, ldb, info_fd)
+            if (info_fd /= 0) stop 0
+            central_diff = (b_plus(i, j) - b_minus(i, j)) / (2.0e0 * h)
+            if (abs(bd(i, j)) > 1.0d-10) then
+              rel_err = abs(central_diff - bd(i, j)) / abs(bd(i, j))
+            else
+              rel_err = abs(central_diff - bd(i, j))
+            end if
+            max_err = max(max_err, rel_err)
+            if (rel_err > 5.0d-3) stop 1
+          end do
+        end do
+      end do
+    end do
+  end do
+end program test_strtrs_d

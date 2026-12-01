@@ -66,15 +66,15 @@ program test_sstedc_dv
     has_large_errors = .false.
     max_err_w = 0.0e0
     max_err_z = 0.0e0
-    d_fwd = d_orig + 1.0e-6 * dd_dir(idir, 1:n)
-    e_fwd = e_orig + 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_fwd = d_orig + 1.0e-3 * dd_dir(idir, 1:n)
+    e_fwd = e_orig + 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstedc(compz, n, d_fwd, e_fwd, z_fwd, ldz, work_fd, lwork, iwork_fd, liwork, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Forward perturbation info = ', info_fd
       stop 1
     end if
-    d_bwd = d_orig - 1.0e-6 * dd_dir(idir, 1:n)
-    e_bwd = e_orig - 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_bwd = d_orig - 1.0e-3 * dd_dir(idir, 1:n)
+    e_bwd = e_orig - 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstedc(compz, n, d_bwd, e_bwd, z_bwd, ldz, work_fd, lwork, iwork_fd, liwork, info_fd)
     if (info_fd /= 0) then
       write(*,*) 'FAIL: Backward perturbation info = ', info_fd
@@ -93,21 +93,21 @@ program test_sstedc_dv
       if (dot_val < 0.0e0) z_bwd(1:n,j) = -z_bwd(1:n,j)
     end do
     do i = 1, n
-      central_diff = (d_fwd(i) - d_bwd(i)) / (2.0e0 * 1.0e-6)
+      central_diff = (d_fwd(i) - d_bwd(i)) / (2.0e0 * 1.0e-3)
       ad_result = dd(idir, i)
       if (abs(ad_result) < 1.0e-6) cycle
       rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 100.0e0) has_large_errors = .true.
+      if (rel_err > 5.0e-1) has_large_errors = .true.
     end do
     do j = 1, n
       do i = 1, n
-        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0e0 * 1.0e-6)
+        central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0e0 * 1.0e-3)
         ad_result = zd(idir, i, j)
         if (abs(ad_result) < 1.0e-6) cycle
         rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)
         max_err_z = max(max_err_z, rel_err)
-        if (rel_err > 1000.0e0) has_large_errors = .true.
+        if (rel_err > 5.0e-1) has_large_errors = .true.
       end do
     end do
     if (has_large_errors) then

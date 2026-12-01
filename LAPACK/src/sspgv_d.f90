@@ -56,7 +56,7 @@ SUBROUTINE SSPGV_D(itype, jobz, uplo, n, ap, apd, bp, bpd, w, wd, z, zd, ldz, &
   REAL :: diff_mag
   LOGICAL :: compute_z
   LOGICAL, EXTERNAL :: LSAME
-  EXTERNAL :: DSPGV, DGEMM, SHADAMARD, DLACPY
+  EXTERNAL :: SSPGV, SGEMM, SHADAMARD, SLACPY
 
   compute_z = LSAME(jobz, 'V')
   

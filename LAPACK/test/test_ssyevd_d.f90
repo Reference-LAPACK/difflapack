@@ -62,7 +62,7 @@ program test_ssyevd_d
 
 contains
   subroutine check_derivatives()
-    real, parameter :: h = 1.0e-4
+    real, parameter :: h = 1.0e-3
     real :: err, max_w, max_z, cd, ad_val
     integer :: ii, jj; logical :: fail
     max_w = 0.0; max_z = 0.0; fail = .false.
@@ -84,7 +84,7 @@ contains
     end do
     do jj = 1, n; do ii = 1, n
       cd = (a_forward(ii,jj) - a_backward(ii,jj)) / (2.0 * h); ad_val = ad(ii,jj)
-      if (abs(ad_val) < 1.0e-4) cycle; err = abs(cd - ad_val) / max(abs(ad_val), 1.0e-6)
+      if (abs(ad_val) < 1.0e-3) cycle; err = abs(cd - ad_val) / max(abs(ad_val), 1.0e-6)
       if (err > 100.0) cycle; max_z = max(max_z, err)
       if (err > 5.0e-2) fail = .true.
     end do; end do

@@ -1,0 +1,373 @@
+! CHPGVX reverse_vector: eigenvalue-only VJP (zd=0); expert RANGE=A; legacy RNG flush; no STOP.
+program test_chpgvx_bv
+  use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_packed_cp
+  implicit none
+
+  external :: chpgvx, chpgvx_bv
+
+  integer, parameter :: n = 4, ldz = n
+  integer, parameter :: np = n * (n + 1) / 2
+  integer, parameter :: itype = 1
+  integer, parameter :: ndir = 2
+  integer, parameter :: n_trials = 3
+
+  character :: jobz, range, uplo
+  character :: uplo_values(2)
+  integer :: uplo_idx, idir, it, n_checked
+
+  integer :: info, m_ref, m_adj, m_plus, m_minus, il, iu
+  logical :: suite_all, uplo_pass
+  real :: vl, vu, abstol
+
+  complex :: ap(np), bp(np), apbar(ndir, np), bpbar(ndir, np)
+  real :: w_ref(n), w_b(n)
+  complex :: z_orig(ldz, n), z_b(ldz, n)
+
+  real :: wd(n), wd_mv(ndir, n)
+  complex :: zd(ldz, n), zd_mv(ndir, ldz, n)
+
+  complex :: ap_orig(np), bp_orig(np)
+  complex :: ap_plus(np), ap_minus(np), bp_plus(np), bp_minus(np)
+  complex :: ap_dir_full(ndir, np), bp_dir_full(ndir, np)
+
+  real :: w_plus(n), w_minus(n)
+  complex :: z_plus(ldz, n), z_minus(ldz, n)
+
+  integer, parameter :: lwork = 10 * n * n
+  integer, parameter :: lrwork = 10 * n * n
+  integer, parameter :: liwork = 10 * n * n
+  complex :: work(lwork), workd(ndir, lwork)
+  real :: rwork(lrwork), rworkd(lrwork)
+  integer :: iwork(liwork), ifail(n)
+
+  real, parameter :: h = 1.0e-3
+  real :: vjp_ad, vjp_fd, dw
+  real :: abs_error, abs_reference, rel_err, max_rel_err
+  real, parameter :: fail_tol = 1.0e-1
+
+  integer :: i, j, k
+  integer :: seed_array(33)
+  real :: rval1, rval2, min_diag
+  complex :: b_den(n, n)
+
+  jobz = 'V'
+  range = 'A'
+  vl = 0.0e0
+  vu = 0.0e0
+  il = 0
+  iu = 0
+  abstol = 0.0e0
+
+  uplo_values(1) = 'L'
+  uplo_values(2) = 'U'
+
+  suite_all = .true.
+  do uplo_idx = 1, 2
+    uplo = uplo_values(uplo_idx)
+    uplo_pass = .false.
+
+    write (*, *) '========================================'
+    write (*, *) 'Testing CHPGVX reverse_vector UPLO=', uplo
+    write (*, *) 'ndir=', ndir
+    write (*, *) '========================================'
+
+    seed_array = 42 + uplo_idx
+    call random_seed(put=seed_array)
+
+    k = 1
+    if (uplo == 'U') then
+      do j = 1, n
+        do i = 1, j
+          if (i == j) then
+            call random_number(rval1)
+            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
+            call random_number(rval1)
+            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1, 0.0e0)
+          else
+            call random_number(rval1); call random_number(rval2)
+            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, (rval2 * 2.0e0 - 1.0e0) * 0.5e0)
+            bp_orig(k) = (0.0e0, 0.0e0)
+          end if
+          k = k + 1
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = j, n
+          if (i == j) then
+            call random_number(rval1)
+            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
+            call random_number(rval1)
+            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1, 0.0e0)
+          else
+            call random_number(rval1); call random_number(rval2)
+            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, (rval2 * 2.0e0 - 1.0e0) * 0.5e0)
+            bp_orig(k) = (0.0e0, 0.0e0)
+          end if
+          k = k + 1
+        end do
+        call make_well_separated_packed_cp(ap_orig, n, uplo)
+      end do
+    end if
+
+    ap = ap_orig
+    bp = bp_orig
+    work = (0.0e0, 0.0e0)
+    rwork = 0.0e0
+    call chpgvx(itype, jobz, range, uplo, n, ap, bp, vl, vu, il, iu, abstol, m_ref, w_ref, z_orig, ldz, &
+                work, rwork, iwork, ifail, info)
+    if (info /= 0) then
+      write (*, *) 'SKIP UPLO=', uplo, ': CHPGVX primal INFO=', info
+    else if (m_ref /= n) then
+      write (*, *) 'SKIP UPLO=', uplo, ': primal m /= n', m_ref, n
+    else if (has_tiny_eigengap_real_sp(w_ref, m_ref)) then
+      write (*, *) 'SKIP UPLO=', uplo, ': tiny eigenvalue gap'
+    else
+
+    zd = (0.0e0, 0.0e0)
+
+    ! Legacy drew wd before building directions; consume RNG so packed tangents match.
+    do i = 1, n
+      call random_number(rval1)
+    end do
+
+    ap_dir_full = (0.0e0, 0.0e0)
+    bp_dir_full = (0.0e0, 0.0e0)
+    do idir = 1, ndir
+      k = 1
+      if (uplo == 'U') then
+        do j = 1, n
+          do i = 1, j
+            if (i == j) then
+              call random_number(rval1)
+              ap_dir_full(idir, k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+              call random_number(rval1)
+              bp_dir_full(idir, k) = dcmplx(0.01e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+            else
+              call random_number(rval1); call random_number(rval2)
+              ap_dir_full(idir, k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.1e0 * (rval2 * 2.0e0 - 1.0e0))
+              bp_dir_full(idir, k) = (0.0e0, 0.0e0)
+            end if
+            k = k + 1
+          end do
+        end do
+      else
+        do j = 1, n
+          do i = j, n
+            if (i == j) then
+              call random_number(rval1)
+              ap_dir_full(idir, k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+              call random_number(rval1)
+              bp_dir_full(idir, k) = dcmplx(0.01e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+            else
+              call random_number(rval1); call random_number(rval2)
+              ap_dir_full(idir, k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.1e0 * (rval2 * 2.0e0 - 1.0e0))
+              bp_dir_full(idir, k) = (0.0e0, 0.0e0)
+            end if
+            k = k + 1
+          end do
+        end do
+      end if
+    end do
+
+    do i = 1, n
+      call random_number(wd(i))
+    end do
+
+    max_rel_err = 0.0e0
+    n_checked = 0
+    do it = 1, n_trials
+      if (it == 1) then
+        do i = 1, n
+          wd(i) = wd(i) * 2.0e0 - 1.0e0
+        end do
+      else
+        do i = 1, n
+          call random_number(rval1)
+          wd(i) = rval1 * 2.0e0 - 1.0e0
+        end do
+      end if
+
+      ap = ap_orig
+      bp = bp_orig
+      workd = (0.0e0, 0.0e0)
+      rworkd = 0.0e0
+      do idir = 1, ndir
+        wd_mv(idir, :) = wd
+        zd_mv(idir, :, :) = zd
+      end do
+      call chpgvx_bv(itype, jobz, range, uplo, n, ap, apbar, bp, bpbar, vl, vu, il, iu, abstol, m_adj, w_b, wd_mv, z_b, zd_mv, ldz, &
+                    work, workd, lwork, rwork, rworkd, iwork, ifail, info, ndir)
+      if (info /= 0) cycle
+      if (m_adj /= n) cycle
+
+      do idir = 1, ndir
+        vjp_ad = 0.0e0
+        do k = 1, np
+          vjp_ad = vjp_ad + real(conjg(ap_dir_full(idir, k)) * apbar(idir, k)) &
+               & + real(conjg(bp_dir_full(idir, k)) * bpbar(idir, k))
+        end do
+
+        ap_plus = ap_orig + h * ap_dir_full(idir, :)
+        ap_minus = ap_orig - h * ap_dir_full(idir, :)
+        bp_plus = bp_orig + h * bp_dir_full(idir, :)
+        bp_minus = bp_orig - h * bp_dir_full(idir, :)
+
+        min_diag = 1.0e30
+        k = 1
+        if (uplo == 'U') then
+          do j = 1, n
+            do i = 1, j
+              if (i == j) min_diag = min(min_diag, real(bp_plus(k)))
+              k = k + 1
+            end do
+          end do
+        else
+          do j = 1, n
+            do i = j, n
+              if (i == j) min_diag = min(min_diag, real(bp_plus(k)))
+              k = k + 1
+            end do
+          end do
+        end if
+        if (min_diag <= 1.0e-8) cycle
+
+        call chpgvx(itype, jobz, range, uplo, n, ap_plus, bp_plus, vl, vu, il, iu, abstol, m_plus, w_plus, z_plus, ldz, &
+                    work, rwork, iwork, ifail, info)
+        if (info /= 0 .or. m_plus /= n) cycle
+        call chpgvx(itype, jobz, range, uplo, n, ap_minus, bp_minus, vl, vu, il, iu, abstol, m_minus, w_minus, z_minus, ldz, &
+                    work, rwork, iwork, ifail, info)
+        if (info /= 0 .or. m_minus /= n) cycle
+
+        b_den = dense_herm_from_packed(uplo, bp_orig)
+        call align_eigpairs_dp(n, ldz, z_orig, w_plus, z_plus, b_den)
+        call align_eigpairs_dp(n, ldz, z_orig, w_minus, z_minus, b_den)
+
+        vjp_fd = 0.0e0
+        do i = 1, n
+          dw = (w_plus(i) - w_minus(i)) / (2.0e0 * h)
+          vjp_fd = vjp_fd + wd(i) * dw
+        end do
+
+        if (vjp_ad /= vjp_ad .or. vjp_fd /= vjp_fd) cycle
+
+        abs_error = abs(vjp_fd - vjp_ad)
+        abs_reference = max(abs(vjp_ad), abs(vjp_fd), 0.01e0)
+        rel_err = abs_error / abs_reference
+        if (rel_err /= rel_err) cycle
+        max_rel_err = max(max_rel_err, rel_err)
+        write (*, *) '  UPLO=', uplo, ' it=', it, ' idir=', idir, ' rel_err=', rel_err
+        n_checked = n_checked + 1
+      end do
+    end do
+
+    write (*, *) 'UPLO=', uplo, ' max relative error =', max_rel_err, ' n_checked=', n_checked
+    if (n_checked == 0) then
+      write (*, *) 'SKIP UPLO=', uplo, ': no successful FD checks'
+    else if (max_rel_err > fail_tol) then
+      write (*, *) 'FAIL UPLO=', uplo, ': VJP vs FD mismatch'
+    else
+      uplo_pass = .true.
+      write (*, *) 'PASS UPLO=', uplo
+    end if
+    write (*, *) ''
+
+    end if
+
+    if (.not. uplo_pass) suite_all = .false.
+  end do
+
+  if (suite_all) then
+    write (*, *) 'PASS (CHPGVX reverse_vector, all UPLO)'
+  else
+    write (*, *) 'SUITE_NOT_OK (CHPGVX reverse_vector)'
+    stop 1
+  end if
+
+contains
+
+  function dense_herm_from_packed(uplo_in, bp_in) result(bd)
+    character, intent(in) :: uplo_in
+    complex, intent(in) :: bp_in(np)
+    complex :: bd(n, n)
+    integer :: ii, jj, kk
+
+    bd = (0.0e0, 0.0e0)
+    kk = 1
+    if (uplo_in == 'U') then
+      do jj = 1, n
+        do ii = 1, jj
+          bd(ii, jj) = bp_in(kk)
+          bd(jj, ii) = conjg(bp_in(kk))
+          kk = kk + 1
+        end do
+      end do
+    else
+      do jj = 1, n
+        do ii = jj, n
+          bd(ii, jj) = bp_in(kk)
+          bd(jj, ii) = conjg(bp_in(kk))
+          kk = kk + 1
+        end do
+      end do
+    end if
+  end function dense_herm_from_packed
+
+  subroutine align_eigpairs_dp(m_in, ldz_in, z_ref, wv, zt, bden)
+    integer, intent(in) :: m_in, ldz_in
+    complex, intent(in) :: z_ref(ldz_in, m_in), bden(n, n)
+    real, intent(inout) :: wv(m_in)
+    complex, intent(inout) :: zt(ldz_in, m_in)
+    integer :: best_perm(m_in), perm(m_in), kk
+    logical :: used(m_in)
+    real :: best_score, wtmp(m_in)
+    complex :: ztmp(ldz_in, m_in)
+
+    best_score = -1.0e30
+    used = .false.
+    call perm_search_dp(1, m_in, ldz_in, z_ref, zt, bden, used, perm, best_perm, best_score, 0.0e0)
+    do kk = 1, m_in
+      wtmp(kk) = wv(best_perm(kk))
+      ztmp(:, kk) = zt(:, best_perm(kk))
+    end do
+    wv = wtmp
+    zt = ztmp
+  end subroutine align_eigpairs_dp
+
+  recursive subroutine perm_search_dp(depth, m_in, ldz_in, z_ref, z_tgt, bden, used, perm, best_perm, best_score, cur_score)
+    integer, intent(in) :: depth, m_in, ldz_in
+    complex, intent(in) :: z_ref(ldz_in, m_in), z_tgt(ldz_in, m_in), bden(n, n)
+    logical, intent(inout) :: used(m_in)
+    integer, intent(inout) :: perm(m_in), best_perm(m_in)
+    real, intent(inout) :: best_score
+    real, intent(in) :: cur_score
+    integer :: jj, k1, k2
+    complex :: ov, tmpv
+    real :: sco
+
+    if (depth > m_in) then
+      if (cur_score > best_score) then
+        best_score = cur_score
+        best_perm = perm
+      end if
+      return
+    end if
+
+    do jj = 1, m_in
+      if (used(jj)) cycle
+      ov = (0.0e0, 0.0e0)
+      do k1 = 1, n
+        tmpv = (0.0e0, 0.0e0)
+        do k2 = 1, n
+          tmpv = tmpv + bden(k1, k2) * z_tgt(k2, jj)
+        end do
+        ov = ov + conjg(z_ref(k1, depth)) * tmpv
+      end do
+      sco = abs(ov)
+      used(jj) = .true.
+      perm(depth) = jj
+      call perm_search_dp(depth + 1, m_in, ldz_in, z_ref, z_tgt, bden, used, perm, best_perm, best_score, cur_score + sco)
+      used(jj) = .false.
+    end do
+  end subroutine perm_search_dp
+end program test_chpgvx_bv

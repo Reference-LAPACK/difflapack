@@ -139,21 +139,29 @@ program test_dsyevx_dv
           if (uplo == 'L') then
             do j = 1, n
               do i = j, n
-                a_plus(i, j) = a_plus(i, j) + 1.0d-6 * ad_dir(idir, i, j)
+                a_plus(i, j) = a_plus(i, j) + 1.0d-5 * ad_dir(idir, i, j)
               end do
             end do
           else
             do j = 1, n
               do i = 1, j
-                a_plus(i, j) = a_plus(i, j) + 1.0d-6 * ad_dir(idir, i, j)
+                a_plus(i, j) = a_plus(i, j) + 1.0d-5 * ad_dir(idir, i, j)
               end do
             end do
           end if
-          do j = 1, n
-            do i = j + 1, n
-              a_plus(j, i) = a_plus(i, j)
+          if (uplo == 'L') then
+            do j = 1, n
+              do i = j + 1, n
+                a_plus(j, i) = a_plus(i, j)
+              end do
             end do
-          end do
+          else
+            do j = 1, n
+              do i = j + 1, n
+                a_plus(i, j) = a_plus(j, i)
+              end do
+            end do
+          end if
           call dsyevx(jobz, range, uplo, n, a_plus, lda, vl, vu, il, iu, abstol, m_fd, w_fwd, z_fwd, ldz, &
                work_fd, lwork, iwork_fd, ifail_fd, info_fd)
           if (info_fd /= 0 .or. m_fd < n) then
@@ -165,21 +173,29 @@ program test_dsyevx_dv
           if (uplo == 'L') then
             do j = 1, n
               do i = j, n
-                a_minus(i, j) = a_minus(i, j) - 1.0d-6 * ad_dir(idir, i, j)
+                a_minus(i, j) = a_minus(i, j) - 1.0d-5 * ad_dir(idir, i, j)
               end do
             end do
           else
             do j = 1, n
               do i = 1, j
-                a_minus(i, j) = a_minus(i, j) - 1.0d-6 * ad_dir(idir, i, j)
+                a_minus(i, j) = a_minus(i, j) - 1.0d-5 * ad_dir(idir, i, j)
               end do
             end do
           end if
-          do j = 1, n
-            do i = j + 1, n
-              a_minus(j, i) = a_minus(i, j)
+          if (uplo == 'L') then
+            do j = 1, n
+              do i = j + 1, n
+                a_minus(j, i) = a_minus(i, j)
+              end do
             end do
-          end do
+          else
+            do j = 1, n
+              do i = j + 1, n
+                a_minus(i, j) = a_minus(j, i)
+              end do
+            end do
+          end if
           call dsyevx(jobz, range, uplo, n, a_minus, lda, vl, vu, il, iu, abstol, m_fd, w_bwd, z_bwd, ldz, &
                work_fd, lwork, iwork_fd, ifail_fd, info_fd)
           if (info_fd /= 0 .or. m_fd < n) then
@@ -201,21 +217,21 @@ program test_dsyevx_dv
           end do
 
           do i = 1, n
-            central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0d-6)
+            central_diff = (w_fwd(i) - w_bwd(i)) / (2.0 * 1.0d-5)
             ad_result = wd(idir, i)
             rel_err = abs(central_diff - ad_result) / max(1.0d0, abs(central_diff), abs(ad_result))
             max_err_w = max(max_err_w, rel_err)
-            if (rel_err > 100.0d0) has_large_errors = .true.
+            if (rel_err > 1.0d-1) has_large_errors = .true.
           end do
 
           do j = 1, n
             do i = 1, n
-              central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0d-6)
+              central_diff = (z_fwd(i,j) - z_bwd(i,j)) / (2.0 * 1.0d-5)
               ad_result = zd(idir, i, j)
               if (abs(ad_result) < 1.0e-8) cycle
               rel_err = abs(central_diff - ad_result) / max(1.0d0, abs(central_diff), abs(ad_result))
               max_err_z = max(max_err_z, rel_err)
-              if (rel_err > 5.0d0) has_large_errors = .true.
+              if (rel_err > 1.0d-1) has_large_errors = .true.
             end do
           end do
 

@@ -33,7 +33,7 @@ program test_chpevx_b
   real :: rwork(7*n), rworkd(7*n)
   integer :: iwork(5*n), ifail(n)
 
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd
   real :: dw, dz_val, rel_err
   real :: abs_error, abs_reference

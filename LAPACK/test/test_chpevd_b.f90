@@ -26,7 +26,7 @@ program test_chpevd_b
   complex :: dz
 
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
 
   lwork = 10 * (1 + 6*n + 2*n**2)
   lrwork = 10 * (1 + 5*n + 2*n**2)

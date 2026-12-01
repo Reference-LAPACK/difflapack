@@ -38,7 +38,7 @@ program test_chbgv_b
   real :: abs_error, abs_reference, rel_err
 
   jobz = 'V'
-  h = 1.0e-4
+  h = 1.0e-3
 
   ka = kd
   kb = kd

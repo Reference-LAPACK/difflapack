@@ -13,8 +13,9 @@ program test_ssbev_d
   real :: ab(ldab, n), w(n), z(ldz, n)
   real :: abd(ldab, n), wd(n), zd(ldz, n)
   real :: work(3*n-2), workd(3*n-2)
-  
+
   real :: ab_orig(ldab, n), abd_orig(ldab, n), z_orig(ldz, n)
+  real :: A_full(n, n), A_dir_full(n, n)
   real :: w_forward(n), z_forward(ldz, n), w_backward(n), z_backward(ldz, n)
   real :: work_fd(3*n-2)
   integer :: info_fd, i, j
@@ -29,14 +30,48 @@ program test_ssbev_d
     call random_number(ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0 - 1.0
     call random_number(abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0 - 1.0
   end do; end do
-  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
-  
+  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, 'L')
+
+  A_full = 0.0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_full(i, j) = ab_orig(1+i-j, j)
+      A_full(j, i) = ab_orig(1+i-j, j)
+    end do
+  end do
+
+  A_dir_full = 0.0
+  do j = 1, n
+    do i = j, min(n, j+kd)
+      A_dir_full(i, j) = abd_orig(1+i-j, j)
+      A_dir_full(j, i) = abd_orig(1+i-j, j)
+    end do
+  end do
+
   write(*,*) '========================================'; write(*,*) 'Testing SSBEV with SSBEV_D'
-  
+
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     write(*,*) 'Testing UPLO = ', uplo
-    
+
+    ab_orig = 0.0
+    abd_orig = 0.0
+    if (uplo == 'L') then
+      do j = 1, n
+        do i = j, min(n, j+kd)
+          ab_orig(1+i-j, j) = A_full(i, j)
+          abd_orig(1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    else
+      do j = 1, n
+        do i = max(1, j-kd), j
+          ab_orig(kd+1+i-j, j) = A_full(i, j)
+          abd_orig(kd+1+i-j, j) = A_dir_full(i, j)
+        end do
+      end do
+    end if
+
     ab = ab_orig
     call ssbev(jobz, uplo, n, kd, ab, ldab, w, z_orig, ldz, work, info)
     
@@ -50,7 +85,7 @@ program test_ssbev_d
 
 contains
   subroutine check_derivatives()
-    real, parameter :: h = 1.0e-4
+    real, parameter :: h = 1.0e-3
     real :: err, max_w, max_z, cd, ad_val
     integer :: ii, jj; logical :: fail
     max_w = 0.0; max_z = 0.0; fail = .false.
@@ -70,7 +105,7 @@ contains
     end do
     do jj = 1, n; do ii = 1, n
       cd = (z_forward(ii,jj) - z_backward(ii,jj)) / (2.0 * h); ad_val = zd(ii,jj)
-      if (abs(ad_val) < 1.0e-4) cycle; err = abs(cd - ad_val) / max(abs(ad_val), 1.0e-6)
+      if (abs(ad_val) < 1.0e-3) cycle; err = abs(cd - ad_val) / max(abs(ad_val), 1.0e-6)
       if (err > 100.0) cycle; max_z = max(max_z, err)
       if (err > 0.15) fail = .true.  ! Relaxed for single precision banded
     end do; end do

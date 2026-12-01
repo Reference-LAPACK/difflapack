@@ -20,7 +20,7 @@ SUBROUTINE DGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
   INTEGER :: i, j, idir, k, lwopt, info_sv
   DOUBLE PRECISION :: den, eps_sep, smax2
   DOUBLE PRECISION, ALLOCATABLE :: acopy(:, :), v(:, :), tmp_kn(:, :), g(:, :), omegau(:, :), omegav(:, :)
-  DOUBLE PRECISION, ALLOCATABLE :: ad_dir(:, :)
+  DOUBLE PRECISION, ALLOCATABLE :: ad_dir(:, :), du_tmp(:, :), dvt_tmp(:, :)
   LOGICAL :: lsame
   EXTERNAL :: DGESDD, DGEMM, DLACPY, LSAME
 
@@ -75,7 +75,7 @@ SUBROUTINE DGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
     RETURN
   END IF
 
-  ALLOCATE(v(n, k), tmp_kn(k, n), g(k, k), omegau(k, k), omegav(k, k))
+  ALLOCATE(v(n, k), tmp_kn(k, n), g(k, k), omegau(k, k), omegav(k, k), du_tmp(m, k), dvt_tmp(k, n))
   DO j = 1, k
     DO i = 1, n
       v(i, j) = vt(j, i)
@@ -124,10 +124,20 @@ SUBROUTINE DGESDD_DV(jobz, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu, vt, dv
       END DO
     END DO
 
-    CALL DGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du(idir, 1, 1), ldu)
-    CALL DGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt(idir, 1, 1), ldvt)
+    CALL DGEMM('N', 'N', m, k, k, 1.0_wp, u, ldu, omegau, k, 0.0_wp, du_tmp, m)
+    DO j = 1, k
+      DO i = 1, m
+        du(idir, i, j) = du_tmp(i, j)
+      END DO
+    END DO
+    CALL DGEMM('N', 'N', k, n, k, -1.0_wp, omegav, k, vt, ldvt, 0.0_wp, dvt_tmp, k)
+    DO j = 1, n
+      DO i = 1, k
+        dvt(idir, i, j) = dvt_tmp(i, j)
+      END DO
+    END DO
   END DO
 
-  DEALLOCATE(v, tmp_kn, g, omegau, omegav)
+  DEALLOCATE(v, tmp_kn, g, omegau, omegav, du_tmp, dvt_tmp)
 
 END SUBROUTINE DGESDD_DV

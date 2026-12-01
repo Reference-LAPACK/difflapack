@@ -13,7 +13,7 @@
 !    where F(i,j) = 1/(λ_j - λ_i) for i≠j, 0 for i=j
 !
 !  =====================================================================
-!  OPTIMIZATION: Uses DGBMV for banded matrix-vector multiply.
+!  OPTIMIZATION: Uses SGBMV for banded matrix-vector multiply.
 !  Storage Benefits:
 !    - Original approach: O(N²) for full dense dA matrix
 !    - Optimized approach: O(3N) = O(N) for banded dA
@@ -50,7 +50,7 @@ SUBROUTINE SSTEMR_D(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, m, w, wd, z, z
   REAL, DIMENSION(:,:), ALLOCATABLE :: AB, Temp, Fmat, VtTdV, FVtTdV
 
   ! External
-  EXTERNAL :: SSTEMR, DGEMM, DGBMV, SHADAMARD
+  EXTERNAL :: SSTEMR, SGEMM, SGBMV, SHADAMARD
 
   compute_z = LSAME(jobz, 'V')
 
@@ -87,7 +87,7 @@ SUBROUTINE SSTEMR_D(jobz, range, n, d, dd, e, ed, vl, vu, il, iu, m, w, wd, z, z
   END DO
 
   IF (compute_z) THEN
-    ! Compute Temp = dA * V using DGBMV (banded matrix-vector multiply)
+    ! Compute Temp = dA * V using SGBMV (banded matrix-vector multiply)
     ! Only compute for M columns (selected eigenvalues)
     ALLOCATE(Temp(N, M))
     DO j = 1, M

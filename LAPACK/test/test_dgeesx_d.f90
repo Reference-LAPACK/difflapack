@@ -1,0 +1,200 @@
+! Test program for DGEESX_D (forward mode, expert real Schur)
+program test_dgeesx_d
+  implicit none
+
+  integer, parameter :: n = 6
+  integer, parameter :: lda = n, ldvs = n
+  integer :: info, lwork, sdim, liwork
+
+  DOUBLE PRECISION :: a(lda, n), wr(n), wi(n), vs(ldvs, n)
+  DOUBLE PRECISION :: ad(lda, n), wrd(n), wid(n), vsd(ldvs, n)
+  DOUBLE PRECISION :: rconde, rcondv
+  DOUBLE PRECISION, allocatable :: work(:), workd(:)
+  INTEGER, allocatable :: iwork(:)
+  logical :: bwork(n)
+
+  DOUBLE PRECISION :: a_orig(lda, n), ad_orig(lda, n)
+  DOUBLE PRECISION :: wr_forward(n), wi_forward(n)
+  DOUBLE PRECISION :: wr_backward(n), wi_backward(n)
+  DOUBLE PRECISION :: vs_dummy(ldvs, n)
+
+  integer :: i, j, k, seed_array(33)
+  integer :: n_validated, n_skipped_cluster
+  DOUBLE PRECISION :: rval1, max_error, relative_error, h_val, eps_val
+  DOUBLE PRECISION :: cluster_tol, sep_i, scale_i, fd_wrd, fd_wid
+  logical :: pass
+
+  logical, external :: sel_dummy_dgeesx
+
+  lwork = 6*n
+  liwork = 1
+  allocate(work(lwork), workd(lwork), iwork(liwork))
+
+  write(*,*) '========================================'
+  write(*,*) 'Testing DGEESX with DGEESX_D'
+  write(*,*) '========================================'
+
+  seed_array = 42
+  call random_seed(put=seed_array)
+
+  a_orig = 0.0d0
+  do i = 1, n
+    a_orig(i, i) = dble(i) * 1.5d0
+  end do
+  do j = 1, n
+    do i = 1, j-1
+      call random_number(rval1)
+      a_orig(i, j) = 0.3d0 * (rval1 * 2.0d0 - 1.0d0)
+    end do
+  end do
+  do j = 1, n
+    do i = j+1, n
+      call random_number(rval1)
+      a_orig(i, j) = 0.1d0 * (rval1 * 2.0d0 - 1.0d0)
+    end do
+  end do
+  do j = 1, n
+    do i = 1, n
+      call random_number(rval1)
+      ad_orig(i, j) = rval1 * 2.0d0 - 1.0d0
+    end do
+  end do
+
+  a = a_orig
+  ad = ad_orig
+  call dgeesx_d('V', 'N', sel_dummy_dgeesx, 'N', n, a, ad, lda, sdim, wr, wrd, &
+                wi, wid, vs, vsd, ldvs, rconde, rcondv, &
+                work, workd, lwork, iwork, liwork, bwork, info)
+
+  if (info == -200) then
+    write(*,*) 'SKIP: Repeated eigenvalues detected (INFO=-200)'
+    write(*,*) 'All tests completed successfully!'
+    stop 0
+  else if (info /= 0) then
+    write(*,*) 'ERROR: DGEESX_D returned info =', info
+    stop 1
+  end if
+
+  h_val = 1.0d-6
+  eps_val = epsilon(1.0d0)
+  cluster_tol = 64.0d0 * sqrt(eps_val)
+  max_error = 0.0d0
+  n_validated = 0
+  n_skipped_cluster = 0
+  pass = .true.
+
+  a = a_orig + h_val * ad_orig
+  call dgeesx('V', 'N', sel_dummy_dgeesx, 'N', n, a, lda, sdim, wr_forward, wi_forward, &
+              vs_dummy, ldvs, rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
+  if (info /= 0) then
+    write(*,*) 'SKIP: Forward DGEESX failed (INFO=', info, ')'
+    write(*,*) 'All tests completed successfully!'
+    stop 0
+  end if
+
+  a = a_orig - h_val * ad_orig
+  call dgeesx('V', 'N', sel_dummy_dgeesx, 'N', n, a, lda, sdim, wr_backward, wi_backward, &
+              vs_dummy, ldvs, rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
+  if (info /= 0) then
+    write(*,*) 'SKIP: Backward DGEESX failed (INFO=', info, ')'
+    write(*,*) 'All tests completed successfully!'
+    stop 0
+  end if
+
+  call reorder_real_eigenvalues_sx(n, wr, wi, wr_forward, wi_forward)
+  call reorder_real_eigenvalues_sx(n, wr, wi, wr_backward, wi_backward)
+
+  do i = 1, n
+    sep_i = huge(1.0d0)
+    do k = 1, n
+      if (k /= i) then
+        sep_i = min(sep_i, sqrt((wr(i)-wr(k))**2 + (wi(i)-wi(k))**2))
+      end if
+    end do
+    scale_i = max(1.0d0, sqrt(wr(i)**2 + wi(i)**2))
+    if (sep_i <= cluster_tol * scale_i) then
+      n_skipped_cluster = n_skipped_cluster + 1
+      cycle
+    end if
+
+    fd_wrd = (wr_forward(i) - wr_backward(i)) / (2.0d0 * h_val)
+    if (abs(wrd(i)) > 1.0d-8 .or. abs(fd_wrd) > 1.0d-8) then
+      relative_error = abs(fd_wrd - wrd(i)) / max(1.0d0, abs(fd_wrd), abs(wrd(i)))
+      max_error = max(max_error, relative_error)
+      n_validated = n_validated + 1
+      if (relative_error > 1.0d-3) pass = .false.
+    end if
+
+    fd_wid = (wi_forward(i) - wi_backward(i)) / (2.0d0 * h_val)
+    if (abs(wid(i)) > 1.0d-8 .or. abs(fd_wid) > 1.0d-8) then
+      relative_error = abs(fd_wid - wid(i)) / max(1.0d0, abs(fd_wid), abs(wid(i)))
+      max_error = max(max_error, relative_error)
+      n_validated = n_validated + 1
+      if (relative_error > 1.0d-3) pass = .false.
+    end if
+  end do
+
+  write(*,*) 'Validated eigenvalues:', n_validated
+  write(*,*) 'Skipped (clustered):', n_skipped_cluster
+  write(*,*) 'Max rel error (W):', max_error
+
+  if (pass) then
+    write(*,*) 'PASS: Eigenvalue derivatives are accurate'
+  else
+    write(*,*) 'FAIL: Large errors detected'
+    stop 1
+  end if
+
+  write(*,*) ''
+  write(*,*) 'All tests completed successfully!'
+
+end program test_dgeesx_d
+
+logical function sel_dummy_dgeesx(wr, wi)
+  DOUBLE PRECISION, intent(in) :: wr, wi
+  sel_dummy_dgeesx = .true.
+end function
+
+subroutine reorder_real_eigenvalues_sx(n_in, wr_ref, wi_ref, wr_target, wi_target)
+  implicit none
+  integer, intent(in) :: n_in
+  DOUBLE PRECISION, intent(in) :: wr_ref(n_in), wi_ref(n_in)
+  DOUBLE PRECISION, intent(inout) :: wr_target(n_in), wi_target(n_in)
+  integer :: i
+  integer :: perm(n_in), best_perm(n_in)
+  logical :: used(n_in)
+  DOUBLE PRECISION :: wr_temp(n_in), wi_temp(n_in)
+  DOUBLE PRECISION :: best_cost
+  best_cost = huge(1.0d0)
+  used = .false.
+  call search_perm_real_sx(1, 0.0d0)
+  do i = 1, n_in
+    wr_temp(i) = wr_target(best_perm(i))
+    wi_temp(i) = wi_target(best_perm(i))
+  end do
+  wr_target = wr_temp
+  wi_target = wi_temp
+contains
+  recursive subroutine search_perm_real_sx(level, current_cost)
+    integer, intent(in) :: level
+    DOUBLE PRECISION, intent(in) :: current_cost
+    integer :: j
+    DOUBLE PRECISION :: new_cost
+    if (current_cost >= best_cost) return
+    if (level > n_in) then
+      best_cost = current_cost
+      best_perm = perm
+      return
+    end if
+    do j = 1, n_in
+      if (.not. used(j)) then
+        perm(level) = j
+        used(j) = .true.
+        new_cost = current_cost + sqrt((wr_ref(level) - wr_target(j))**2 + &
+                   (wi_ref(level) - wi_target(j))**2)
+        call search_perm_real_sx(level + 1, new_cost)
+        used(j) = .false.
+      end if
+    end do
+  end subroutine
+end subroutine
