@@ -14,6 +14,7 @@ program test_zheev_dv
   double precision :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
   double precision :: gapl, gapr, mingap
   complex*16 :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n)
+  complex*16 :: z_save(lda, n)
   complex*16 :: vec(n), y(n), q
   double precision :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   double precision :: rwork(3*n-2), rworkd(ndir, 3*n-2), rwork_fd(3*n-2)
@@ -75,6 +76,7 @@ program test_zheev_dv
       write(*,*) 'FAIL: ZHEEV_DV info =', info
       stop 1
     end if
+    z_save = a
 
     validated_primary = 0
     skipped_primary = 0
@@ -99,7 +101,7 @@ program test_zheev_dv
       end if
       mingap = min(gapl, gapr)
 
-      vec = a(:, i)
+      vec = z_save(:, i)
       denom = dble(dot_product(dconjg(vec), vec))
       if (denom <= tiny_denom) then
         skipped_primary = skipped_primary + 1

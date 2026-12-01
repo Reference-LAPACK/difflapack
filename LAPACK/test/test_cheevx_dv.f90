@@ -10,7 +10,7 @@ program test_cheevx_dv
   integer :: jobz_idx, range_idx, uplo_idx
   real :: vl, vu, abstol
   integer :: il, iu
-  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n)
+  complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n)
   real :: w_ref(n), w(n), wd(ndir, n), w_plus(n), w_minus(n)
   complex :: z_ref(ldz, n), z(ldz, n), zd(ndir, ldz, n), vec(n), y(n)
   integer :: map_plus(n), map_minus(n), ifail_fd(n)
@@ -75,6 +75,7 @@ program test_cheevx_dv
     end do
   end do
 
+  ad_orig = ad
   do jobz_idx = 1, 2
     jobz = jobz_values(jobz_idx)
     do range_idx = 1, 3
@@ -109,6 +110,7 @@ program test_cheevx_dv
         end if
 
         a = a0
+        ad = ad_orig
         call cheevx_dv(jobz, range, uplo, n, a, ad, lda, vl, vu, il, iu, abstol, m, w, wd, &
                        z, zd, ldz, work, workd, lwork, rwork, rworkd, iwork, ifail, info, ndir)
         if (jobz == 'N') then
@@ -159,7 +161,7 @@ program test_cheevx_dv
         cycle
       end if
 
-      y = matmul(ad(idir, :, :), vec)
+      y = matmul(ad_orig(idir, :, :), vec)
       q = dot_product(conjg(vec), y)
       dlam_formula = real(q) / denom
       rel_err = abs(dlam_formula - wd(idir, i)) / max(1.0e0, abs(dlam_formula), abs(wd(idir, i)))
@@ -167,14 +169,14 @@ program test_cheevx_dv
       max_err_primary = max(max_err_primary, rel_err)
       if (rel_err > tol_primary) failed_primary = failed_primary + 1
 
-      a = a0 + h * ad(idir, :, :)
+      a = a0 + h * ad_orig(idir, :, :)
       call cheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, mfd, w_plus, z, &
                   ldz, work, lwork, rwork, iwork, ifail_fd, info)
       if (info /= 0) then
         write(*,*) 'FAIL: CHEEVX +h info =', info
         stop 1
       end if
-      a = a0 - h * ad(idir, :, :)
+      a = a0 - h * ad_orig(idir, :, :)
       call cheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, mfd, w_minus, z, &
                   ldz, work, lwork, rwork, iwork, ifail_fd, info)
       if (info /= 0) then
