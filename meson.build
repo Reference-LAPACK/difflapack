@@ -5,7 +5,7 @@ project(
   license: 'BSD-3',
   meson_version: '>= 0.63.0',
   default_options: [
-    'buildtype=release',
+    'buildtype=debugoptimized',
     'libdir=lib',
     'default_library=static',
     'warning_level=0',
@@ -40,7 +40,7 @@ if liblapack_path == []
     liblapack = dependency(liblapack_name, required: false)
 endif
 if liblapack_path != [] or not liblapack.found()
-    liblapack = fc.find_library(liblapack_name, dirs : libblas_path, required: false)
+    liblapack = fc.find_library(liblapack_name, dirs : liblapack_path, required: false)
 endif
 
 # Match LAPACK/Makefile: gfortran free-form default is 132 columns; generated tests
