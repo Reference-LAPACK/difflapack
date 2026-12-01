@@ -30,7 +30,7 @@ program test_ssbgvx_dv
   abstol = 0.0e0
   lwork = 10 * n * n
   liwork = 10 * n * n
-  h_val = 1.0e-4
+  h_val = 1.0e-2
 
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork), iworkd(ndir, liwork))
 

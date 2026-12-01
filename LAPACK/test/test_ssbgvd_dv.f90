@@ -20,7 +20,7 @@ program test_ssbgvd_dv
   itype = 1
   lwork = 10 * (1 + 6*n + 2*n**2)
   liwork = 10 * max(3 + 5*n, 1)
-  h_val = 1.0e-4
+  h_val = 1.0e-2
 
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork), iworkd(ndir, liwork), iwork_fd(liwork))
 

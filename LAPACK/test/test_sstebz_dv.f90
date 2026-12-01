@@ -58,16 +58,16 @@ program test_sstebz_dv
   do idir = 1, ndir
     has_large_errors = .false.
     max_err_w = 0.0e0
-    d_fwd = d_orig + 1.0e-6 * dd_dir(idir, 1:n)
-    e_fwd = e_orig + 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_fwd = d_orig + 1.0e-3 * dd_dir(idir, 1:n)
+    e_fwd = e_orig + 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstebz(range, order, n, vl, vu, il, iu, abstol, d_fwd, e_fwd, m_fd, nsplit_fd, w_fwd, &
          iblock_fd, isplit_fd, work, iwork_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
       write(*,*) 'FAIL: Forward perturbation info = ', info_fd
       stop 1
     end if
-    d_bwd = d_orig - 1.0e-6 * dd_dir(idir, 1:n)
-    e_bwd = e_orig - 1.0e-6 * ed_dir(idir, 1:n-1)
+    d_bwd = d_orig - 1.0e-3 * dd_dir(idir, 1:n)
+    e_bwd = e_orig - 1.0e-3 * ed_dir(idir, 1:n-1)
     call sstebz(range, order, n, vl, vu, il, iu, abstol, d_bwd, e_bwd, m_fd, nsplit_fd, w_bwd, &
          iblock_fd, isplit_fd, work, iwork_fd, info_fd)
     if (info_fd /= 0 .or. m_fd < n) then
@@ -75,7 +75,7 @@ program test_sstebz_dv
       stop 1
     end if
     do i = 1, n
-      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0e0 * 1.0e-6)
+      central_diff = (w_fwd(i) - w_bwd(i)) / (2.0e0 * 1.0e-3)
       ad_result = wd(idir, i)
       if (abs(ad_result) < 1.0e-10) cycle
       rel_err = abs(central_diff - ad_result) / max(abs(ad_result), 1.0e-10)

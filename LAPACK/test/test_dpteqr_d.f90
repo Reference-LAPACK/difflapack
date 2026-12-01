@@ -10,13 +10,13 @@ program test_dpteqr_d
   
   double precision :: d(n), e(n-1), z(ldz, n)
   double precision :: dd(n), ed(n-1), zd(ldz, n)
-  double precision :: work(max(1,2*n-2)), workd(max(1,2*n-2))
+  double precision :: work(4*n), workd(4*n)
   
   double precision :: d_orig(n), e_orig(n-1), z_orig(ldz, n)
   double precision :: dd_orig(n), ed_orig(n-1)
   double precision :: d_forward(n), e_forward(n-1), z_forward(ldz, n)
   double precision :: d_backward(n), e_backward(n-1), z_backward(ldz, n)
-  double precision :: work_fd(max(1,2*n-2))
+  double precision :: work_fd(4*n)
   integer :: info_fd, i
   integer :: seed_array(33)
   

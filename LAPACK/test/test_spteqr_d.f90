@@ -10,13 +10,13 @@ program test_spteqr_d
 
   real :: d(n), e(n-1), z(ldz, n)
   real :: dd(n), ed(n-1), zd(ldz, n)
-  real :: work(max(1, 2*n-2)), workd(max(1, 2*n-2))
+  real :: work(4*n), workd(4*n)
 
   real :: d_orig(n), e_orig(n-1), z_orig(ldz, n)
   real :: dd_orig(n), ed_orig(n-1)
   real :: d_forward(n), e_forward(n-1), z_forward(ldz, n)
   real :: d_backward(n), e_backward(n-1), z_backward(ldz, n)
-  real :: work_fd(max(1, 2*n-2))
+  real :: work_fd(4*n)
   integer :: info_fd, i
   integer :: seed_array(33)
 
@@ -93,7 +93,6 @@ contains
       write(*,*) 'ERROR: Forward SPTEQR returned info = ', info_fd
       return
     end if
-
     d_backward = d_orig - h * dd_orig
     e_backward = e_orig - h * ed_orig
     z_backward = 0.0e0
@@ -105,15 +104,13 @@ contains
       write(*,*) 'ERROR: Backward SPTEQR returned info = ', info_fd
       return
     end if
-
-    call align_signs(n, z_orig, ldz, z_forward, ldz)
-    call align_signs(n, z_orig, ldz, z_backward, ldz)
+    call align_signs(n, z, ldz, z_forward, ldz)
+    call align_signs(n, z, ldz, z_backward, ldz)
 
     do ii = 1, n
       cd = (d_forward(ii) - d_backward(ii)) / (2.0e0 * h)
       ad = dd(ii)
       err = abs(cd - ad) / max(1.0e0, abs(cd), abs(ad))
-      if (err > 100.0e0) cycle
       max_w = max(max_w, err)
       if (err > 2.0e0) fail = .true.
     end do
@@ -123,7 +120,6 @@ contains
         ad = zd(ii, jj)
         if (abs(ad) < 1.0e-6) cycle
         err = abs(cd - ad) / max(1.0e0, abs(cd), abs(ad))
-        if (err > 100.0e0) cycle
         max_z = max(max_z, err)
         if (err > 2.0e0) fail = .true.
       end do
