@@ -1,4 +1,5 @@
 program test_dsygvd_b
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   external :: dsygvd, dsygvd_b
   interface
@@ -43,6 +44,7 @@ program test_dsygvd_b
       end do; end do
       do i=1,n; call dlarnv(1, iseed, 1, r); adir(i,i)=(r(1)*2d0-1d0)*0.15d0; call dlarnv(1, iseed, 1, r); bdir(i,i)=(r(1)*2d0-1d0)*0.05d0; end do
     end if
+    call make_well_separated_sym_dp(a0, lda, n, uplo)
     a=a0; b=b0; ad=0d0; bd=0d0; workd=0d0
     call dsygvd_b(itype,jobz,uplo,n,a,ad,lda,b,bd,ldb,w,wd,z,zd,ldz,work,workd,lwork,iwork,liwork,info); if(info/=0) then; write(*,*)'SKIP: LAPACK INFO=',info; stop 0; endif
     vjp_ad=0d0

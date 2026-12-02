@@ -1,5 +1,6 @@
 ! Test CHBGVX_DV: vector forward-mode generalized Hermitian banded expert
 program test_chbgvx_dv
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
   external :: chbgvx, chbgvx_dv
   interface
@@ -78,6 +79,7 @@ program test_chbgvx_dv
 
   write(*,*) 'Testing CHBGVX_DV'
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call chbgvx(jobz, range, uplo, n, kd, kd, ab, ldab, bb, ldbb, q, ldq, &
               0.0e0, 0.0e0, 1, n, abstol, m, w, z_orig, ldz, work, rwork_fd, iwork, ifail, info)

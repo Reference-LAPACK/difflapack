@@ -1,5 +1,6 @@
 ! Vector derivative validation for ZHEGVX_DV
 program test_zhegvx_dv
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
   external :: zhegvx, zhegvx_dv
   interface
@@ -79,6 +80,7 @@ program test_zhegvx_dv
     end do
   end do
   allocate(iwork_fd(5*n))
+  call make_well_separated_herm_zp(a, lda, n, uplo)
   a0 = a; b0 = b; ad0 = ad; bd0 = bd
   call zhegvx_dv(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, &
     abstol, m, w, wd, z, zd, ldz, work, workd, lwork, rwork, rworkd, lrwork, iwork, ifail, info, ndir)

@@ -1,6 +1,7 @@
 ! Test program for DSBGV vector forward mode (DSBGV_DV)
 ! Validates eigenvalue derivatives against central finite differences.
 program test_dsbgv_dv
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbgv, dsbgv_dv
   interface
@@ -57,6 +58,7 @@ program test_dsbgv_dv
     end do
   end do
 
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   write(*,'(1x,a)') '========================================'

@@ -1,5 +1,6 @@
 ! ZHBGV forward scalar test — same problem data and validation rules as test_zhbgv_vector (one tangent direction).
 program test_zhbgv_d
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgv, zhbgv_d
   interface
@@ -56,6 +57,7 @@ program test_zhbgv_d
       if (i == j) bbd(row,j) = dcmplx(dble(bbd(row,j)), 0.0d0)
     end do
   end do
+  call make_well_separated_banded_zp(ab, ldab, n, kd, uplo)
   ab0 = ab; abd0 = abd; bb0 = bb; bbd0 = bbd
   call zhbgv(jobz, uplo, n, kd, kd, ab0, ldab, bb0, ldbb, w_ref, z_ref, ldz, work, rwork, info)
   if (info /= 0) then

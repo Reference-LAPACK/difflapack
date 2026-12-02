@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for ZHEGV (itype=1), full spectrum.
 program test_zhegv_b
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
 
   external :: zhegv, zhegv_b, zlacpy
@@ -91,6 +92,7 @@ program test_zhegv_b
     a_orig = a
     b_orig = b
 
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     call zhegv(itype, jobz, uplo, n, a, lda, b, ldb, w_orig, work, lwork, rwork, info)

@@ -1,6 +1,7 @@
 ! Test program for DSPGVX using DSPGVX_D
 ! Packed generalized eigenvalue problem (expert driver)
 program test_dspgvx_d
+  use test_precheck_common, only: make_well_separated_packed_dp
   implicit none
   
   integer, parameter :: n = 10
@@ -72,6 +73,7 @@ program test_dspgvx_d
   end do
   
   ! Call derivative routine
+  call make_well_separated_packed_dp(ap_orig, n, 'L')
   ap = ap_orig
   bp = bp_orig
   apd = apd_orig

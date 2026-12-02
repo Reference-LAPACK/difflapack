@@ -1,4 +1,5 @@
 program test_chbgvd_dv
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
   external :: chbgvd, chbgvd_dv
   interface
@@ -81,6 +82,7 @@ program test_chbgvd_dv
     end do
   end do
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig; bb = bb_orig
   call chbgvd('V', 'L', n, kd, kd, ab, ldab, bb, ldbb, w_ref, z_ref, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)

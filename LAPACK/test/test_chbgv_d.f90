@@ -1,5 +1,6 @@
 ! CHBGV forward scalar — same problem data and validation as test_chbgv_vector (single tangent).
 program test_chbgv_d
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
   external :: chbgv, chbgv_d
   interface
@@ -57,6 +58,7 @@ program test_chbgv_d
       if (i == j) bbd(row,j) = cmplx(real(bbd(row,j)), 0.0e0)
     end do
   end do
+  call make_well_separated_banded_cp(ab, ldab, n, kd, uplo)
   ab0 = ab; abd0 = abd; bb0 = bb; bbd0 = bbd
   call chbgv(jobz, uplo, n, kd, kd, ab0, ldab, bb0, ldbb, w_ref, z_ref, ldz, work, rwork, info)
   if (info /= 0) then

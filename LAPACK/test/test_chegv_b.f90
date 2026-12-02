@@ -1,5 +1,6 @@
 ! Scalar reverse-mode test for CHEGV (itype=1), full spectrum.
 program test_chegv_b
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
 
   external :: chegv, chegv_b, clacpy
@@ -91,6 +92,7 @@ program test_chegv_b
     a_orig = a
     b_orig = b
 
+    call make_well_separated_herm_cp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     call chegv(itype, jobz, uplo, n, a, lda, b, ldb, w_orig, work, lwork, rwork, info)

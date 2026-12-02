@@ -1,5 +1,6 @@
 ! Test program for CHEGVX using CHEGVX_D
 program test_chegvx_d
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
   
   integer, parameter :: n = 4
@@ -99,6 +100,7 @@ program test_chegvx_d
     end do
   end do
   
+  call make_well_separated_herm_cp(a_orig, lda, n, 'L')
   a = a_orig
   b = b_orig
   ad = ad_orig

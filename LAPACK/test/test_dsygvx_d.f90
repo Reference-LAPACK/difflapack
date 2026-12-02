@@ -1,5 +1,6 @@
 ! Test program for DSYGVX using DSYGVX_D
 program test_dsygvx_d
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
 
   integer, parameter :: n = 4
@@ -73,6 +74,7 @@ program test_dsygvx_d
           call build_problem()
           call build_directions()
 
+          call make_well_separated_sym_dp(a_orig, lda, n, uplo)
           call pack_sym(uplo, a_orig, a)
           call pack_sym(uplo, b_orig, b)
           call pack_sym(uplo, ad_orig, ad)

@@ -1,4 +1,5 @@
 program test_zhbgv_dv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgv, zhbgv_dv
   interface
@@ -57,6 +58,7 @@ program test_zhbgv_dv
       end do
     end do
   end do
+  call make_well_separated_banded_zp(ab, ldab, n, kd, uplo)
   ab0 = ab; abd0 = abd; bb0 = bb; bbd0 = bbd
   call zhbgv(jobz, uplo, n, kd, kd, ab0, ldab, bb0, ldbb, w_ref, z_ref, ldz, work, rwork, info)
   if (info /= 0) stop 1

@@ -1,5 +1,6 @@
 ! Test program for CHEGV vector forward mode (CHEGV_DV)
 program test_chegv_dv
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
   external :: chegv, chegv_dv
   interface
@@ -129,6 +130,7 @@ program test_chegv_dv
     ad_dir = ad
     bd_dir = bd
 
+    call make_well_separated_herm_cp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     call chegv_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, work, workd, lwork, rwork, rworkd, info, ndir)

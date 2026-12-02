@@ -1,5 +1,6 @@
 ! Vector forward test for DSPGVD_DV: eigenvalue derivatives vs central FD.
 program test_dspgvd_dv
+  use test_precheck_common, only: make_well_separated_packed_dp
   implicit none
   external :: dspgvd, dspgvd_dv
   interface
@@ -36,6 +37,7 @@ program test_dspgvd_dv
   iseed = (/1996, 1733, 3405, 2131/)
   call init_packed_pair(ap_orig, bp_orig, apd, bpd, n, npack, ndir)
 
+  call make_well_separated_packed_dp(ap_orig, n, uplo)
   ap = ap_orig
   bp = bp_orig
   call dspgvd_dv(itype, jobz, uplo, n, ap, apd, bp, bpd, w, wd, z, zd, ldz, work, workd, lwork, iwork, liwork, info, ndir)

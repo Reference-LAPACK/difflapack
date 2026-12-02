@@ -1,6 +1,7 @@
 ! Test program for CHBGVD using CHBGVD_D
 ! Generalized Hermitian banded eigenvalue with divide-and-conquer.
 program test_chbgvd_d
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
 
   integer, parameter :: n = 4
@@ -90,6 +91,7 @@ program test_chbgvd_d
     end do
   end do
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig; bb = bb_orig; abd = abd_orig; bbd = bbd_orig
   call chbgvd_d(itype, 'V', 'L', n, kd, ab, abd, ldab, bb, bbd, ldbb, w, wd, &
                 work, workd, lwork, iwork, iworkd, liwork, info)

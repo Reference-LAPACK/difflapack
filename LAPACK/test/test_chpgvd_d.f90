@@ -1,5 +1,6 @@
 ! Test CHPGVD_D: forward-mode generalized Hermitian packed D&C
 program test_chpgvd_d
+  use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   external :: chpgvd, chpgvd_d
   interface
@@ -86,6 +87,7 @@ program test_chpgvd_d
 
   write(*,*) 'Testing CHPGVD_D'
 
+  call make_well_separated_packed_cp(ap_orig, n, uplo)
   ap = ap_orig; bp = bp_orig
   call chpgvd(itype, jobz, uplo, n, ap, bp, w, z_orig, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)

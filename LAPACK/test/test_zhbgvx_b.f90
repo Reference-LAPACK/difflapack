@@ -1,5 +1,6 @@
 ! Test ZHBGVX_B: reverse-mode generalized Hermitian banded expert
 program test_zhbgvx_b
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgvx, zhbgvx_b
   interface
@@ -86,6 +87,7 @@ program test_zhbgvx_b
 
   write(*,*) 'Testing ZHBGVX_B'
 
+  call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call zhbgvx(jobz, range, uplo, n, kd, kd, ab, ldab, bb, ldbb, q, ldq, &
               0.0d0, 0.0d0, 1, n, abstol, m, w, z_orig, ldz, work, rwork, iwork, ifail, info)

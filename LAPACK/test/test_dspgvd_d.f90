@@ -1,6 +1,7 @@
 ! Test program for DSPGVD using DSPGVD_D
 ! Packed generalized eigenvalue problem
 program test_dspgvd_d
+  use test_precheck_common, only: make_well_separated_packed_dp
   implicit none
   
   integer, parameter :: n = 4
@@ -67,6 +68,7 @@ program test_dspgvd_d
   end do
   
   ! Call derivative routine
+  call make_well_separated_packed_dp(ap_orig, n, 'L')
   ap = ap_orig
   bp = bp_orig
   apd = apd_orig

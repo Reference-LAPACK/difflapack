@@ -1,5 +1,6 @@
 ! Scalar reverse-vector VJP test for ZHEGVD_BV (itype=1), eigenvalue-only FD.
 program test_zhegvd_bv
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
 
   external :: zhegvd, zhegvd_bv, zlacpy
@@ -98,6 +99,7 @@ program test_zhegvd_bv
     a_orig = a
     b_orig = b
 
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
     a = a_orig; b = b_orig
     call zhegvd(itype, jobz, uplo, n, a, lda, b, ldb, w_ref, work, lwork, rwork, lrwork, iwork, liwork, info)
     if (info /= 0) then

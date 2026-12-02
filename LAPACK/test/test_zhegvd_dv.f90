@@ -1,5 +1,6 @@
 ! Test program for ZHEGVD vector forward mode (ZHEGVD_DV)
 program test_zhegvd_dv
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
   external :: zhegvd, zhegvd_dv
   interface
@@ -136,6 +137,7 @@ program test_zhegvd_dv
     ad_dir = ad
     bd_dir = bd
 
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     call zhegvd_dv(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &

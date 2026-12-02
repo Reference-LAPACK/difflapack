@@ -1,4 +1,5 @@
 program test_zhegvx_b
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
 
   external :: zhegvx, zhegvx_b
@@ -108,6 +109,7 @@ program test_zhegvx_b
     end do
     zd = (0.0, 0.0)
 
+    call make_well_separated_herm_zp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     work = (0.0, 0.0)

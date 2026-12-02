@@ -1,4 +1,5 @@
 program test_ssygvx_b
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygvx, ssygvx_b
   interface
@@ -43,6 +44,7 @@ program test_ssygvx_b
       end do; end do
       do i=1,n; call slarnv(1, iseed, 1, r); adir(i,i)=(r(1)*2.0-1.0)*0.15; call slarnv(1, iseed, 1, r); bdir(i,i)=(r(1)*2.0-1.0)*0.05; end do
     end if
+    call make_well_separated_sym_sp(a0, lda, n, uplo)
     a=a0; b=b0; ad=0.0; bd=0.0; workd=0.0
     call ssygvx_b(itype,jobz,range,uplo,n,a,ad,lda,b,bd,ldb,vl,vu,0,0,abstol,m,w,wd,z,zd,ldz,work,workd,lwork,iwork,ifail,info)
     if (info /= 0 .or. m /= n) then

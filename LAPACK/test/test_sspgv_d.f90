@@ -1,6 +1,7 @@
 ! Test program for SSPGV using SSPGV_D
 ! Packed generalized eigenvalue problem
 program test_sspgv_d
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   
   integer, parameter :: n = 4
@@ -60,6 +61,7 @@ program test_sspgv_d
   end do
   
   ! Call derivative routine
+  call make_well_separated_packed_sp(ap_orig, n, 'L')
   ap = ap_orig
   bp = bp_orig
   apd = apd_orig

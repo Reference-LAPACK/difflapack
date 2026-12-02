@@ -1,5 +1,6 @@
 ! Test program for DSBGVD using DSBGVD_D
 program test_dsbgvd_d
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   
   integer, parameter :: n = 4
@@ -71,6 +72,7 @@ program test_dsbgvd_d
     end do
   end do
   
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   abd = abd_orig

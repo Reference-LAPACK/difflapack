@@ -1,5 +1,6 @@
 ! Test CHBGVD_BV: vector reverse-mode generalized Hermitian banded D&C
 program test_chbgvd_bv
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
   external :: chbgvd, chbgvd_bv
   interface
@@ -80,6 +81,7 @@ program test_chbgvd_bv
     end do
   end do
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call chbgvd(jobz, uplo, n, kd, kd, ab, ldab, bb, ldbb, w, z_orig, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)

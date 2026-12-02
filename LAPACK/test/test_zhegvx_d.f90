@@ -1,5 +1,6 @@
 ! Test program for ZHEGVX using ZHEGVX_D
 program test_zhegvx_d
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
   
   integer, parameter :: n = 10
@@ -99,6 +100,7 @@ program test_zhegvx_d
     end do
   end do
   
+  call make_well_separated_herm_zp(a_orig, lda, n, 'L')
   a = a_orig
   b = b_orig
   ad = ad_orig

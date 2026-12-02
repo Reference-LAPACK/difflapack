@@ -569,6 +569,48 @@ def audit_signatures():
 
 
 # ---------------------------------------------------------------------------
+# 5b. CODE: Eigenvalue test precheck audit
+# ---------------------------------------------------------------------------
+def audit_eigval_prechecks():
+    """Check that eigenvalue/eigenvector test files use make_well_separated_*
+    or has_tiny_eigengap_* from precheck_common.  Without these, tests that
+    compute eigenvector derivatives can fail on some platforms when the random
+    matrix happens to have close eigenvalues."""
+    print("\n=== CODE: Eigenvalue Precheck Audit ===")
+
+    test_dir = os.path.join(os.path.dirname(__file__), 'test')
+    n_issues = 0
+    n_checked = 0
+
+    # Generalized eigenvalue tests: *gv*
+    patterns = ['test_*gv*_d.f90', 'test_*gv*_dv.f90',
+                'test_*gv*_b.f90', 'test_*gv*_bv.f90']
+    files = set()
+    for pat in patterns:
+        files.update(glob.glob(os.path.join(test_dir, pat)))
+    files = sorted(files)
+
+    for filepath in files:
+        n_checked += 1
+        with open(filepath) as f:
+            content = f.read()
+        if ('make_well_separated' not in content and
+                'has_tiny_eigengap' not in content):
+            basename = os.path.basename(filepath)
+            n_issues += 1
+            issue("PRECHECK", filepath, None,
+                  f"{basename}: generalized eigenvalue test missing "
+                  f"make_well_separated / has_tiny_eigengap precheck")
+
+    print(f"  Checked {n_checked} generalized eigenvalue test files")
+    if n_issues == 0:
+        print("  [PASS] All generalized eigenvalue tests have prechecks")
+    else:
+        print(f"  [FAIL] {n_issues} tests missing prechecks")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
 # 6. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
 # ---------------------------------------------------------------------------
 def audit_calling_convention():
@@ -810,6 +852,7 @@ def main():
     n2 = audit_test_params()
     n2b = audit_error_reporting()
     n_sig = audit_signatures()
+    n_pre = audit_eigval_prechecks()
     n2c = 0
     n3 = 0
     if not skip_results:
@@ -821,7 +864,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n_sig + n2c + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

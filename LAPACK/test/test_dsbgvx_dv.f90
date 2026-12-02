@@ -1,5 +1,6 @@
 ! DSBGVX_DV vector test: eigenvalue derivatives vs central FD.
 program test_dsbgvx_dv
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbgvx, dsbgvx_dv
   interface
@@ -71,6 +72,7 @@ program test_dsbgvx_dv
     end do
   end do
 
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   call dsbgvx_dv(itype, 'V', range, 'L', n, kd, ab, abd, ldab, bb, bbd, ldbb, &

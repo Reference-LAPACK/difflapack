@@ -1,5 +1,6 @@
 ! Test program for SSYGVD using SSYGVD_D
 program test_ssygvd_d
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   
   integer, parameter :: n = 4
@@ -87,6 +88,7 @@ program test_ssygvd_d
       end do
     end do
   
+    call make_well_separated_sym_sp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     ad = ad_orig

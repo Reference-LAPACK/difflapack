@@ -1,5 +1,6 @@
 ! Test ZHPGVD_D: forward-mode generalized Hermitian packed D&C
 program test_zhpgvd_d
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpgvd, zhpgvd_d
   interface
@@ -86,6 +87,7 @@ program test_zhpgvd_d
 
   write(*,*) 'Testing ZHPGVD_D'
 
+  call make_well_separated_packed_zp(ap_orig, n, uplo)
   ap = ap_orig; bp = bp_orig
   call zhpgvd(itype, jobz, uplo, n, ap, bp, w, z_orig, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)
