@@ -25,7 +25,6 @@ jobs:
 
     env:
       FC: gfortran
-      FFLAGS: -O2 -g
 
     steps:
       - name: Checkout repository

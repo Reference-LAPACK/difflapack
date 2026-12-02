@@ -7,10 +7,10 @@ FFLAGS ?= -O2 -g -fPIC
 # -Wline-truncation (fatal if warnings are promoted, e.g. -Werror). Intel uses
 # different options; only append for gfortran.
 ifeq ($(findstring gfortran,$(FC)),gfortran)
-FFLAGS += -ffree-line-length-none
+override FFLAGS += -ffree-line-length-none
 endif
-# Module search path (test_precheck_common.mod from precheck_common.f90 lives in $(BUILD)/)
-FFLAGS += -I$(BUILD)
+# Module search path — override so -Ibuild survives when FFLAGS is set on the command line
+override FFLAGS += -I$(BUILD)
 LDFLAGS ?= -L/usr/lib64
 LDLIBS ?= -lm -lpthread
 
