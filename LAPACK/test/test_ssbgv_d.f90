@@ -93,7 +93,7 @@ program test_ssbgv_d
     w_base(i) = w(i)
   end do
   
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   max_error = 0.0
   pass = .true.
   n_checked = 0

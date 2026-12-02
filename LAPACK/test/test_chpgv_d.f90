@@ -28,7 +28,7 @@ program test_chpgv_d
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   lwork = 10 * max(1, 2*n-1)  ! CHPGV requires at least 2*N-1
   lrwork = 10 * max(1, 3*n-2)  ! CHPGV requires at least 3*N-2
   allocate(work(lwork), workd(lwork))

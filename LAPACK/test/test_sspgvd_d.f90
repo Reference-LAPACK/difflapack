@@ -28,7 +28,7 @@ program test_sspgvd_d
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   ! SSPGVD workspace requirements for JOBZ='V', N>1:
   !   LWORK >= 1 + 6*N + 2*N**2, LIWORK >= 3 + 5*N
   ! For N=4: LWORK >= 57, LIWORK >= 23

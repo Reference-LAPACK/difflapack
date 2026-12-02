@@ -28,7 +28,7 @@ program test_sspgv_dv
   jobz = 'V'
   uplo = 'L'
   lwork = 8*n
-  h_val = 1.0e-4
+  h_val = 1.0e-3
 
   allocate(z(ldz, n), zd(ndir, ldz, n), work(lwork), workd(ndir, lwork))
 

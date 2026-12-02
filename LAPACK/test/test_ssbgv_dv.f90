@@ -72,7 +72,7 @@ program test_ssbgv_dv
     stop 1
   end if
 
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   pass = .true.
   do idir = 1, ndir
     do j = 1, n
