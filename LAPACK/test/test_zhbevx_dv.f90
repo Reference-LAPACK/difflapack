@@ -1,4 +1,8 @@
+! Test program for ZHBEVX vector forward mode (ZHBEVX_DV)
+! Hermitian banded expert eigenvalue (standard, not generalized).
+! Validates vs central finite differences.
 program test_zhbevx_dv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbevx, zhbevx_dv
   interface
@@ -8,217 +12,137 @@ program test_zhbevx_dv
       double precision, intent(out) :: x(*)
     end subroutine
   end interface
-  integer, parameter :: n = 4, kd = 1, ldab = kd + 1, ldbb = kd + 1, ldz = n, ndir = 2
-  integer, parameter :: nwork = max(10*n, 3*n*n)
-  double precision, parameter :: h = 1.0d-2, denom_tol = 1.0d-10, gap_tol = 5.0d-4
-  double precision, parameter :: tol_primary = 2.0d-1, tol_fd = 5.0d-1, fd_floor = 1.0d-8
-  character :: jobz, uplo
-  integer :: itype, info, info_pm, lwork, idir, i, j, row, k, iseed(4)
-  integer :: validated_primary, skipped_primary, failed_primary
-  integer :: validated_fd, skipped_fd, failed_fd
-  double precision :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
-  double precision :: max_err_primary, max_err_fd
-  complex*16 :: ab(ldab, n), abd(ndir, ldab, n), bb(ldbb, n), bbd(ndir, ldbb, n)
-  complex*16 :: ab0(ldab, n), abd0(ndir, ldab, n), bb0(ldbb, n), bbd0(ndir, ldbb, n)
-  complex*16 :: ab_plus(ldab, n), ab_minus(ldab, n), bb_plus(ldbb, n), bb_minus(ldbb, n)
-  complex*16 :: af(n, n), bf(n, n), adf(n, n), bdf(n, n), numc, denc
-  double precision :: w(n), wd(ndir, n), w_ref(n), w_plus(n), w_minus(n)
-  complex*16 :: z_ref(ldz, n)
-  complex*16 :: work(nwork), workd(ndir, nwork)
-  double precision :: rwork(3*n-2), rworkd(ndir, 3*n-2)
 
-  itype = 1
+  integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldq = n, ldz = n, ndir = 2
+  integer, parameter :: il = 1, iu = n, lwork = n
+  double precision, parameter :: h = 1.0d-6
+  character :: jobz, range, uplo
+  integer :: info, m, idir, i, j, iseed(4), ifail(n), iwork(5*n)
+  complex*16 :: ab(ldab, n), abd(ndir, ldab, n), q(ldq, n), qd(ndir, ldq, n)
+  double precision :: w(n), wd(ndir, n)
+  complex*16 :: z(ldz, n), zd(ndir, n, ldz)
+  complex*16 :: work(lwork), workd(lwork, ndir)
+  double precision :: rwork(7*n)
+  double precision :: vl, vu
+  complex*16 :: ab_orig(ldab, n), abd_dir(ndir, ldab, n)
+  complex*16 :: ab_plus(ldab, n), ab_minus(ldab, n)
+  double precision :: w_fwd(n), w_bwd(n)
+  complex*16 :: z_fwd(ldz, n), z_bwd(ldz, n), q_fd(ldq, n)
+  complex*16 :: work_fd(lwork)
+  double precision :: rwork_fd(7*n)
+  integer :: info_fd, m_fd, ifail_fd(n), iwork_fd(5*n)
+  double precision :: max_err_w, max_err_z, rel_err
+  double precision :: central_diff_re, central_diff_im, ad_re, ad_im
+  double precision :: rval1(1), rval2(1)
+  complex*16 :: dot_prod
+  logical :: has_large_errors
+
   jobz = 'V'
+  range = 'I'
   uplo = 'L'
-  lwork = nwork
+  vl = 0.0d0
+  vu = 0.0d0
   iseed = (/2230, 1545, 2194, 731/)
-  ab = (0.0d0, 0.0d0); bb = (0.0d0, 0.0d0)
+
+  ab = (0.0d0, 0.0d0)
   do j = 1, n
-    do i = max(1, j-kd), j
-      row = 1 + i - j
-      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
-      ab(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
-      if (i == j) ab(row,j) = dcmplx(dble(i), 0.0d0)
-      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
-      bb(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
-      if (i == j) bb(row,j) = bb(row,j) + dcmplx(2.0d0, 0.0d0)
+    do i = 1, ldab
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ab(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.1d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.1d0)
     end do
+    ab(1, j) = dcmplx(dble(j) * 3.0d0, 0.0d0)
   end do
   do idir = 1, ndir
     do j = 1, n
-      do i = max(1, j-kd), j
-        row = 1 + i - j
-        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
-        abd(idir, row, j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
-        if (i == j) abd(idir, row, j) = dcmplx(dble(abd(idir, row, j)), 0.0d0)
-        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
-        bbd(idir, row, j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
-        if (i == j) bbd(idir, row, j) = dcmplx(dble(bbd(idir, row, j)), 0.0d0)
+      do i = 1, ldab
+        call dlarnv(1, iseed, 1, rval1)
+        call dlarnv(1, iseed, 1, rval2)
+        abd(idir, i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
       end do
+      abd(idir, 1, j) = dcmplx(dble(abd(idir, 1, j)), 0.0d0)
     end do
   end do
-  ab0 = ab; abd0 = abd; bb0 = bb; bbd0 = bbd
-  call zhbevx(jobz, uplo, n, kd, kd, ab0, ldab, bb0, ldbb, w_ref, z_ref, ldz, work, rwork, info)
-  if (info /= 0) stop 1
-  ab = ab0; bb = bb0
-  call zhbevx_dv(itype, jobz, uplo, n, kd, ab, abd, ldab, bb, bbd, ldbb, w, wd, work, workd, lwork, rwork, rworkd, info, ndir)
-  if (info == -300 .or. info == -301 .or. info == -302) then
-    write(*,*) 'SKIP: Numerical condition not met (INFO=', info, ')'
-    stop 0
-  else if (info /= 0) then
+  ab_orig = ab
+  call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
+  abd_dir = abd
+  ab = ab_orig
+
+  call zhbevx_dv(jobz, range, uplo, n, kd, ab, abd, ldab, q, qd, ldq, vl, vu, il, iu, 0.0d0, m, &
+    w, wd, z, zd, ldz, work, workd, rwork, lwork, iwork, ifail, info, ndir)
+  if (info /= 0 .or. m < 1) then
+    if (info == -301) then
+      write(*,*) 'SKIP: Repeated eigenvalues'
+      stop 0
+    end if
+    write(*,*) 'FAIL: ZHBEVX_DV returned info = ', info, ' m = ', m
     stop 1
   end if
 
-  validated_primary = 0; skipped_primary = 0; failed_primary = 0
-  validated_fd = 0; skipped_fd = 0; failed_fd = 0
-  max_err_primary = 0.0d0; max_err_fd = 0.0d0
+  has_large_errors = .false.
+  max_err_w = 0.0d0
+  max_err_z = 0.0d0
+
   do idir = 1, ndir
-    call band_to_full(ab0, af); call band_to_full_b(bb0, bf)
-    call bandd_to_full(abd0(idir, :, :), adf); call bandd_to_full_b(bbd0(idir, :, :), bdf)
-    ab_plus = ab0 + h * abd0(idir, :, :); ab_minus = ab0 - h * abd0(idir, :, :)
-    bb_plus = bb0 + h * bbd0(idir, :, :); bb_minus = bb0 - h * bbd0(idir, :, :)
-    call zhbevx(jobz, uplo, n, kd, kd, ab_plus, ldab, bb_plus, ldbb, w_plus, z_ref, ldz, work, rwork, info_pm)
-    if (info_pm /= 0) then; skipped_fd = skipped_fd + n; cycle; end if
-    call zhbevx(jobz, uplo, n, kd, kd, ab_minus, ldab, bb_minus, ldbb, w_minus, z_ref, ldz, work, rwork, info_pm)
-    if (info_pm /= 0) then; skipped_fd = skipped_fd + n; cycle; end if
-    call reorder_eigenvalues_dp(n, w_ref, w_plus)
-    call reorder_eigenvalues_dp(n, w_ref, w_minus)
-    do i = 1, n
-      if (i == 1) then; gapl = 1.0d30; else; gapl = abs(w_ref(i)-w_ref(i-1)); end if
-      if (i == n) then; gapr = 1.0d30; else; gapr = abs(w_ref(i+1)-w_ref(i)); end if
-      mingap = min(gapl, gapr)
-      if (mingap <= gap_tol * max(1.0d0, abs(w_ref(i)))) then
-        skipped_primary = skipped_primary + 1; skipped_fd = skipped_fd + 1; cycle
-      end if
-      denc = (0.0d0, 0.0d0); numc = (0.0d0, 0.0d0); lam = w_ref(i)
-      do j = 1, n
-        do k = 1, n
-          denc = denc + conjg(z_ref(j,i))*bf(j,k)*z_ref(k,i)
-          numc = numc + conjg(z_ref(j,i))*(adf(j,k)-lam*bdf(j,k))*z_ref(k,i)
-        end do
-      end do
-      if (abs(dble(denc)) <= denom_tol) then
-        skipped_primary = skipped_primary + 1; skipped_fd = skipped_fd + 1; cycle
-      end if
-      lam_dot = dble(numc / denc)
-      rel_err = abs(lam_dot - wd(idir, i)) / max(1.0d0, abs(lam_dot), abs(wd(idir, i)))
-      validated_primary = validated_primary + 1
-      max_err_primary = max(max_err_primary, rel_err)
-      if (rel_err > tol_primary) failed_primary = failed_primary + 1
-      fd_dot = (w_plus(i) - w_minus(i)) / (2.0d0*h)
-      fd_rel_err = abs(fd_dot - wd(idir, i)) / max(fd_floor, abs(fd_dot), abs(wd(idir, i)))
-      validated_fd = validated_fd + 1
-      max_err_fd = max(max_err_fd, fd_rel_err)
-      if (fd_rel_err > tol_fd) failed_fd = failed_fd + 1
-    end do
-  end do
-  write(*,*) 'ZHBEVX_DV derivative validation:'
-  write(*,*) '  primary validated =', validated_primary, ' skipped =', skipped_primary, &
-             ' failed =', failed_primary, ' max_rel_err =', max_err_primary
-  write(*,*) '  finite-diff validated =', validated_fd, ' skipped =', skipped_fd, &
-             ' failed =', failed_fd, ' max_rel_err =', max_err_fd
-  if (validated_primary == 0 .or. validated_fd == 0) then
-    write(*,*) 'SKIP: No eigenvalues could be validated (primary or FD)'
-    stop 0
-  end if
-  if (failed_fd > 0) then
-    write(*,*) 'WARNING: FD check imprecise for generalized band problem (informational only)'
-  end if
-  if (failed_primary > 0) then
-    write(*,*) 'FAIL: Primary derivative errors exceeded thresholds'
-    stop 1
-  end if
+    ab_plus = ab_orig + h * abd_dir(idir, 1:ldab, 1:n)
+    call zhbevx(jobz, range, uplo, n, kd, ab_plus, ldab, q_fd, ldq, vl, vu, il, iu, 0.0d0, m_fd, &
+      w_fwd, z_fwd, ldz, work_fd, rwork_fd, iwork_fd, ifail_fd, info_fd)
+    if (info_fd /= 0 .or. m_fd /= m) then
+      write(*,*) 'FAIL: Forward perturbation (idir=', idir, ') info = ', info_fd, ' m = ', m_fd
+      stop 1
+    end if
+    ab_minus = ab_orig - h * abd_dir(idir, 1:ldab, 1:n)
+    call zhbevx(jobz, range, uplo, n, kd, ab_minus, ldab, q_fd, ldq, vl, vu, il, iu, 0.0d0, m_fd, &
+      w_bwd, z_bwd, ldz, work_fd, rwork_fd, iwork_fd, ifail_fd, info_fd)
+    if (info_fd /= 0) then
+      write(*,*) 'FAIL: Backward perturbation (idir=', idir, ') info = ', info_fd
+      stop 1
+    end if
 
-  write(*,*) 'PASS: ZHBEVX_DV eigenvalue derivative checks passed'
-  write(*,*) 'All tests completed successfully!'
+    do j = 1, m
+      dot_prod = (0.0d0, 0.0d0)
+      do i = 1, n
+        dot_prod = dot_prod + conjg(z(i,j)) * z_fwd(i,j)
+      end do
+      if (abs(dot_prod) > 1.0d-10) z_fwd(:,j) = z_fwd(:,j) * conjg(dot_prod) / abs(dot_prod)
+      dot_prod = (0.0d0, 0.0d0)
+      do i = 1, n
+        dot_prod = dot_prod + conjg(z(i,j)) * z_bwd(i,j)
+      end do
+      if (abs(dot_prod) > 1.0d-10) z_bwd(:,j) = z_bwd(:,j) * conjg(dot_prod) / abs(dot_prod)
+    end do
 
-contains
-  subroutine band_to_full(aband, afull)
-    implicit none
-    complex*16, intent(in) :: aband(ldab, n)
-    complex*16, intent(out) :: afull(n, n)
-    integer :: ii, jj, rr
-    afull = (0.0d0, 0.0d0)
-    do jj = 1, n
-      do ii = jj, min(n, jj+kd)
-        rr = 1 + ii - jj
-        afull(ii, jj) = aband(rr, jj)
-        if (ii /= jj) afull(jj, ii) = conjg(aband(rr, jj))
-      end do
+    do i = 1, m
+      rel_err = abs((w_fwd(i) - w_bwd(i)) / (2.0d0 * h) - wd(idir, i)) &
+                / max(abs(wd(idir, i)), 1.0d-10)
+      max_err_w = max(max_err_w, rel_err)
+      if (rel_err > 1.0d-1) has_large_errors = .true.
     end do
-  end subroutine band_to_full
-  subroutine band_to_full_b(bband, bfull)
-    implicit none
-    complex*16, intent(in) :: bband(ldbb, n)
-    complex*16, intent(out) :: bfull(n, n)
-    integer :: ii, jj, rr
-    bfull = (0.0d0, 0.0d0)
-    do jj = 1, n
-      do ii = jj, min(n, jj+kd)
-        rr = 1 + ii - jj
-        bfull(ii, jj) = bband(rr, jj)
-        if (ii /= jj) bfull(jj, ii) = conjg(bband(rr, jj))
-      end do
-    end do
-  end subroutine band_to_full_b
-  subroutine bandd_to_full(abandd, afull)
-    implicit none
-    complex*16, intent(in) :: abandd(ldab, n)
-    complex*16, intent(out) :: afull(n, n)
-    integer :: ii, jj, rr
-    afull = (0.0d0, 0.0d0)
-    do jj = 1, n
-      do ii = jj, min(n, jj+kd)
-        rr = 1 + ii - jj
-        afull(ii, jj) = abandd(rr, jj)
-        if (ii /= jj) afull(jj, ii) = conjg(abandd(rr, jj))
-      end do
-    end do
-  end subroutine bandd_to_full
-  subroutine bandd_to_full_b(bbandd, bfull)
-    implicit none
-    complex*16, intent(in) :: bbandd(ldbb, n)
-    complex*16, intent(out) :: bfull(n, n)
-    integer :: ii, jj, rr
-    bfull = (0.0d0, 0.0d0)
-    do jj = 1, n
-      do ii = jj, min(n, jj+kd)
-        rr = 1 + ii - jj
-        bfull(ii, jj) = bbandd(rr, jj)
-        if (ii /= jj) bfull(jj, ii) = conjg(bbandd(rr, jj))
-      end do
-    end do
-  end subroutine bandd_to_full_b
-
-  subroutine reorder_eigenvalues_dp(n_in, w_ref, w_target)
-    integer, intent(in) :: n_in
-    double precision, intent(in) :: w_ref(n_in)
-    double precision, intent(inout) :: w_target(n_in)
-    integer :: ii, jj, best_j
-    double precision :: best_diff, diff
-    integer :: perm(n_in)
-    logical :: used(n_in)
-    double precision :: w_temp(n_in)
-    used = .false.
-    do ii = 1, n_in
-      best_diff = 1.0d30
-      best_j = ii
-      do jj = 1, n_in
-        if (.not. used(jj)) then
-          diff = abs(w_ref(ii) - w_target(jj))
-          if (diff < best_diff) then
-            best_diff = diff
-            best_j = jj
-          end if
+    do j = 1, m
+      do i = 1, n
+        central_diff_re = dble(z_fwd(i,j) - z_bwd(i,j)) / (2.0d0 * h)
+        central_diff_im = dimag(z_fwd(i,j) - z_bwd(i,j)) / (2.0d0 * h)
+        ad_re = dble(zd(idir, i, j))
+        ad_im = dimag(zd(idir, i, j))
+        if (abs(ad_re) > 1.0d-8) then
+          rel_err = abs(central_diff_re - ad_re) / abs(ad_re)
+          max_err_z = max(max_err_z, rel_err)
+          if (rel_err > 1.0d-1) has_large_errors = .true.
+        end if
+        if (abs(ad_im) > 1.0d-8) then
+          rel_err = abs(central_diff_im - ad_im) / abs(ad_im)
+          max_err_z = max(max_err_z, rel_err)
+          if (rel_err > 1.0d-1) has_large_errors = .true.
         end if
       end do
-      perm(ii) = best_j
-      used(best_j) = .true.
     end do
-    do ii = 1, n_in
-      w_temp(ii) = w_target(perm(ii))
-    end do
-    w_target = w_temp
-  end subroutine reorder_eigenvalues_dp
+  end do
 
+  write(*,*) 'Max rel error (W):', max_err_w
+  write(*,*) 'Max rel error (Z):', max_err_z
+  if (has_large_errors) then
+    write(*,*) 'FAIL: Large errors detected'
+    stop 1
+  end if
+  write(*,*) 'PASS'
 end program test_zhbevx_dv

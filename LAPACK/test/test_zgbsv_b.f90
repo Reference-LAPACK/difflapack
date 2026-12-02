@@ -1,9 +1,9 @@
-! Scalar reverse-mode test for band solve (CGBTRF/CGBTRS + ZGBSV_B).
+! Scalar reverse-mode test for band solve (ZGBTRF/ZGBTRS + ZGBSV_B).
 program test_zgbsv_b
   use lapack_linear_test_helpers, only: lapack_strict_check_zgbsv
   implicit none
 
-  external :: zgbsv, cgbtrf, cgbtrs, zgbsv_b
+  external :: zgbsv, zgbtrf, zgbtrs, zgbsv_b
   interface
     subroutine dlarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -87,9 +87,9 @@ program test_zgbsv_b
 
   ab = ab_orig
   b = b_orig
-  call cgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
+  call zgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
   if (info /= 0) stop 0
-  call cgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
+  call zgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
   if (info /= 0) stop 0
 
   bdb = x_bar
@@ -137,7 +137,12 @@ program test_zgbsv_b
   abs_error = abs(vjp_fd - vjp_ad)
   abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0d-12)
   relative_error = abs_error / abs_reference
+  write(*,*) 'relative_error=', relative_error
   has_large_errors = relative_error > 2.0d-1
-  if (has_large_errors) stop 1
+  if (has_large_errors) then
+    write(*,*) 'FAIL: relative_error=', relative_error
+    stop 1
+  end if
+  write(*,*) 'PASS'
 end program test_zgbsv_b
 
