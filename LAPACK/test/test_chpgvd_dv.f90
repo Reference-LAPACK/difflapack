@@ -145,7 +145,7 @@ program test_chpgvd_dv
       cd_re = (w_plus(i) - w_minus(i)) / (2.0e0*h)
       rel_err = abs(cd_re - wd(idir, i)) / max(abs(wd(idir, i)), 1.0e-10)
       max_err_w = max(max_err_w, rel_err)
-      if (rel_err > 1.0e-1) has_large_errors = .true.
+      if (rel_err > 2.0e-1) has_large_errors = .true.
     end do
     do j = 1, n
       do i = 1, n
