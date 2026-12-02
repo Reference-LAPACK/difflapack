@@ -14,9 +14,9 @@ program test_zpbsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, jj, ii, kr, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  double precision :: rr, ri, err_a, err_b, max_err_ab, max_err_fd
+  double precision :: rr(1), ri(1), err_a, err_b, max_err_ab, max_err_fd
   double precision :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   complex*16 :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   complex*16 :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -29,6 +29,13 @@ program test_zpbsvx_bv
   character(len=1) :: equed
 
   external :: zpbsvx, zpbsvx_b, zpbsvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -39,32 +46,31 @@ program test_zpbsvx_bv
     suite_ok = .true.
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1365, MOD(2297+(42 + strict_try - 1)*7, 4096), MOD(3354+(42 + strict_try - 1)*13, 4096), 2*MOD(299+(42 + strict_try - 1)*19, 2048)+1/)
       ab_orig = (0.0d0, 0.0d0)
       do jj = 1, n
         do ii = jj, min(n, jj + kd)
           kr = 1 + ii - jj
           if (ii == jj) then
-            call random_number(rr)
-            ab_orig(kr, jj) = cmplx(5.0d0 * dble(n) + rr * 0.1d0, 0.0d0, 8)
+            call dlarnv(1, iseed, 1, rr)
+            ab_orig(kr, jj) = cmplx(5.0d0 * dble(n) + rr(1) * 0.1d0, 0.0d0, 8)
           else
-            call random_number(rr); call random_number(ri)
-            ab_orig(kr, jj) = cmplx((rr * 2.0d0 - 1.0d0) * 0.2d0, (ri * 2.0d0 - 1.0d0) * 0.2d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            ab_orig(kr, jj) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.2d0, (ri(1) * 2.0d0 - 1.0d0) * 0.2d0, 8)
           end if
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr); call random_number(ri)
-            x_bar(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            x_bar(idir, i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
           end do
         end do
       end do
@@ -121,9 +127,9 @@ program test_zpbsvx_bv
       ab_dir = (0.0d0, 0.0d0)
       do jj = 1, n
         do ii = jj, min(n, jj + kd)
-          call random_number(rr); call random_number(ri)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
           kr = 1 + ii - jj
-          ab_dir(kr, jj) = cmplx((rr * 2.0d0 - 1.0d0) * 0.06d0, (ri * 2.0d0 - 1.0d0) * 0.06d0, 8)
+          ab_dir(kr, jj) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.06d0, (ri(1) * 2.0d0 - 1.0d0) * 0.06d0, 8)
         end do
       end do
       ! Convert ab_dir from L to U format if needed
@@ -138,8 +144,8 @@ program test_zpbsvx_bv
       end if
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
 

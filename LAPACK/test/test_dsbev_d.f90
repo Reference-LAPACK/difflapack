@@ -6,6 +6,13 @@ program test_dsbev_d
   implicit none
   
   external :: dsbev, dsbev_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4
   integer, parameter :: kd = 2  ! Number of sub/super-diagonals
@@ -30,20 +37,19 @@ program test_dsbev_d
   double precision :: work_fd(3*n)
   
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
   jobz = 'V'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3579, 2627, 2919, 1497/)
   
   ! Initialize random banded symmetric matrix
   ab_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_orig(i, j))
+      call dlarnv(1, iseed, 1, ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0d0 - 1.0d0
     end do
     call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
@@ -61,7 +67,7 @@ program test_dsbev_d
   abd_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(abd_orig(i, j))
+      call dlarnv(1, iseed, 1, abd_orig(i, j))
       abd_orig(i, j) = abd_orig(i, j) * 2.0d0 - 1.0d0
     end do
   end do

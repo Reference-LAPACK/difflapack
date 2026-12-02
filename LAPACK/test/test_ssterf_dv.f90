@@ -3,9 +3,16 @@
 program test_ssterf_dv
   implicit none
   external :: ssterf, ssterf_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ndir = 2
-  integer :: info, idir, i, seed_array(33)
+  integer :: info, idir, i, iseed(4)
   real :: d(n), e(n-1), dd(ndir, n), ed(ndir, n-1)
   real :: dd_dir(ndir, n), ed_dir(ndir, n-1)
   real :: d_orig(n), e_orig(n-1)
@@ -14,8 +21,7 @@ program test_ssterf_dv
   real :: max_err_w, rel_err, central_diff, ad_result
   logical :: has_large_errors
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2282, 2659, 1384, 2709/)
 
   do i = 1, n
     d(i) = 1.0e0 * i
@@ -25,11 +31,11 @@ program test_ssterf_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call slarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0e0 - 1.0e0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call slarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0e0 - 1.0e0
     end do
   end do

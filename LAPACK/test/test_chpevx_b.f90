@@ -4,6 +4,13 @@ program test_chpevx_b
   implicit none
 
   external :: chpevx, chpevx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -39,8 +46,8 @@ program test_chpevx_b
   real :: abs_error, abs_reference
 
   integer :: i, j, k
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
   complex :: dot_prod, ph
 
   jobz = 'V'
@@ -54,8 +61,7 @@ program test_chpevx_b
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1449, 3193, 2303, 1591/)
 
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
@@ -65,12 +71,12 @@ program test_chpevx_b
     write(*,*) '========================================'
 
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      ap_orig(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.1e0, (rval2 * 2.0e0 - 1.0e0) * 0.1e0)
-      call random_number(rval1)
-      call random_number(rval2)
-      ap_dir(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.2e0, (rval2 * 2.0e0 - 1.0e0) * 0.2e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.1e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.1e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ap_dir(k) = cmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.2e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.2e0)
     end do
     call make_well_separated_packed_cp(ap_orig, n, uplo)
 
@@ -91,14 +97,14 @@ program test_chpevx_b
     end if
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1 * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1) * 2.0e0 - 1.0e0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
       end do
     end do
 

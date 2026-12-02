@@ -2,11 +2,18 @@
 program test_spteqr_dv
   implicit none
   external :: spteqr, spteqr_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, lwork = 4*n
   character :: compz
   integer :: info, idir, i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   real :: d(n), e(n-1), z(ldz, n)
   real :: dd(ndir, n), ed(ndir, n-1), zd(ndir, ldz, n)
@@ -22,8 +29,7 @@ program test_spteqr_dv
   logical :: has_large_errors
 
   compz = 'I'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/134, 1072, 208, 1599/)
 
   do i = 1, n
     d(i) = real(i)
@@ -33,11 +39,11 @@ program test_spteqr_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call slarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0e0 - 1.0e0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call slarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0e0 - 1.0e0
     end do
   end do

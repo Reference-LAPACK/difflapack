@@ -8,41 +8,47 @@ program test_cgetrs_dv
   integer :: strict_try, info, info_fd, i, j, idir, itrans
   character(len=1) :: trans
   logical :: strict_ok
-  integer :: ipiv(n), seed_array(33)
-  real :: rr, ri, max_err, rel_err
+  integer :: ipiv(n), iseed(4)
+  real :: rr(1), ri(1), max_err, rel_err
   complex :: central_diff
   complex :: a(lda,n), b(ldb,nrhs), ad(ndir, lda, n), bd(ndir, ldb, nrhs)
   complex :: a_orig(lda,n), b_orig(ldb,nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
   complex :: a_plus(lda,n), a_minus(lda,n), b_plus(ldb,nrhs), b_minus(ldb,nrhs)
   external :: cgetrf, cgetrs, cgetrs_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2216, MOD(1582+(42 + strict_try - 1)*7, 4096), MOD(1126+(42 + strict_try - 1)*13, 4096), 2*MOD(1866+(42 + strict_try - 1)*19, 2048)+1/)
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        a_orig(i,j) = cmplx((rr*2-1)*0.3, (ri*2-1)*0.3, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        a_orig(i,j) = cmplx((rr(1)*2-1)*0.3, (ri(1)*2-1)*0.3, 4)
       end do
       a_orig(j,j) = a_orig(j,j) + cmplx(real(n), 0.0e0, 4)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i,j) = cmplx(rr*2-1, ri*2-1, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_orig(i,j) = cmplx(rr(1)*2-1, ri(1)*2-1, 4)
       end do
     end do
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          ad_orig(idir, i, j) = cmplx(rr*2-1, ri*2-1, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          ad_orig(idir, i, j) = cmplx(rr(1)*2-1, ri(1)*2-1, 4)
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          bd_orig(idir, i, j) = cmplx(rr*2-1, ri*2-1, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          bd_orig(idir, i, j) = cmplx(rr(1)*2-1, ri(1)*2-1, 4)
         end do
       end do
     end do

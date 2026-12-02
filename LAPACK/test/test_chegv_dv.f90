@@ -2,9 +2,16 @@
 program test_chegv_dv
   implicit none
   external :: chegv, chegv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ndir = 2
-  integer :: itype, info, idir, i, j, lwork, seed_array(33)
+  integer :: itype, info, idir, i, j, lwork, iseed(4)
   character :: jobz, uplo
   complex :: a(lda, n), b(ldb, n)
   real :: w(n)
@@ -20,7 +27,7 @@ program test_chegv_dv
   complex :: z_fwd(n, n), z_bwd(n, n)
   integer :: info_fd
   real :: max_err_w, rel_err, central_diff, ad_result
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
   real, parameter :: h = 1.0E-3
   logical :: has_large_errors
   character(len=1) :: uplo_values(2)
@@ -38,40 +45,39 @@ program test_chegv_dv
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1382, MOD(1840+(42 + uplo_idx)*7, 4096), MOD(854+(42 + uplo_idx)*13, 4096), 2*MOD(934+(42 + uplo_idx)*19, 2048)+1/)
 
     a = (0.0E0, 0.0E0)
     b = (0.0E0, 0.0E0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
             a(i, j) = cmplx(1.0E0 * i, 0.0E0)
             b(i, j) = cmplx(1.0E0 * i + 0.5E0, 0.0E0)
           else
-            a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
-            call random_number(rval1)
-            call random_number(rval2)
-            b(i, j) = cmplx((rval1*2-1)*0.01E0, (rval2*2-1)*0.01E0)
+            a(i, j) = cmplx((rval1(1)*2-1)*0.1E0, (rval2(1)*2-1)*0.1E0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            b(i, j) = cmplx((rval1(1)*2-1)*0.01E0, (rval2(1)*2-1)*0.01E0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
             a(i, j) = cmplx(1.0E0 * i, 0.0E0)
             b(i, j) = cmplx(1.0E0 * i + 0.5E0, 0.0E0)
           else
-            a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
-            call random_number(rval1)
-            call random_number(rval2)
-            b(i, j) = cmplx((rval1*2-1)*0.01E0, (rval2*2-1)*0.01E0)
+            a(i, j) = cmplx((rval1(1)*2-1)*0.1E0, (rval2(1)*2-1)*0.1E0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            b(i, j) = cmplx((rval1(1)*2-1)*0.01E0, (rval2(1)*2-1)*0.01E0)
           end if
         end do
       end do
@@ -83,18 +89,18 @@ program test_chegv_dv
       if (uplo == 'L') then
         do j = 1, n
           do i = j, n
-            call random_number(rval1)
-            call random_number(rval2)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
             if (i == j) then
-              ad(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
-              call random_number(rval1)
-              bd(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+              ad(idir, i, j) = cmplx(rval1(1)*2-1, 0.0E0)
+              call slarnv(1, iseed, 1, rval1)
+              bd(idir, i, j) = cmplx(rval1(1)*2-1, 0.0E0)
             else
-              ad(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              ad(idir, i, j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
               ad(idir, j, i) = conjg(ad(idir, i, j))
-              call random_number(rval1)
-              call random_number(rval2)
-              bd(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              call slarnv(1, iseed, 1, rval1)
+              call slarnv(1, iseed, 1, rval2)
+              bd(idir, i, j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
               bd(idir, j, i) = conjg(bd(idir, i, j))
             end if
           end do
@@ -102,18 +108,18 @@ program test_chegv_dv
       else
         do j = 1, n
           do i = 1, j
-            call random_number(rval1)
-            call random_number(rval2)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
             if (i == j) then
-              ad(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
-              call random_number(rval1)
-              bd(idir, i, j) = cmplx(rval1*2-1, 0.0E0)
+              ad(idir, i, j) = cmplx(rval1(1)*2-1, 0.0E0)
+              call slarnv(1, iseed, 1, rval1)
+              bd(idir, i, j) = cmplx(rval1(1)*2-1, 0.0E0)
             else
-              ad(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              ad(idir, i, j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
               ad(idir, j, i) = conjg(ad(idir, i, j))
-              call random_number(rval1)
-              call random_number(rval2)
-              bd(idir, i, j) = cmplx(rval1*2-1, rval2*2-1)
+              call slarnv(1, iseed, 1, rval1)
+              call slarnv(1, iseed, 1, rval2)
+              bd(idir, i, j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
               bd(idir, j, i) = conjg(bd(idir, i, j))
             end if
           end do

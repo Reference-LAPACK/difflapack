@@ -3,6 +3,13 @@ program test_chpev_b
   implicit none
 
   external :: chpev, chpev_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n*(n+1)/2
@@ -18,8 +25,8 @@ program test_chpev_b
   real :: rwork(3*n-2), rworkd(3*n-2)
 
   integer :: i, j, k
-  integer :: seed_array(33)
-  real :: rval1, rval2, h
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1), h
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_reference, rel_err
   complex :: dz
 
@@ -33,14 +40,13 @@ program test_chpev_b
       uplo = 'U'
     end if
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/3975, MOD(3442+(42 + uplo_idx)*7, 4096), MOD(3131+(42 + uplo_idx)*13, 4096), 2*MOD(299+(42 + uplo_idx)*19, 2048)+1/)
 
     do k = 1, np
-      call random_number(rval1); call random_number(rval2)
-      ap_orig(k) = cmplx((rval1*2.0-1.0)*0.1, (rval2*2.0-1.0)*0.1)
-      call random_number(rval1); call random_number(rval2)
-      ap_dir(k) = cmplx((rval1*2.0-1.0)*0.2, (rval2*2.0-1.0)*0.2)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx((rval1(1)*2.0-1.0)*0.1, (rval2(1)*2.0-1.0)*0.1)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ap_dir(k) = cmplx((rval1(1)*2.0-1.0)*0.2, (rval2(1)*2.0-1.0)*0.2)
     end do
 
     k = 1
@@ -60,13 +66,13 @@ program test_chpev_b
     end if
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1*2.0 - 1.0
+      call slarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1)*2.0 - 1.0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1); call random_number(rval2)
-        zd(i, j) = cmplx(rval1*2.0-1.0, rval2*2.0-1.0)
+        call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1)*2.0-1.0, rval2(1)*2.0-1.0)
       end do
     end do
 

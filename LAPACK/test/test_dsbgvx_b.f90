@@ -2,11 +2,18 @@ program test_dsbgvx_b
   use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbgvx, dsbgvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, kd=2, ldab=kd+1, ldbb=kd+1, ldz=n, ldq=n
   integer, parameter :: itype=1
   character :: jobz, range, uplo
-  integer :: info, m, i, j, uplo_idx, seed_array(33)
-  double precision :: vl, vu, abstol, rval, h
+  integer :: info, m, i, j, uplo_idx, iseed(4)
+  double precision :: vl, vu, abstol, rval(1), h
   double precision :: ab(ldab,n), bb(ldbb,n), q(ldq,n), abd(ldab,n), bbd(ldbb,n)
   double precision :: w(n), wd(n), z(ldz,n), zd(ldz,n), work(7*n), workd(7*n)
   integer :: iwork(5*n), ifail(n)
@@ -17,23 +24,23 @@ program test_dsbgvx_b
   jobz='V'; range='A'; vl=0.0; vu=0.0; abstol=0.0; h=1.0d-4; zd=0.0
   do uplo_idx=1,2
     if (uplo_idx==1) then; uplo='L'; else; uplo='U'; end if
-    seed_array=42+uplo_idx; call random_seed(put=seed_array)
+    iseed = (/2720, MOD(2734+(42+uplo_idx)*7, 4096), MOD(205+(42+uplo_idx)*13, 4096), 2*MOD(839+(42+uplo_idx)*19, 2048)+1/)
     ab_orig=0.0; bb_orig=0.0; ab_dir=0.0; bb_dir=0.0
     if (uplo=='L') then
       do j=1,n; do i=j,min(n,j+kd)
-        call random_number(rval); ab_orig(1+i-j,j)=(rval*2-1)*0.1
-        call random_number(rval); ab_dir(1+i-j,j)=(rval*2-1)*0.2
-        if (i==j) then; call random_number(rval); bb_orig(1,j)=4.0+real(j)+abs(rval); call random_number(rval); bb_dir(1,j)=(rval*2-1)*0.01; end if
+        call dlarnv(1, iseed, 1, rval); ab_orig(1+i-j,j)=(rval(1)*2-1)*0.1
+        call dlarnv(1, iseed, 1, rval); ab_dir(1+i-j,j)=(rval(1)*2-1)*0.2
+        if (i==j) then; call dlarnv(1, iseed, 1, rval); bb_orig(1,j)=4.0+real(j)+abs(rval(1)); call dlarnv(1, iseed, 1, rval); bb_dir(1,j)=(rval(1)*2-1)*0.01; end if
       end do; end do
     else
       do j=1,n; do i=max(1,j-kd),j
-        call random_number(rval); ab_orig(kd+1+i-j,j)=(rval*2-1)*0.1
-        call random_number(rval); ab_dir(kd+1+i-j,j)=(rval*2-1)*0.2
-        if (i==j) then; call random_number(rval); bb_orig(kd+1,j)=4.0+real(j)+abs(rval); call random_number(rval); bb_dir(kd+1,j)=(rval*2-1)*0.01; end if
+        call dlarnv(1, iseed, 1, rval); ab_orig(kd+1+i-j,j)=(rval(1)*2-1)*0.1
+        call dlarnv(1, iseed, 1, rval); ab_dir(kd+1+i-j,j)=(rval(1)*2-1)*0.2
+        if (i==j) then; call dlarnv(1, iseed, 1, rval); bb_orig(kd+1,j)=4.0+real(j)+abs(rval(1)); call dlarnv(1, iseed, 1, rval); bb_dir(kd+1,j)=(rval(1)*2-1)*0.01; end if
       end do; end do
       call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
     end if
-    do i=1,n; call random_number(rval); wd(i)=rval*2-1; end do
+    do i=1,n; call dlarnv(1, iseed, 1, rval); wd(i)=rval(1)*2-1; end do
     ab=ab_orig; bb=bb_orig; abd=0.0; bbd=0.0; workd=0.0
     call dsbgvx_b(itype,jobz,range,uplo,n,kd,kd,ab,abd,ldab,bb,bbd,ldbb,q,ldq,vl,vu,0,0,abstol,m,w,wd,z,zd,ldz,work,workd,iwork,ifail,info)
     if (info /= 0 .or. m /= n) then

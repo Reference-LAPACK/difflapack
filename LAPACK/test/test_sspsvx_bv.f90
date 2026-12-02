@@ -16,9 +16,9 @@ program test_sspsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, kk, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rval, err_ap, err_b, max_err_ab, max_err_fd
+  real :: rval(1), err_ap, err_b, max_err_ab, max_err_fd
   real :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   real :: ap(npack), afp(npack), b(ldb, nrhs), x(ldx, nrhs)
   real :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -29,6 +29,13 @@ program test_sspsvx_bv
   real :: afp_w(npack), x_fd(ldx, nrhs)
 
   external :: sspsvx, sspsvx_b, sspsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -39,8 +46,7 @@ program test_sspsvx_bv
     suite_ok = .true.
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1928, MOD(653+(42 + strict_try - 1)*7, 4096), MOD(82+(42 + strict_try - 1)*13, 4096), 2*MOD(920+(42 + strict_try - 1)*19, 2048)+1/)
       kk = 0
       do j = 1, n
         do i = j, n
@@ -52,22 +58,22 @@ program test_sspsvx_bv
               ap_orig(kk) = 2.5e0 * real(n)
             end if
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+            call slarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
           end if
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+            call slarnv(1, iseed, 1, rval)
+            x_bar(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
           end do
         end do
       end do
@@ -122,14 +128,14 @@ program test_sspsvx_bv
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rval)
-          ap_dir(kk) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+          call slarnv(1, iseed, 1, rval)
+          ap_dir(kk) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
 

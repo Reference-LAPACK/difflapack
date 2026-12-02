@@ -3,10 +3,17 @@
 program test_ssyevd_dv
   implicit none
   external :: ssyevd, ssyevd_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ndir = 2
   character :: jobz, uplo
-  integer :: info, m, idir, i, j, seed_array(33), lwork, liwork
+  integer :: info, m, idir, i, j, iseed(4), lwork, liwork
   real :: a(lda, n), w(n), ad(ndir, lda, n), wd(ndir, n)
   real, allocatable :: work(:), workd(:,:)
   integer, allocatable :: iwork(:)
@@ -22,15 +29,14 @@ program test_ssyevd_dv
 
   jobz = 'V'
   uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/355, 179, 4017, 3793/)
 
   do i = 1, n
     a(i, i) = real(i)
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(a(i, j))
+      call slarnv(1, iseed, 1, a(i, j))
       a(i, j) = (a(i, j) * 2.0e0 - 1.0e0) * 0.1
       a(j, i) = a(i, j)
     end do
@@ -38,7 +44,7 @@ program test_ssyevd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, n
-        call random_number(ad(idir, i, j))
+        call slarnv(1, iseed, 1, ad(idir, i, j))
         ad(idir, i, j) = ad(idir, i, j) * 2.0e0 - 1.0e0
       end do
     end do

@@ -5,6 +5,13 @@ program test_dstevx_d
   implicit none
   
   external :: dstevx, dstevx_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4
   integer, parameter :: ldz = n
@@ -29,7 +36,7 @@ program test_dstevx_d
   integer :: iwork_fd(5*n)
   
   integer :: i
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   jobz = 'V'
   range = 'A'
@@ -39,25 +46,24 @@ program test_dstevx_d
   iu = 0
   abstol = 0.0d0
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3371, 3048, 1597, 2785/)
   
   do i = 1, n
-    call random_number(d_orig(i))
+    call dlarnv(1, iseed, 1, d_orig(i))
     d_orig(i) = d_orig(i) * 2.0d0 - 1.0d0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i))
+    call dlarnv(1, iseed, 1, e_orig(i))
     e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
   end do
   call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   
   do i = 1, n
-    call random_number(dd_orig(i))
+    call dlarnv(1, iseed, 1, dd_orig(i))
     dd_orig(i) = dd_orig(i) * 2.0d0 - 1.0d0
   end do
   do i = 1, n-1
-    call random_number(ed_orig(i))
+    call dlarnv(1, iseed, 1, ed_orig(i))
     ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
   end do
   

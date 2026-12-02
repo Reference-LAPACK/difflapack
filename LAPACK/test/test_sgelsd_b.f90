@@ -4,14 +4,21 @@ program test_sgelsd_b
   implicit none
 
   external :: sgelsd, sgelsd_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m
   real, parameter :: h = 1.0e-3
   integer, parameter :: k = min(m, n)
 
   integer :: info, info_fd, i, j, lwk, rank, rank_fd
-  integer :: seed_array(33)
-  real :: rval, wq(1), rcond
+  integer :: iseed(4)
+  real :: rval(1), wq(1), rcond
   real, allocatable :: work(:)
   integer :: iwork_fd(500)
 
@@ -34,13 +41,12 @@ program test_sgelsd_b
   write (*, '(1x,a)') 'Testing SGELSD_B (reverse / adjoint LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1622, 3050, 1049, 2855/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
   do j = 1, min(m, n)
@@ -49,35 +55,35 @@ program test_sgelsd_b
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_dir(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_dir(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      b_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, n
-      call random_number(rval)
-      x_bar(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      x_bar(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do i = 1, k
-    call random_number(rval)
-    s_bar(i) = rval * 2.0e0 - 1.0e0
+    call slarnv(1, iseed, 1, rval)
+    s_bar(i) = rval(1) * 2.0e0 - 1.0e0
   end do
 
   rcond = -1.0e0

@@ -3,11 +3,18 @@
 program test_dsyevx_dv
   implicit none
   external :: dsyevx, dsyevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n, ndir = 2
   character :: jobz, range, uplo
   character :: jobz_values(2), range_values(3), uplo_values(2)
-  integer :: info, m, idir, i, j, seed_array(33), lwork
+  integer :: info, m, idir, i, j, iseed(4), lwork
   integer :: jobz_idx, range_idx, uplo_idx
   double precision :: vl, vu, abstol
   integer :: il, iu
@@ -39,15 +46,14 @@ program test_dsyevx_dv
   vl = 0.0d0
   vu = 0.0d0
   abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/812, 2487, 2089, 2973/)
 
   do i = 1, n
     a(i, i) = dble(i)
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(a(i, j))
+      call dlarnv(1, iseed, 1, a(i, j))
       a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1
       a(j, i) = a(i, j)
     end do
@@ -55,7 +61,7 @@ program test_dsyevx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(ad(idir, i, j))
+        call dlarnv(1, iseed, 1, ad(idir, i, j))
         ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
       end do
     end do

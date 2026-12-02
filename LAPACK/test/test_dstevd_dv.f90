@@ -3,10 +3,17 @@
 program test_dstevd_dv
   implicit none
   external :: dstevd, dstevd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2
   character :: jobz
-  integer :: info, idir, i, j, seed_array(33), lwork, liwork
+  integer :: info, idir, i, j, iseed(4), lwork, liwork
   double precision :: d(n), e(n-1), z(ldz, n)
   double precision :: dd(ndir, n), ed(ndir, n-1), zd(ndir, ldz, n)
   double precision, allocatable :: work(:), workd(:,:)
@@ -24,8 +31,7 @@ program test_dstevd_dv
   logical :: has_large_errors
 
   jobz = 'V'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3131, 2932, 3056, 2193/)
 
   do i = 1, n
     d(i) = 1.0d0 * i
@@ -35,11 +41,11 @@ program test_dstevd_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call dlarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0d0 - 1.0d0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call dlarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0d0 - 1.0d0
     end do
   end do

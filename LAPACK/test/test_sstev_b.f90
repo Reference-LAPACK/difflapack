@@ -4,6 +4,13 @@ program test_sstev_b
   implicit none
 
   external :: sstev, sstev_b, slacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: ne = n - 1
@@ -34,7 +41,7 @@ program test_sstev_b
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
 
@@ -44,14 +51,13 @@ program test_sstev_b
   write(*,*) 'Matrix size: ', n
   write(*,*) ''
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2172, 1149, 1875, 3473/)
 
   do i = 1, n
     d(i) = real(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call slarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
   end do
 
@@ -75,22 +81,22 @@ program test_sstev_b
   write(*,*) ''
 
   do i = 1, n
-    call random_number(wd(i))
+    call slarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0e0 - 1.0e0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call slarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
     end do
   end do
 
   do i = 1, n
-    call random_number(d_dir(i))
+    call slarnv(1, iseed, 1, d_dir(i))
     d_dir(i) = (d_dir(i) * 2.0e0 - 1.0e0) * 0.12e0
   end do
   do i = 1, ne
-    call random_number(e_dir(i))
+    call slarnv(1, iseed, 1, e_dir(i))
     e_dir(i) = (e_dir(i) * 2.0e0 - 1.0e0) * 0.1e0
   end do
 

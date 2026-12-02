@@ -3,13 +3,20 @@ program test_cgelsy_bv
   implicit none
 
   external :: cgelsy_b, cgelsy_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
   integer, parameter :: k = min(m, n)
 
   integer :: info, idir, i, j, rank
-  integer :: seed_array(33)
-  real :: rval, rcond
+  integer :: iseed(4)
+  real :: rval(1), rcond
 
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: xbar_all(ndir, n, nrhs)
@@ -30,13 +37,12 @@ program test_cgelsy_bv
   write (*, '(1x,a)') 'Testing CGELSY_BV (vector reverse LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/941, 3803, 777, 559/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
   do j = 1, min(m, n)
@@ -45,16 +51,16 @@ program test_cgelsy_bv
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do idir = 1, ndir
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        xbar_all(idir, i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        xbar_all(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
   end do

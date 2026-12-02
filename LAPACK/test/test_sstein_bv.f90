@@ -4,11 +4,18 @@ program test_sstein_bv
   implicit none
 
   external :: sstebz, sstein, sstein_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 4, ne = n - 1, ldz = n
-  integer :: info, i, j, m, nsplit, idir, it, n_checked, seed_array(33)
+  integer :: info, i, j, m, nsplit, idir, it, n_checked, iseed(4)
   integer :: iblock(n), isplit(n), ifail(n), iwork(max(5 * n, n))
   logical :: suite_ok
   real :: h, dotv
@@ -18,27 +25,26 @@ program test_sstein_bv
   real :: dp(n), dm(n), ep(ne), em(ne), zp(ldz, n), zm(ldz, n)
   real :: work(5 * n), workd(5 * n)
   real :: vjp_ad, vjp_fd, dz, abs_err, abs_ref, rel_err, max_rel_err
-  real :: r1, fail_tol
+  real :: r1(1), fail_tol
 
   h = 1.0e-3
   fail_tol = 2.0e-1
   suite_ok = .true.
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2036, 1549, 464, 1393/)
   do i = 1, n
     d(i) = real(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call slarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(ddir_full(idir, i))
+      call slarnv(1, iseed, 1, ddir_full(idir, i))
       ddir_full(idir, i) = (ddir_full(idir, i) * 2.0e0 - 1.0e0) * 0.12e0
     end do
     do i = 1, ne
-      call random_number(edir_full(idir, i))
+      call slarnv(1, iseed, 1, edir_full(idir, i))
       edir_full(idir, i) = (edir_full(idir, i) * 2.0e0 - 1.0e0) * 0.1e0
     end do
   end do
@@ -59,7 +65,7 @@ program test_sstein_bv
     else
       do j = 1, n
         do i = 1, n
-          call random_number(zd(i, j))
+          call slarnv(1, iseed, 1, zd(i, j))
         end do
       end do
       max_rel_err = 0.0e0
@@ -74,8 +80,8 @@ program test_sstein_bv
         else
           do j = 1, n
             do i = 1, n
-              call random_number(r1)
-              zd(i, j) = r1 * 2.0e0 - 1.0e0
+              call slarnv(1, iseed, 1, r1)
+              zd(i, j) = r1(1) * 2.0e0 - 1.0e0
             end do
           end do
         end if

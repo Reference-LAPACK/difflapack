@@ -3,6 +3,13 @@ program test_zhegvd_bv
   implicit none
 
   external :: zhegvd, zhegvd_bv, zlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1, ndir = 2, n_trials = 3
@@ -31,9 +38,9 @@ program test_zhegvd_bv
   double precision :: w_plus(n), w_minus(n)
 
   double precision :: vjp_ad, vjp_fd, dw, rel_err, abs_error, abs_reference, max_rel_err
-  double precision :: rval1, rval2
+  double precision :: rval1(1), rval2(1)
   double precision, parameter :: h = 1.0d-5, fail_tol = 5.0d-1
-  integer :: i, j, seed_array(33), n_checked
+  integer :: i, j, iseed(4), n_checked
   logical :: suite_ok
 
   double precision :: rwork_fd(1+5*n+2*n**2)
@@ -57,8 +64,7 @@ program test_zhegvd_bv
     write(*,*) 'Testing ZHEGVD_BV (itype=1), UPLO=', uplo
     write(*,*) '========================================'
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/2313, MOD(1741+(42 + uplo_idx)*7, 4096), MOD(2707+(42 + uplo_idx)*13, 4096), 2*MOD(593+(42 + uplo_idx)*19, 2048)+1/)
 
     a = (0.0d0, 0.0d0)
     b = (0.0d0, 0.0d0)
@@ -69,23 +75,23 @@ program test_zhegvd_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = dcmplx((rval1*2-1)*0.1d0, (rval2*2-1)*0.1d0)
-          call random_number(rval1)
-          call random_number(rval2)
-          b(i, j) = dcmplx((rval1*2-1)*0.08d0, (rval2*2-1)*0.08d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          a(i, j) = dcmplx((rval1(1)*2-1)*0.1d0, (rval2(1)*2-1)*0.1d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          b(i, j) = dcmplx((rval1(1)*2-1)*0.08d0, (rval2(1)*2-1)*0.08d0)
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = dcmplx((rval1*2-1)*0.1d0, (rval2*2-1)*0.1d0)
-          call random_number(rval1)
-          call random_number(rval2)
-          b(i, j) = dcmplx((rval1*2-1)*0.08d0, (rval2*2-1)*0.08d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          a(i, j) = dcmplx((rval1(1)*2-1)*0.1d0, (rval2(1)*2-1)*0.1d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          b(i, j) = dcmplx((rval1(1)*2-1)*0.08d0, (rval2(1)*2-1)*0.08d0)
         end do
       end do
     end if
@@ -106,32 +112,32 @@ program test_zhegvd_bv
       if (uplo == 'L') then
         do j = 1, n
           do i = j, n
-            call random_number(rval1)
-            call random_number(rval2)
+            call dlarnv(1, iseed, 1, rval1)
+            call dlarnv(1, iseed, 1, rval2)
             if (i == j) then
-              a_dir(idir, i, j) = dcmplx((rval1*2-1)*0.15d0, 0.0d0)
-              b_dir(idir, i, j) = dcmplx((rval2*2-1)*0.12d0, 0.0d0)
+              a_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.15d0, 0.0d0)
+              b_dir(idir, i, j) = dcmplx((rval2(1)*2-1)*0.12d0, 0.0d0)
             else
-              a_dir(idir, i, j) = dcmplx((rval1*2-1)*0.15d0, (rval2*2-1)*0.15d0)
-              call random_number(rval1)
-              call random_number(rval2)
-              b_dir(idir, i, j) = dcmplx((rval1*2-1)*0.12d0, (rval2*2-1)*0.12d0)
+              a_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.15d0, (rval2(1)*2-1)*0.15d0)
+              call dlarnv(1, iseed, 1, rval1)
+              call dlarnv(1, iseed, 1, rval2)
+              b_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.12d0, (rval2(1)*2-1)*0.12d0)
             end if
           end do
         end do
       else
         do j = 1, n
           do i = 1, j
-            call random_number(rval1)
-            call random_number(rval2)
+            call dlarnv(1, iseed, 1, rval1)
+            call dlarnv(1, iseed, 1, rval2)
             if (i == j) then
-              a_dir(idir, i, j) = dcmplx((rval1*2-1)*0.15d0, 0.0d0)
-              b_dir(idir, i, j) = dcmplx((rval2*2-1)*0.12d0, 0.0d0)
+              a_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.15d0, 0.0d0)
+              b_dir(idir, i, j) = dcmplx((rval2(1)*2-1)*0.12d0, 0.0d0)
             else
-              a_dir(idir, i, j) = dcmplx((rval1*2-1)*0.15d0, (rval2*2-1)*0.15d0)
-              call random_number(rval1)
-              call random_number(rval2)
-              b_dir(idir, i, j) = dcmplx((rval1*2-1)*0.12d0, (rval2*2-1)*0.12d0)
+              a_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.15d0, (rval2(1)*2-1)*0.15d0)
+              call dlarnv(1, iseed, 1, rval1)
+              call dlarnv(1, iseed, 1, rval2)
+              b_dir(idir, i, j) = dcmplx((rval1(1)*2-1)*0.12d0, (rval2(1)*2-1)*0.12d0)
             end if
           end do
         end do
@@ -143,11 +149,11 @@ program test_zhegvd_bv
 
     do it = 1, n_trials
       do idir = 1, ndir
-        call random_number(rval1)
+        call dlarnv(1, iseed, 1, rval1)
         wd(idir, :) = 0.0d0
         do i = 1, n
-          call random_number(rval1)
-          wd(idir, i) = rval1 * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval1)
+          wd(idir, i) = rval1(1) * 2.0d0 - 1.0d0
         end do
       end do
       zd = (0.0d0, 0.0d0)

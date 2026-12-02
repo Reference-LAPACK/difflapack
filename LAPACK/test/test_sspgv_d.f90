@@ -19,8 +19,8 @@ program test_sspgv_d
   REAL :: w_forward(n), w_backward(n)
   
   integer :: info, lwork, lrwork
-  integer :: i, j, k, seed_array(33)
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4)
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
@@ -35,27 +35,26 @@ program test_sspgv_d
   write(*,*) 'Testing SSPGV with SSPGV_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3565, 835, 1814, 2901/)
   
   ! Generate symmetric matrices in packed format (lower triangular)
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = rval * 2.0 - 1.0
+      call slarnv(1, iseed, 1, rval)
+      ap_orig(k) = rval(1) * 2.0 - 1.0
       if (i == j) then
         ! Keep B positive definite with a robust diagonal.
         bp_orig(k) = 1.0 + 0.5 * real(i)
-        call random_number(rval)
-        bp_orig(k) = bp_orig(k) + 0.01 * rval
+        call slarnv(1, iseed, 1, rval)
+        bp_orig(k) = bp_orig(k) + 0.01 * rval(1)
       else
         bp_orig(k) = 0.0
       end if
-      call random_number(rval)
-      apd_orig(k) = 0.1 * (rval * 2.0 - 1.0)
-      call random_number(rval)
-      bpd_orig(k) = 0.05 * (rval * 2.0 - 1.0)
+      call slarnv(1, iseed, 1, rval)
+      apd_orig(k) = 0.1 * (rval(1) * 2.0 - 1.0)
+      call slarnv(1, iseed, 1, rval)
+      bpd_orig(k) = 0.05 * (rval(1) * 2.0 - 1.0)
       k = k + 1
     end do
   end do
@@ -145,6 +144,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

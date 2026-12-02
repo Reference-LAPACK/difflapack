@@ -12,8 +12,8 @@ program test_cptsv_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  real :: rr(1), ri(1)
 
   real :: d(n), dd(ndir, n), d_orig(n)
   real :: dd_orig(ndir, n), d_plus(n), d_minus(n)
@@ -25,42 +25,48 @@ program test_cptsv_dv
   real :: rel_err, max_err
 
   external :: cptsv, cptsv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3661, MOD(1037+(42 + strict_try - 1)*7, 4096), MOD(1406+(42 + strict_try - 1)*13, 4096), 2*MOD(730+(42 + strict_try - 1)*19, 2048)+1/)
 
     do i = 1, n
       d_orig(i) = 2.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      e_orig(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.2e0, (ri * 2.0e0 - 1.0e0) * 0.2e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      e_orig(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.2e0, (ri(1) * 2.0e0 - 1.0e0) * 0.2e0, 4)
       d_orig(i) = d_orig(i) + abs(e_orig(i))
       d_orig(i + 1) = d_orig(i + 1) + abs(e_orig(i))
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 
     do idir = 1, ndir
       do i = 1, n
-        call random_number(rr)
-        dd_orig(idir, i) = (rr * 2.0e0 - 1.0e0) * 0.1e0
+        call slarnv(1, iseed, 1, rr)
+        dd_orig(idir, i) = (rr(1) * 2.0e0 - 1.0e0) * 0.1e0
       end do
       do i = 1, nm1
-        call random_number(rr); call random_number(ri)
-        de_orig(idir, i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, (ri * 2.0e0 - 1.0e0) * 0.1e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        de_orig(idir, i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.1e0, (ri(1) * 2.0e0 - 1.0e0) * 0.1e0, 4)
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          bd_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          bd_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
     end do

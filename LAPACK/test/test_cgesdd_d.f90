@@ -16,8 +16,15 @@ program test_cgesdd_d
   character, parameter :: jobz = 'S'
 
   external :: cgesdd, cgesdd_d, zgesdd
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, lwork_z, i, j, ii, icase, m, n, k, seed_array(33)
+  integer :: info, info_fd, lwork, lwork_z, i, j, ii, icase, m, n, k, iseed(4)
   integer :: iwork(liwork)
   integer :: iwork_z(liwork)
   real :: rwork(lrwork)
@@ -29,7 +36,7 @@ program test_cgesdd_d
   complex*16 :: az(lda, nmax), adz(lda, nmax), afdz(lda, nmax)
   complex*16 :: uz(1, 1), vtz(1, 1)
   double precision :: spz(kmax), smz(kmax), rwkz(lrwork), h8
-  real :: rval, rval2, abs_err, abs_ref, rel_err, max_rel, fd_sp
+  real :: rval(1), rval2(1), abs_err, abs_ref, rel_err, max_rel, fd_sp
 
   allocate (work(1))
 
@@ -43,8 +50,7 @@ program test_cgesdd_d
     end if
     k = min(m, n)
 
-    seed_array = 410 + icase
-    call random_seed(put=seed_array)
+    iseed = (/226, MOD(1808+(410 + icase)*7, 4096), MOD(1944+(410 + icase)*13, 4096), 2*MOD(1145+(410 + icase)*19, 2048)+1/)
 
     a = (0.0e0, 0.0e0)
     do j = 1, k
@@ -53,9 +59,9 @@ program test_cgesdd_d
     do j = 1, n
       do i = 1, m
         if (i /= j) then
-          call random_number(rval)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval - 0.5e0) * 3.0e-2, (rval2 - 0.5e0) * 3.0e-2)
+          call slarnv(1, iseed, 1, rval)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval(1) - 0.5e0) * 3.0e-2, (rval2(1) - 0.5e0) * 3.0e-2)
         end if
       end do
     end do
@@ -63,9 +69,9 @@ program test_cgesdd_d
     ad = (0.0e0, 0.0e0)
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        ad(i, j) = cmplx((rval - 0.5e0) * 0.15e0, (rval2 - 0.5e0) * 0.15e0)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        ad(i, j) = cmplx((rval(1) - 0.5e0) * 0.15e0, (rval2(1) - 0.5e0) * 0.15e0)
       end do
     end do
 

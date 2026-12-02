@@ -2,14 +2,21 @@
 program test_chpgvd_d
   implicit none
   external :: chpgvd, chpgvd_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, np = n*(n+1)/2
   integer, parameter :: lwork = 2*n*n + 10*n
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: itype, info, info_fd, i, j, k, seed_array(33)
-  real :: rval1, rval2
+  integer :: itype, info, info_fd, i, j, k, iseed(4)
+  real :: rval1(1), rval2(1)
 
   complex :: ap(np), apd(np), bp(np), bpd(np)
   complex :: z(ldz, n), zd(ldz, n)
@@ -33,17 +40,16 @@ program test_chpgvd_d
   logical :: has_large_errors
 
   itype = 1; jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1115, 3276, 2804, 1557/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(rval1); call random_number(rval2)
-      ap_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.1e0, (rval2*2.0e0-1.0e0)*0.1e0)
-      call random_number(rval1); call random_number(rval2)
-      bp_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.1e0, (rval2(1)*2.0e0-1.0e0)*0.1e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      bp_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
       if (i == j) then
         ap_orig(k) = cmplx(real(j)*3.0e0, 0.0e0)
         bp_orig(k) = cmplx(2.0e0 + real(j)*0.5e0, 0.0e0)
@@ -62,10 +68,10 @@ program test_chpgvd_d
   end do
 
   do k = 1, np
-    call random_number(rval1); call random_number(rval2)
-    apd_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.2e0, (rval2*2.0e0-1.0e0)*0.2e0)
-    call random_number(rval1); call random_number(rval2)
-    bpd_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+    call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+    apd_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.2e0, (rval2(1)*2.0e0-1.0e0)*0.2e0)
+    call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+    bpd_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
   end do
   k = 0
   do j = 1, n

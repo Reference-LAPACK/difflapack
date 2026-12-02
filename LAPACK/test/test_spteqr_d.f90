@@ -3,6 +3,13 @@
 program test_spteqr_d
   implicit none
   external :: spteqr, spteqr_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   character :: compz
@@ -18,22 +25,21 @@ program test_spteqr_d
   real :: d_backward(n), e_backward(n-1), z_backward(ldz, n)
   real :: work_fd(4*n)
   integer :: info_fd, i
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   compz = 'I'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3370, 1209, 2290, 3045/)
   do i = 1, n
-    call random_number(d_orig(i))
+    call slarnv(1, iseed, 1, d_orig(i))
     d_orig(i) = d_orig(i) * 2.0e0 + 1.0e0
-    call random_number(dd_orig(i))
+    call slarnv(1, iseed, 1, dd_orig(i))
     dd_orig(i) = dd_orig(i) * 2.0e0 - 1.0e0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i))
+    call slarnv(1, iseed, 1, e_orig(i))
     e_orig(i) = (e_orig(i) * 2.0e0 - 1.0e0) * 0.5e0
-    call random_number(ed_orig(i))
+    call slarnv(1, iseed, 1, ed_orig(i))
     ed_orig(i) = ed_orig(i) * 2.0e0 - 1.0e0
   end do
 

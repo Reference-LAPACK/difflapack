@@ -3,6 +3,13 @@ program test_cpotrs_b
   use lapack_linear_test_helpers, only: lapack_strict_check_cposv
   implicit none
   external :: cpotrf, cpotrs, cpotrs_b, cposv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
   real, parameter :: h = 1.0e-4
   character(len=1) :: uplo
@@ -10,8 +17,8 @@ program test_cpotrs_b
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j
   logical :: strict_ok
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  real :: rr(1), ri(1)
   complex :: a(lda,n), b(ldb,nrhs)
   complex :: a_orig(lda,n), b_orig(ldb,nrhs), adb(lda,n), bdb(ldb,nrhs)
   complex :: x_bar(ldb,nrhs), a_dir(lda,n), b_dir(ldb,nrhs)
@@ -28,17 +35,16 @@ program test_cpotrs_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2992, MOD(1911+(42 + strict_try - 1)*7, 4096), MOD(3639+(42 + strict_try - 1)*13, 4096), 2*MOD(75+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          a_orig(i, j) = cmplx(real(n) + rr(1), 0.0e0, 4)
         else
-          call random_number(rr); call random_number(ri)
-          a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 4)
         end if
       end do
     end do
@@ -49,23 +55,23 @@ program test_cpotrs_b
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
-        call random_number(rr); call random_number(ri)
-        x_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        x_bar(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, 0.0e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          a_dir(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.1e0, 0.0e0, 4)
         else
-          call random_number(rr); call random_number(ri)
-          a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.1e0, (ri * 2.0e0 - 1.0e0) * 0.1e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          a_dir(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.1e0, (ri(1) * 2.0e0 - 1.0e0) * 0.1e0, 4)
         end if
       end do
     end do

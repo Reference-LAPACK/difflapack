@@ -9,14 +9,21 @@ program test_dgesdd_d
   character, parameter :: jobz = 'S'
 
   external :: dgesdd, dgesdd_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, i, j, ii, icase, m, n, k, seed_array(33)
+  integer :: info, info_fd, lwork, i, j, ii, icase, m, n, k, iseed(4)
   integer :: iwork(liwork)
   double precision :: a(lda, nmax), ad(lda, nmax), a_fd(lda, nmax)
   double precision :: s(kmax), sd(kmax), s_p(kmax), s_m(kmax)
   double precision :: u(ldu, kmax), du(ldu, kmax), vt(ldvt, nmax), dvt(ldvt, nmax)
   double precision, allocatable :: work(:)
-  double precision :: rval, abs_err, abs_ref, rel_err, max_rel
+  double precision :: rval(1), abs_err, abs_ref, rel_err, max_rel
 
   allocate (work(1))
 
@@ -30,14 +37,13 @@ program test_dgesdd_d
     end if
     k = min(m, n)
 
-    seed_array = 200 + icase
-    call random_seed(put=seed_array)
+    iseed = (/1763, MOD(2308+(200 + icase)*7, 4096), MOD(3219+(200 + icase)*13, 4096), 2*MOD(752+(200 + icase)*19, 2048)+1/)
     a = 0.0d0
     ad = 0.0d0
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        a(i, j) = (rval - 0.5d0) * 0.4d0
+        call dlarnv(1, iseed, 1, rval)
+        a(i, j) = (rval(1) - 0.5d0) * 0.4d0
       end do
     end do
     do j = 1, min(m, n)
@@ -46,8 +52,8 @@ program test_dgesdd_d
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad(i, j) = (rval - 0.5d0) * 0.2d0
+        call dlarnv(1, iseed, 1, rval)
+        ad(i, j) = (rval(1) - 0.5d0) * 0.2d0
       end do
     end do
 

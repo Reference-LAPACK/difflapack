@@ -3,13 +3,20 @@ program test_cgelss_dv
   implicit none
 
   external :: cgelss_d, cgelss_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
   integer, parameter :: k = min(m, n)
 
   integer :: info, idir, i, j, rank
-  integer :: seed_array(33)
-  real :: rval, rcond
+  integer :: iseed(4)
+  real :: rval(1), rcond
 
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: ad_all(ndir, lda, n), bd_all(ndir, ldb, nrhs)
@@ -30,13 +37,12 @@ program test_cgelss_dv
   write (*, '(1x,a)') 'Testing CGELSS_DV (vector forward LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2393, 1097, 367, 2237/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
   do j = 1, min(m, n)
@@ -45,22 +51,22 @@ program test_cgelss_dv
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do idir = 1, ndir
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad_all(idir, i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ad_all(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, nrhs
       do i = 1, m
-        call random_number(rval)
-        bd_all(idir, i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        bd_all(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
   end do

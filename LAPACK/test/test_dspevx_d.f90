@@ -2,9 +2,16 @@
 program test_dspevx_d
   implicit none
   external :: dspevx, dspevx_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 10, ldz = n, npack = n*(n+1)/2, lwork = 8*n
   character :: jobz, range, uplo
-  integer :: info, m, i, j, k, seed_array(33), info_fd, m_fd, il, iu
+  integer :: info, m, i, j, k, iseed(4), info_fd, m_fd, il, iu
   double precision :: vl, vu, abstol
   integer :: iwork(5*n), ifail(n)
   double precision :: ap(npack), apd(npack), w(n), z(ldz, n), wd(n), zd(ldz, n)
@@ -18,19 +25,18 @@ program test_dspevx_d
 
   jobz = 'V'; range = 'A'; uplo = 'L'
   il = 1; iu = n; vl = 0.0d0; vu = 0.0d0; abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/317, 942, 106, 1271/)
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(ap(k))
+      call dlarnv(1, iseed, 1, ap(k))
       if (i == j) ap(k) = real(j)
       if (i /= j) ap(k) = (ap(k) * 2.0d0 - 1.0d0) * 0.1d0
     end do
   end do
   do k = 1, npack
-    call random_number(apd(k))
+    call dlarnv(1, iseed, 1, apd(k))
     apd(k) = apd(k) * 2.0d0 - 1.0d0
   end do
   ap_orig = ap; apd_orig = apd

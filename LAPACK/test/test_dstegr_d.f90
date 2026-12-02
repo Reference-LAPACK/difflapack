@@ -4,6 +4,13 @@ program test_dstegr_d
   use test_precheck_common, only: make_well_separated_tridiag_dp
   implicit none
   external :: dstegr, dstegr_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, ldz = n
   character :: jobz, range
@@ -23,7 +30,7 @@ program test_dstegr_d
   double precision, allocatable :: work_fd(:)
   integer, allocatable :: iwork_fd(:)
   integer :: isuppz_fd(2*n), info_fd, m_fd, i
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   jobz = 'V'; range = 'A'
   vl = 0.0d0; vu = 0.0d0; il = 0; iu = 0; abstol = 0.0d0
@@ -37,14 +44,14 @@ program test_dstegr_d
   allocate(work(lwork), workd(lwork), iwork(liwork))
   allocate(work_fd(lwork), iwork_fd(liwork))
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/3130, 3628, 2934, 2583/)
   do i = 1, n
-    call random_number(d_orig(i)); d_orig(i) = d_orig(i) * 2.0d0 - 1.0d0
-    call random_number(dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, d_orig(i)); d_orig(i) = d_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0d0 - 1.0d0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i)); e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
-    call random_number(ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, e_orig(i)); e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
   end do
   call make_well_separated_tridiag_dp(d_orig, e_orig, n)
   

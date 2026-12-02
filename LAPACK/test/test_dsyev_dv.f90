@@ -5,6 +5,13 @@ program test_dsyev_dv
   use test_precheck_common, only: has_tiny_eigengap_real_dp
   implicit none
   external :: dsyev, dsyev_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ndir = 2
   double precision, parameter :: h = 1.0d-6
@@ -13,7 +20,7 @@ program test_dsyev_dv
   character :: jobz_values(2)
   character :: uplo_values(2)
   integer :: uplo_idx, jobz_idx
-  integer :: info, m, idir, i, j, seed_array(33), lwork
+  integer :: info, m, idir, i, j, iseed(4), lwork
   double precision :: a(lda, n), w(n), ad(ndir, lda, n), wd(ndir, n)
   double precision :: ad_orig(ndir, lda, n)
   double precision :: z_orig(lda, n)
@@ -61,8 +68,7 @@ program test_dsyev_dv
     write (*, '(1x,a,a1,a,a1)') 'JOBZ = ', jobz, '  UPLO = ', uplo
     write (*, '(1x,a)') '----------------------------------------'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/808, 4071, 3478, 3191/)
 
     a = 0.0d0
     do i = 1, n
@@ -71,14 +77,14 @@ program test_dsyev_dv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1d0
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1d0
         end do
       end do
@@ -89,7 +95,7 @@ program test_dsyev_dv
       do idir = 1, ndir
         do j = 1, n
           do i = j, n
-            call random_number(ad(idir, i, j))
+            call dlarnv(1, iseed, 1, ad(idir, i, j))
             ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
           end do
         end do
@@ -98,7 +104,7 @@ program test_dsyev_dv
       do idir = 1, ndir
         do j = 1, n
           do i = 1, j
-            call random_number(ad(idir, i, j))
+            call dlarnv(1, iseed, 1, ad(idir, i, j))
             ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
           end do
         end do

@@ -13,11 +13,18 @@ contains
     character(*), intent(in) :: label
 
     external :: cgelst_b, cgelst_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     integer :: sol_dim, mn, lda_v, ldb_v
     integer :: info, idir, i, j
-    integer :: seed_array(33)
-    real :: rval
+    integer :: iseed(4)
+    real :: rval(1)
 
     complex, allocatable :: a_orig(:,:), b_orig(:,:)
     complex, allocatable :: xbar_all(:,:,:)
@@ -47,13 +54,12 @@ contains
     write (*, '(1x,a)') label
     write (*, '(1x,a)') '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/1449, 3535, 3087, 3583/)
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        a_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, min(m, n)
@@ -63,16 +69,16 @@ contains
     b_orig = 0.0e0
     do j = 1, nrhs
       do i = 1, mn
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, sol_dim
-          call random_number(rval)
-          xbar_all(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          xbar_all(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do

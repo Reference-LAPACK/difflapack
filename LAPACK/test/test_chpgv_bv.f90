@@ -4,6 +4,13 @@ program test_chpgv_bv
   implicit none
 
   external :: chpgv, chpgv_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4
   integer, parameter :: np = n * (n + 1) / 2
@@ -33,8 +40,8 @@ program test_chpgv_bv
   complex :: zd_mv(ndir, ldz, n)
 
   integer :: i, j, k
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
   real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_reference, rel_err, max_rel_err
   real, parameter :: fail_tol = 4.0e-1
@@ -60,23 +67,22 @@ program test_chpgv_bv
     write (*, *) 'ndir=', ndir
     write (*, *) '========================================'
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/2304, MOD(1939+(42 + uplo_idx)*7, 4096), MOD(3717+(42 + uplo_idx)*13, 4096), 2*MOD(1240+(42 + uplo_idx)*19, 2048)+1/)
 
     k = 1
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.5, 0.0)
-            call random_number(rval1)
-            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.5, 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_orig(k) = cmplx(3.0 + abs(rval1(1)), 0.0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
-            call random_number(rval1); call random_number(rval2)
-            bp_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.05, (rval2 * 2.0 - 1.0) * 0.05)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            bp_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.05, (rval2(1) * 2.0 - 1.0) * 0.05)
           end if
           k = k + 1
         end do
@@ -85,15 +91,15 @@ program test_chpgv_bv
       do j = 1, n
         do i = 1, j
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.5, 0.0)
-            call random_number(rval1)
-            bp_orig(k) = cmplx(3.0 + abs(rval1), 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.5, 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_orig(k) = cmplx(3.0 + abs(rval1(1)), 0.0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
-            call random_number(rval1); call random_number(rval2)
-            bp_orig(k) = cmplx((rval1 * 2.0 - 1.0) * 0.05, (rval2 * 2.0 - 1.0) * 0.05)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            bp_orig(k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.05, (rval2(1) * 2.0 - 1.0) * 0.05)
           end if
           k = k + 1
         end do
@@ -117,7 +123,7 @@ program test_chpgv_bv
     ! Legacy driver drew wd before building directions; consume RNG in the same order
     ! so packed tangents match the reference implementation.
     do i = 1, n
-      call random_number(rval1)
+      call slarnv(1, iseed, 1, rval1)
     end do
 
     ap_dir_full = (0.0, 0.0)
@@ -128,13 +134,13 @@ program test_chpgv_bv
         do j = 1, n
           do i = j, n
             if (i == j) then
-              call random_number(rval1)
-              ap_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.1, 0.0)
-              call random_number(rval1)
-              bp_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.02, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              ap_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              bp_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02, 0.0)
             else
-              call random_number(rval1); call random_number(rval2)
-              ap_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+              call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+              ap_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
               bp_dir_full(idir, k) = (0.0, 0.0)
             end if
             k = k + 1
@@ -144,13 +150,13 @@ program test_chpgv_bv
         do j = 1, n
           do i = 1, j
             if (i == j) then
-              call random_number(rval1)
-              ap_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.1, 0.0)
-              call random_number(rval1)
-              bp_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.02, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              ap_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              bp_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02, 0.0)
             else
-              call random_number(rval1); call random_number(rval2)
-              ap_dir_full(idir, k) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+              call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+              ap_dir_full(idir, k) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
               bp_dir_full(idir, k) = (0.0, 0.0)
             end if
             k = k + 1
@@ -160,7 +166,7 @@ program test_chpgv_bv
     end do
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
 
     max_rel_err = 0.0
@@ -172,8 +178,8 @@ program test_chpgv_bv
         end do
       else
         do i = 1, n
-          call random_number(rval1)
-          wd(i) = rval1 * 2.0 - 1.0
+          call slarnv(1, iseed, 1, rval1)
+          wd(i) = rval1(1) * 2.0 - 1.0
         end do
       end if
 

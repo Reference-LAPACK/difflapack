@@ -7,15 +7,22 @@ program test_cgesvd_b
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: cgesvd, cgesvd_b, cgemm
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, icase, m, n, k, seed_array(33)
+  integer :: info, lwork, i, j, icase, m, n, k, iseed(4)
   real :: rwork(lrwork)
   complex :: a(lda, nmax), adb(lda, nmax), ad(lda, nmax)
   real :: s(kmax), sbar(kmax)
   complex :: u(ldu, kmax), ubar(ldu, kmax), vt(ldvt, nmax), vtbar(ldvt, nmax)
   complex :: tmpmk(ldu, kmax), cref(kmax, kmax)
   complex, allocatable :: work(:)
-  real :: rval, rval2, s_only_err
+  real :: rval(1), rval2(1), s_only_err
 
   allocate (work(1))
 
@@ -29,21 +36,20 @@ program test_cgesvd_b
     end if
     k = min(m, n)
 
-    seed_array = 88 + icase
-    call random_seed(put=seed_array)
+    iseed = (/2427, MOD(152+(88 + icase)*7, 4096), MOD(3197+(88 + icase)*13, 4096), 2*MOD(1200+(88 + icase)*19, 2048)+1/)
     a = (0.0e0, 0.0e0)
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        a(i, j) = cmplx((rval - 0.5e0) * 0.35e0, (rval2 - 0.5e0) * 0.35e0)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        a(i, j) = cmplx((rval(1) - 0.5e0) * 0.35e0, (rval2(1) - 0.5e0) * 0.35e0)
       end do
     end do
     do j = 1, min(m, n)
       a(j, j) = a(j, j) + cmplx(0.5e0 * real(j), 0.12e0 * real(j))
     end do
 
-    call random_number(sbar(1:k))
+    call slarnv(1, iseed, k, sbar)
     sbar(1:k) = (sbar(1:k) - 0.5e0) * 0.1e0
     ubar = (0.0e0, 0.0e0)
     vtbar = (0.0e0, 0.0e0)

@@ -22,8 +22,8 @@ program test_dspgvd_d
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
   
   integer :: info, lwork, liwork
-  integer :: i, j, k, seed_array(33)
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4)
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda
   logical :: pass
   
@@ -42,27 +42,26 @@ program test_dspgvd_d
   write(*,*) 'Testing DSPGVD with DSPGVD_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3153, 3885, 87, 993/)
   
   ! Generate symmetric matrices in packed format (lower triangular)
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = rval * 2.0 - 1.0
+      call dlarnv(1, iseed, 1, rval)
+      ap_orig(k) = rval(1) * 2.0 - 1.0
       if (i == j) then
         ! Make diagonal elements positive and large enough for positive definiteness
-        call random_number(rval)
-        bp_orig(k) = 1.0 + 0.5 * real(i) + (rval*2-1) * 0.1
+        call dlarnv(1, iseed, 1, rval)
+        bp_orig(k) = 1.0 + 0.5 * real(i) + (rval(1)*2-1) * 0.1
       else
-        call random_number(rval)
-        bp_orig(k) = (rval*2-1) * 0.05
+        call dlarnv(1, iseed, 1, rval)
+        bp_orig(k) = (rval(1)*2-1) * 0.05
       end if
-      call random_number(rval)
-      apd_orig(k) = 0.1 * (rval * 2.0 - 1.0)
-      call random_number(rval)
-      bpd_orig(k) = 0.05 * (rval * 2.0 - 1.0)
+      call dlarnv(1, iseed, 1, rval)
+      apd_orig(k) = 0.1 * (rval(1) * 2.0 - 1.0)
+      call dlarnv(1, iseed, 1, rval)
+      bpd_orig(k) = 0.05 * (rval(1) * 2.0 - 1.0)
       k = k + 1
     end do
   end do
@@ -153,6 +152,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

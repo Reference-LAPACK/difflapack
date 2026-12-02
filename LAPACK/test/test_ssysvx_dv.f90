@@ -13,9 +13,9 @@ program test_ssysvx_dv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok
-  real :: rval, max_err, rel_err, central_diff
+  real :: rval(1), max_err, rel_err, central_diff
   real :: a(lda, n), af(ldaf, n), ad(ndir, lda, n), b(ldb, nrhs), x(ldx, nrhs), bd(ndir, ldb, nrhs)
   real :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
   real :: work(lwork), ferr(nrhs), berr(nrhs), rcond
@@ -23,6 +23,13 @@ program test_ssysvx_dv
   real :: af_w(ldaf, n), x_p(ldx, nrhs), x_m(ldx, nrhs)
 
   external :: ssysvx, ssysvx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -39,12 +46,11 @@ program test_ssysvx_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/949, MOD(3995+(42 + strict_try - 1)*7, 4096), MOD(2541+(42 + strict_try - 1)*13, 4096), 2*MOD(148+(42 + strict_try - 1)*19, 2048)+1/)
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval)
-          a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+          call slarnv(1, iseed, 1, rval)
+          a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
         end do
         if (mod(j, 2) == 0) then
           a_orig(j, j) = -2.5e0 * real(n)
@@ -55,8 +61,8 @@ program test_ssysvx_dv
       do idir = 1, ndir
         do j = 1, n
           do i = 1, j
-            call random_number(rval)
-            ad_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+            call slarnv(1, iseed, 1, rval)
+            ad_orig(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
           end do
         end do
         do j = 1, n
@@ -67,15 +73,15 @@ program test_ssysvx_dv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            bd_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+            call slarnv(1, iseed, 1, rval)
+            bd_orig(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
           end do
         end do
       end do

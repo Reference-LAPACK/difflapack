@@ -1,8 +1,15 @@
 program test_dstemr_b
   implicit none
   external :: dstemr, dstemr_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ldz=n
-  integer :: info, i, m, lwork, liwork, seed_array(33), isuppz(2*n), il, iu, nzc
+  integer :: info, i, m, lwork, liwork, iseed(4), isuppz(2*n), il, iu, nzc
   character :: jobz, range
   logical :: tryrac
   double precision :: vl, vu, h
@@ -21,16 +28,15 @@ program test_dstemr_b
   deallocate(work, iwork)
   allocate(work(lwork), workd(lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/472, 2792, 954, 29/)
   do i=1,n
     d(i)=dble(i)
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0
-    call random_number(wd(i)); wd(i)=wd(i)*2d0-1d0
+    call dlarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0
+    call dlarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2d0-1d0
   end do
   do i=1,n-1
-    call random_number(e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0
-    call random_number(edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0
+    call dlarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0
+    call dlarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0
   end do
   e(n)=0.0d0; edir(n)=0.0d0
   d0 = d; e0 = e

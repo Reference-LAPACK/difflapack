@@ -1,7 +1,6 @@
 ! SGEEVX reverse_vector: strict coverage (reordered FD; a_orig preserved; same guards as SGEEV).
 ! FD probes use SGEEV so perturbed spectra align with the differentiated driver (BALANC='N'; same eigenvalues).
 program test_sgeevx_bv
-  use test_forward_setup_common, only: test_forward_rng_init_default
   use test_precheck_common, only: has_tiny_eigengap_real_sp, make_well_separated_general_sp
   implicit none
   integer, parameter :: ndir = 2
@@ -9,8 +8,15 @@ program test_sgeevx_bv
   integer, parameter :: n = 6, lda = n, ldv = 1
   integer :: idir_loop, it, n_lambda, n_checked
   external :: sgeev, sgeevx, sgeevx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, k, i0, seed_array(33), ilo, ihi, ilo_base, ihi_base, iwork(2 * n)
+  integer :: info, lwork, i, j, k, i0, iseed(4), ilo, ihi, ilo_base, ihi_base, iwork(2 * n)
   real :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   real :: ap(lda, n), am(lda, n)
   real :: wr(n), wi(n), wrd(n), wid(n), wr_base(n), wi_base(n)
@@ -19,7 +25,7 @@ program test_sgeevx_bv
   real :: scale(n), rconde(n), rcondv(n), abnrm
   real :: scale_base(n), rconde_base(n), rcondv_base(n), abnrm_base
   real, allocatable :: work(:), workd(:)
-  real :: lp, lm, vjp_ad, vjp_fd, h, r1, Rwr
+  real :: lp, lm, vjp_ad, vjp_fd, h, r1(1), Rwr
   real :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   real :: eps_val, cluster_tol, sep_i, scale_i
   real :: lambda_vals(n)
@@ -27,17 +33,17 @@ program test_sgeevx_bv
   logical :: suite_ok
   real :: r_store(n_trials)
 
+  iseed = (/3882, 1335, 3446, 99/)
   h = 1.0e-3
   fail_tol = 8.0e-2
   lwork = 4 * n
   allocate (work(lwork), workd(lwork))
   suite_ok = .true.
 
-  call test_forward_rng_init_default(seed_array)
   do j = 1, n
     do i = 1, n
-      call random_number(r1)
-      a_orig(i, j) = 2.0e0 * r1 - 1.0e0
+      call slarnv(1, iseed, 1, r1)
+      a_orig(i, j) = 2.0e0 * r1(1) - 1.0e0
     end do
   end do
   call make_well_separated_general_sp(a_orig, lda, n)
@@ -45,8 +51,8 @@ program test_sgeevx_bv
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        adir_full(idir_loop, i, j) = (2.0e0 * r1 - 1.0e0)
+        call slarnv(1, iseed, 1, r1)
+        adir_full(idir_loop, i, j) = (2.0e0 * r1(1) - 1.0e0)
       end do
     end do
   end do
@@ -97,16 +103,16 @@ program test_sgeevx_bv
       if (.not. valid(i0)) cycle
 
       do it = 1, n_trials
-        call random_number(r_store(it))
+        call slarnv(1, iseed, 1, r_store(it))
       end do
 
       do it = 1, n_trials
         if (it == 1) then
-          r1 = r_store(it)
+          r1(1) = r_store(it)
         else
-          call random_number(r1)
+          call slarnv(1, iseed, 1, r1)
         end if
-        Rwr = (r1 * 2.0e0 - 1.0e0) * 0.5e0
+        Rwr = (r1(1) * 2.0e0 - 1.0e0) * 0.5e0
         wrd = 0.0e0
         wid = 0.0e0
         wrd(i0) = Rwr

@@ -4,6 +4,13 @@ program test_ssbevx_d
   use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbevx, ssbevx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n, ldq = n
   character :: jobz, range, uplo
@@ -19,16 +26,16 @@ program test_ssbevx_d
   real :: w_forward(n), z_forward(ldz, n), w_backward(n), z_backward(ldz, n)
   real :: work_fd(7*n), q_fd(ldq, n)
   integer :: iwork_fd(5*n), ifail_fd(n), info_fd, m_fd, i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   jobz = 'V'; range = 'A'; uplo = 'L'
   vl = 0.0; vu = 0.0; il = 0; iu = 0; abstol = 0.0
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/3580, 1898, 1237, 1097/)
   ab_orig = 0.0; abd_orig = 0.0
   do j = 1, n; do i = 1, ldab
-    call random_number(ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0 - 1.0
-    call random_number(abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0 - 1.0
   end do; end do
   call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
   

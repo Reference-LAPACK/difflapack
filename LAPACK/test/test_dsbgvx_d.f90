@@ -25,8 +25,8 @@ program test_dsbgvx_d
   DOUBLE PRECISION :: ab_bwd(ldab, n), bb_bwd(ldbb, n)
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
   
-  integer :: i, j, seed_array(33), n_checked
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4), n_checked
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda, rayleigh_dot, gap, gap_tol
   DOUBLE PRECISION, external :: real_gen_rayleigh_dot
   logical :: pass
@@ -45,8 +45,7 @@ program test_dsbgvx_d
   write(*,*) 'Testing DSBGVX with DSBGVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1346, 1601, 3277, 1683/)
   
   ! Generate simple, well-conditioned banded matrices
   ! Initialize banded storage (lower triangular)
@@ -54,10 +53,10 @@ program test_dsbgvx_d
   bb_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval*2-1)*0.1d0
+      call dlarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval(1)*2-1)*0.1d0
       if (i == j) then
-        bb_orig(1+i-j, j) = 4.0d0 + 0.2d0*real(i) + 0.1d0*rval
+        bb_orig(1+i-j, j) = 4.0d0 + 0.2d0*real(i) + 0.1d0*rval(1)
       else
         bb_orig(1+i-j, j) = 0.0d0
       end if
@@ -69,11 +68,11 @@ program test_dsbgvx_d
   bbd_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      abd_orig(1+i-j, j) = (rval*2-1) * 0.01d0  ! Increased perturbation
+      call dlarnv(1, iseed, 1, rval)
+      abd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01d0  ! Increased perturbation
       if (i == j) then
-        call random_number(rval)
-        bbd_orig(1+i-j, j) = (rval*2-1) * 0.01d0
+        call dlarnv(1, iseed, 1, rval)
+        bbd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01d0
       else
         bbd_orig(1+i-j, j) = 0.0d0
       end if
@@ -225,6 +224,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

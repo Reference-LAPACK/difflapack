@@ -13,9 +13,16 @@ program test_ssysvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rval, err_a, err_b, max_err_ab, max_err_fd
+  real :: rval(1), err_a, err_b, max_err_ab, max_err_fd
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   real :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   real :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   real :: a_orig(lda, n), b_orig(ldb, nrhs)
@@ -36,12 +43,12 @@ program test_ssysvx_bv
     suite_ok = .true.
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/uplo_idx, strict_try, 0, 43/)
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval)
-          a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+          call slarnv(2, iseed, 1, rval)
+          a_orig(i, j) = rval(1) * 0.25e0
+          a_orig(j, i) = a_orig(i, j)
         end do
         if (mod(j, 2) == 0) then
           a_orig(j, j) = -2.5e0 * real(n)
@@ -51,15 +58,15 @@ program test_ssysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(2, iseed, 1, rval)
+          b_orig(i, j) = rval(1)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+            call slarnv(2, iseed, 1, rval)
+            x_bar(idir, i, j) = rval(1)
           end do
         end do
       end do
@@ -103,8 +110,8 @@ program test_ssysvx_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, j
-          call random_number(rval)
-          a_dir(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(2, iseed, 1, rval)
+          a_dir(i, j) = rval(1)
         end do
       end do
       do j = 1, n
@@ -114,8 +121,8 @@ program test_ssysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(2, iseed, 1, rval)
+          b_dir(i, j) = rval(1)
         end do
       end do
 

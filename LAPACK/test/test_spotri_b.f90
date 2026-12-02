@@ -4,6 +4,13 @@ program test_spotri_b
   implicit none
 
   external :: spotrf, spotri, spotri_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, lda = n
   real, parameter :: h = 1.0e-3
@@ -14,8 +21,8 @@ program test_spotri_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: seed_array(33)
-  real :: rval
+  integer :: iseed(4)
+  real :: rval(1)
   real :: a(lda, n), a_orig(lda, n)
   real :: adb(lda, n), ybar(lda, n)
   real :: a_dir(lda, n)
@@ -32,13 +39,12 @@ program test_spotri_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/123, MOD(3940+(42 + strict_try - 1)*7, 4096), MOD(419+(42 + strict_try - 1)*13, 4096), 2*MOD(612+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.3e0
       end do
     end do
     do j = 1, n
@@ -50,8 +56,8 @@ program test_spotri_b
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        ybar(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ybar(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, n
@@ -61,8 +67,8 @@ program test_spotri_b
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_dir(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, n

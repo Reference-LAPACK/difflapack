@@ -14,8 +14,8 @@ program test_zhesv_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: work(lwork)
 
   complex*16 :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
@@ -27,11 +27,17 @@ program test_zhesv_d
   double precision :: max_err, rel_err
 
   external :: zhesv, zhesv_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/394, MOD(3318+(42 + strict_try - 1)*7, 4096), MOD(1659+(42 + strict_try - 1)*13, 4096), 2*MOD(1285+(42 + strict_try - 1)*19, 2048)+1/)
 
     ! Hermitian indefinite A: random lower triangle, conjugate mirror, alternating-sign real diagonal.
     do j = 1, n
@@ -43,8 +49,8 @@ program test_zhesv_d
             a_orig(i, j) = cmplx(2.5d0*dble(n), 0.0d0, 8)
           end if
         else
-          call random_number(rr); call random_number(ri)
-          a_orig(i, j) = cmplx((rr*2.0d0 - 1.0d0)*0.25d0, (ri*2.0d0 - 1.0d0)*0.25d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1)*2.0d0 - 1.0d0)*0.25d0, (ri(1)*2.0d0 - 1.0d0)*0.25d0, 8)
         end if
       end do
     end do
@@ -56,8 +62,8 @@ program test_zhesv_d
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr*2.0d0 - 1.0d0, ri*2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1)*2.0d0 - 1.0d0, ri(1)*2.0d0 - 1.0d0, 8)
       end do
     end do
 
@@ -65,11 +71,11 @@ program test_zhesv_d
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          ad_orig(i, j) = cmplx((rr*2.0d0 - 1.0d0)*0.08d0, 0.0d0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          ad_orig(i, j) = cmplx((rr(1)*2.0d0 - 1.0d0)*0.08d0, 0.0d0, 8)
         else
-          call random_number(rr); call random_number(ri)
-          ad_orig(i, j) = cmplx((rr*2.0d0 - 1.0d0)*0.08d0, (ri*2.0d0 - 1.0d0)*0.08d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          ad_orig(i, j) = cmplx((rr(1)*2.0d0 - 1.0d0)*0.08d0, (ri(1)*2.0d0 - 1.0d0)*0.08d0, 8)
         end if
       end do
     end do
@@ -81,8 +87,8 @@ program test_zhesv_d
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        bd_orig(i, j) = cmplx(rr*2.0d0 - 1.0d0, ri*2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        bd_orig(i, j) = cmplx(rr(1)*2.0d0 - 1.0d0, ri(1)*2.0d0 - 1.0d0, 8)
       end do
     end do
 

@@ -7,6 +7,13 @@ program test_dsygv_bv
   integer, parameter :: n_trials = 3
   integer :: idir, it, n_checked
   external :: dsygv, dsygv_bv, dlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1
@@ -37,7 +44,7 @@ program test_dsygv_bv
   logical :: fd_ok, suite_all, uplo_pass
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -74,8 +81,7 @@ program test_dsygv_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/2310, MOD(3000+(42 + uplo_idx)*7, 4096), MOD(1044+(42 + uplo_idx)*13, 4096), 2*MOD(1433+(42 + uplo_idx)*19, 2048)+1/)
 
     a = 0.0
     b = 0.0
@@ -87,18 +93,18 @@ program test_dsygv_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call dlarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call dlarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
@@ -119,11 +125,11 @@ program test_dsygv_bv
 
     ! Legacy drew wd and zd before tangent block; consume RNG in the same order.
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call dlarnv(1, iseed, 1, zd(i, j))
       end do
     end do
 
@@ -133,18 +139,18 @@ program test_dsygv_bv
       if (uplo == 'L') then
         do j = 1, n
           do i = j, n
-            call random_number(a_dir_full(idir, i, j))
+            call dlarnv(1, iseed, 1, a_dir_full(idir, i, j))
             a_dir_full(idir, i, j) = (a_dir_full(idir, i, j) * 2.0d0 - 1.0d0) * 0.15d0
-            call random_number(b_dir_full(idir, i, j))
+            call dlarnv(1, iseed, 1, b_dir_full(idir, i, j))
             b_dir_full(idir, i, j) = (b_dir_full(idir, i, j) * 2.0d0 - 1.0d0) * 0.12d0
           end do
         end do
       else
         do j = 1, n
           do i = 1, j
-            call random_number(a_dir_full(idir, i, j))
+            call dlarnv(1, iseed, 1, a_dir_full(idir, i, j))
             a_dir_full(idir, i, j) = (a_dir_full(idir, i, j) * 2.0d0 - 1.0d0) * 0.15d0
-            call random_number(b_dir_full(idir, i, j))
+            call dlarnv(1, iseed, 1, b_dir_full(idir, i, j))
             b_dir_full(idir, i, j) = (b_dir_full(idir, i, j) * 2.0d0 - 1.0d0) * 0.12d0
           end do
         end do
@@ -166,12 +172,12 @@ program test_dsygv_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call dlarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0d0 - 1.0d0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(zd(i, j))
+            call dlarnv(1, iseed, 1, zd(i, j))
             zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
           end do
         end do

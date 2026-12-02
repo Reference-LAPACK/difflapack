@@ -3,14 +3,21 @@ program test_ztrtrs_b
   use lapack_linear_test_helpers, only: lapack_strict_check_ztrtrs
   implicit none
   external :: ztrtrs, ztrtrs_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
   double precision, parameter :: h = 1.0d-6
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idiag
   character(len=1) :: uplo, trans, diag
   logical :: strict_ok
-  integer :: seed_array(33)
-  double precision :: rr, ri
+  integer :: iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), b(ldb, nrhs)
   complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs), adb(lda, n), bdb(ldb, nrhs)
   complex*16 :: x_bar(ldb, nrhs), a_dir(lda, n), b_dir(ldb, nrhs)
@@ -39,16 +46,15 @@ program test_ztrtrs_b
 
       strict_ok = .false.
       do strict_try = 1, strict_mat_max_try
-        seed_array = 42 + strict_try - 1 + iuplo * 17 + (idiag - 1) * 29
-      call random_seed(put=seed_array)
+        iseed = (/2727, MOD(2168+(42 + strict_try - 1 + iuplo * 17 + (idiag - 1) * 29)*7, 4096), MOD(193+(42 + strict_try - 1 + iuplo * 17 + (idiag - 1) * 29)*13, 4096), 2*MOD(1752+(42 + strict_try - 1 + iuplo * 17 + (idiag - 1) * 29)*19, 2048)+1/)
       if (uplo == 'L' .or. uplo == 'l') then
         do j = 1, n
           do i = 1, j - 1
             a_orig(i, j) = (0.0d0, 0.0d0)
           end do
           do i = j, n
-            call random_number(rr); call random_number(ri)
-            a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            a_orig(i, j) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.3d0, (ri(1) * 2.0d0 - 1.0d0) * 0.3d0, 8)
           end do
           a_orig(j, j) = a_orig(j, j) + cmplx(dble(n), 0.0d0, 8)
         end do
@@ -57,15 +63,15 @@ program test_ztrtrs_b
             a_dir(i, j) = (0.0d0, 0.0d0)
           end do
           do i = j, n
-            call random_number(rr); call random_number(ri)
-            a_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            a_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
           end do
         end do
       else
         do j = 1, n
           do i = 1, j
-            call random_number(rr); call random_number(ri)
-            a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            a_orig(i, j) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.3d0, (ri(1) * 2.0d0 - 1.0d0) * 0.3d0, 8)
           end do
           do i = j + 1, n
             a_orig(i, j) = (0.0d0, 0.0d0)
@@ -74,8 +80,8 @@ program test_ztrtrs_b
         end do
         do j = 1, n
           do i = 1, j
-            call random_number(rr); call random_number(ri)
-            a_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            a_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
           end do
           do i = j + 1, n
             a_dir(i, j) = (0.0d0, 0.0d0)
@@ -85,12 +91,12 @@ program test_ztrtrs_b
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-          call random_number(rr); call random_number(ri)
-          b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-          call random_number(rr); call random_number(ri)
-          x_bar(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          x_bar(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
 

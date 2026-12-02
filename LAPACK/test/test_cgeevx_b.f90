@@ -2,6 +2,13 @@ program test_cgeevx_b
   use test_precheck_common, only: make_well_separated_general_cp
   implicit none
   external :: cgeevx, cgeevx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldv = 1
   integer :: info, lwork, ilo, ihi, i
@@ -12,14 +19,13 @@ program test_cgeevx_b
   complex, allocatable :: work(:), workd(:)
   real :: rwork(2*n), rworkd(2*n), rwork_tmp(2*n)
 
-  integer :: j, seed_array(33)
-  real :: h, vjp_ad, vjp_fd, abs_err, abs_ref, rel_err, lp, lm, x1, x2
+  integer :: j, iseed(4)
+  real :: h, vjp_ad, vjp_fd, abs_err, abs_ref, rel_err, lp, lm, x1(1), x2(1)
 
   lwork = 4*n
   allocate(work(lwork), workd(lwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2671, 3860, 1075, 3895/)
 
   h = 1.0e-3
 
@@ -30,12 +36,12 @@ program test_cgeevx_b
   do i = 1, n
     wd(i) = dcmplx(0.2e0*real(i), -0.03e0*real(i))
     do j = 1, n
-      call random_number(x1)
-      call random_number(x2)
-      a(i, j) = dcmplx(x1*2.0e0-1.0e0, x2*2.0e0-1.0e0)
-      call random_number(x1)
-      call random_number(x2)
-      adir(i, j) = dcmplx(x1*2.0e0-1.0e0, x2*2.0e0-1.0e0) * 0.01e0
+      call slarnv(1, iseed, 1, x1)
+      call slarnv(1, iseed, 1, x2)
+      a(i, j) = dcmplx(x1(1)*2.0e0-1.0e0, x2(1)*2.0e0-1.0e0)
+      call slarnv(1, iseed, 1, x1)
+      call slarnv(1, iseed, 1, x2)
+      adir(i, j) = dcmplx(x1(1)*2.0e0-1.0e0, x2(1)*2.0e0-1.0e0) * 0.01e0
     end do
   end do
   call make_well_separated_general_cp(a, lda, n)

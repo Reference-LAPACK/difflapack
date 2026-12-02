@@ -2,6 +2,13 @@ program test_zhegvx_b
   implicit none
 
   external :: zhegvx, zhegvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10
   integer, parameter :: lda = n, ldb = n, ldz = n
@@ -27,8 +34,8 @@ program test_zhegvx_b
   double precision :: w_plus(n), w_minus(n), w_ref(n), w_plus_reord(n), w_minus_reord(n)
 
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval1, rval2, h
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1), h
   double precision :: vjp_ad, vjp_fd, dw, rel_err, abs_error, abs_reference
 
   itype = 1
@@ -53,8 +60,7 @@ program test_zhegvx_b
       uplo = 'U'
     end if
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1799, MOD(3029+(42 + uplo_idx)*7, 4096), MOD(1882+(42 + uplo_idx)*13, 4096), 2*MOD(898+(42 + uplo_idx)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
@@ -62,10 +68,10 @@ program test_zhegvx_b
           a_orig(i, j) = cmplx(1.0 + 0.5 * real(i-1),  0.0, 8)
           b_orig(i, j) = cmplx(4.0 + real(i),  0.0, 8)
         else
-          call random_number(rval1); call random_number(rval2)
-          a_orig(i, j) = cmplx((rval1*2.0-1.0)*0.05,  (rval2*2.0-1.0)*0.05, 8)
-          call random_number(rval1); call random_number(rval2)
-          b_orig(i, j) = cmplx((rval1*2.0-1.0)*0.02,  (rval2*2.0-1.0)*0.02, 8)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          a_orig(i, j) = cmplx((rval1(1)*2.0-1.0)*0.05,  (rval2(1)*2.0-1.0)*0.05, 8)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          b_orig(i, j) = cmplx((rval1(1)*2.0-1.0)*0.02,  (rval2(1)*2.0-1.0)*0.02, 8)
         end if
       end do
     end do
@@ -81,8 +87,8 @@ program test_zhegvx_b
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval1); call random_number(rval2)
-        a_dir(i, j) = cmplx((rval1*2.0-1.0)*0.1,  (rval2*2.0-1.0)*0.1, 8)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        a_dir(i, j) = cmplx((rval1(1)*2.0-1.0)*0.1,  (rval2(1)*2.0-1.0)*0.1, 8)
         b_dir(i, j) = (0.0, 0.0)
       end do
     end do
@@ -92,13 +98,13 @@ program test_zhegvx_b
       end do
     end do
     do i = 1, n
-      call random_number(rval1)
-      b_dir(i, i) = cmplx((rval1*2.0-1.0)*0.02,  0.0, 8)
+      call dlarnv(1, iseed, 1, rval1)
+      b_dir(i, i) = cmplx((rval1(1)*2.0-1.0)*0.02,  0.0, 8)
     end do
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1 * 2.0 - 1.0
+      call dlarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1) * 2.0 - 1.0
     end do
     zd = (0.0, 0.0)
 

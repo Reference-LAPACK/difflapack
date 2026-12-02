@@ -19,10 +19,17 @@ program test_dppsv_bv
   logical :: strict_ok
 
   external :: dppsv, dppsv_b, dppsv_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir, kk
-  integer :: seed_array(33)
-  double precision :: rval
+  integer :: iseed(4)
+  double precision :: rval(1)
 
   double precision :: ap(npack), b(ldb, nrhs)
   double precision :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -53,8 +60,7 @@ program test_dppsv_bv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2814, MOD(2290+(42 + strict_try - 1)*7, 4096), MOD(2870+(42 + strict_try - 1)*13, 4096), 2*MOD(1857+(42 + strict_try - 1)*19, 2048)+1/)
 
       kk = 0
       do j = 1, n
@@ -63,24 +69,24 @@ program test_dppsv_bv
           if (i == j) then
             ap_orig(kk) = 5.0d0*dble(n)
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval*2.0d0 - 1.0d0)*0.25d0
+            call dlarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1)*2.0d0 - 1.0d0)*0.25d0
           end if
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval*2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1)*2.0d0 - 1.0d0
         end do
       end do
 
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, j) = rval*2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            x_bar(idir, i, j) = rval(1)*2.0d0 - 1.0d0
           end do
         end do
       end do
@@ -152,8 +158,8 @@ program test_dppsv_bv
     max_err_fd = 0.0d0
     do idir = 1, ndir
       do kk = 1, npack
-        call random_number(rval)
-        ap_dir(kk) = rval*2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        ap_dir(kk) = rval(1)*2.0d0 - 1.0d0
       end do
       ! Convert ap_dir from L to U format if needed
       if (uplo == 'U') then
@@ -167,8 +173,8 @@ program test_dppsv_bv
       end if
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval*2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1)*2.0d0 - 1.0d0
         end do
       end do
 

@@ -3,6 +3,13 @@ program test_sspgv_dv
   use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspgv, sspgv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, npack = n*(n+1)/2, ldz = n, ndir = 2
   integer :: itype, info, lwork, idir, i
@@ -13,8 +20,8 @@ program test_sspgv_dv
   real :: ap_orig(npack), bp_orig(npack)
   real :: ap_fwd(npack), bp_fwd(npack), ap_bwd(npack), bp_bwd(npack)
   real :: w_fwd(n), w_bwd(n)
-  integer :: seed_array(33)
-  real :: rval, h_val, rel_err, max_err
+  integer :: iseed(4)
+  real :: rval(1), h_val, rel_err, max_err
   logical :: pass
 
   itype = 1
@@ -25,8 +32,7 @@ program test_sspgv_dv
 
   allocate(z(ldz, n), zd(ndir, ldz, n), work(lwork), workd(ndir, lwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/213, 571, 2083, 1205/)
   call init_packed_pair(ap_orig, bp_orig, apd, bpd, n, npack, ndir)
   call make_well_separated_packed_sp(ap_orig, n, uplo)
 
@@ -85,20 +91,20 @@ contains
     real, intent(out) :: ap0(npack), bp0(npack)
     real, intent(out) :: apd0(npack, ndir), bpd0(npack, ndir)
     integer :: i, j, k, idir
-    real :: rval
+    real :: rval(1)
     k = 0
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(rval)
-        ap0(k) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ap0(k) = rval(1) * 2.0e0 - 1.0e0
         if (i == j) then
           bp0(k) = 1.0e0 + 0.5e0 * real(i)
-          call random_number(rval)
-          bp0(k) = bp0(k) + 0.01e0 * rval
+          call slarnv(1, iseed, 1, rval)
+          bp0(k) = bp0(k) + 0.01e0 * rval(1)
         else
-          call random_number(rval)
-          bp0(k) = 0.05e0 * (rval * 2.0e0 - 1.0e0)
+          call slarnv(1, iseed, 1, rval)
+          bp0(k) = 0.05e0 * (rval(1) * 2.0e0 - 1.0e0)
         end if
       end do
     end do
@@ -107,10 +113,10 @@ contains
       do j = 1, n
         do i = j, n
           k = k + 1
-          call random_number(rval)
-          apd0(k, idir) = 0.1e0 * (rval * 2.0e0 - 1.0e0)
-          call random_number(rval)
-          bpd0(k, idir) = 0.05e0 * (rval * 2.0e0 - 1.0e0)
+          call slarnv(1, iseed, 1, rval)
+          apd0(k, idir) = 0.1e0 * (rval(1) * 2.0e0 - 1.0e0)
+          call slarnv(1, iseed, 1, rval)
+          bpd0(k, idir) = 0.05e0 * (rval(1) * 2.0e0 - 1.0e0)
         end do
       end do
     end do

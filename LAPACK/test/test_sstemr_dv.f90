@@ -3,11 +3,18 @@
 program test_sstemr_dv
   implicit none
   external :: sstemr, sstemr_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2
   character :: jobz, range
   integer :: info, m, idir, i, j, lwork, liwork, il, iu, nzc
-  integer :: isuppz(2*n), seed_array(33), info_fd
+  integer :: isuppz(2*n), iseed(4), info_fd
   real :: d(n), e(n), w(n), z(ldz, n)
   real :: dd(ndir, n), ed(ndir, n), wd(ndir, n), zd(ndir, ldz, n)
   real, allocatable :: work(:), workd(:,:)
@@ -32,8 +39,7 @@ program test_sstemr_dv
   vu = 0.0e0
   abstol = 0.0e0
   tryrac = .true.
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2360, 1893, 1163, 3963/)
   lwork = -1
   liwork = -1
   allocate(work(1), iwork(1))
@@ -53,11 +59,11 @@ program test_sstemr_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call slarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0e0 - 1.0e0
     end do
     do i = 1, n
-      call random_number(ed(idir, i))
+      call slarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0e0 - 1.0e0
     end do
   end do

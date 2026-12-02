@@ -2,7 +2,6 @@
 ! eigengap guard; reordered FD eigenvalues; SKIP on adjoint/FD mismatch or n_checked==0).
 program test_cgeevx_bv
   use test_precheck_common, only: make_well_separated_general_cp
-  use test_forward_setup_common, only: test_forward_rng_init_default
   use test_ggev_reverse_common, only: ggev_precheck_tiny_eigengap_complex_sp
   implicit none
 
@@ -11,15 +10,22 @@ program test_cgeevx_bv
   integer, parameter :: n = 4, lda = n, ldv = 1
   integer :: idir_loop, it, n_lambda, n_checked
   external :: cgeev, cgeevx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, k, i0, seed_array(33), ilo, ihi
+  integer :: info, lwork, i, j, k, i0, iseed(4), ilo, ihi
   complex :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   complex :: w(n), w_base(n), wp(n), wm(n), wd(n)
   complex :: vl(1, 1), vr(1, 1), vld(1, 1), vrd(1, 1)
   real :: scale(n), rconde(n), rcondv(n), abnrm
   complex, allocatable :: work(:), workd(:)
   real :: rwork(2 * n), rworkd(2 * n), rwork_tmp(2 * n)
-  real :: h, r1, r2, vjp_ad, vjp_fd, lp, lm
+  real :: h, r1(1), r2(1), vjp_ad, vjp_fd, lp, lm
   real :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   real :: eps_val, cluster_tol, sep_i, scale_i, dist_ik
   complex :: lambda_vals(n)
@@ -27,18 +33,18 @@ program test_cgeevx_bv
   logical :: suite_ok
   real :: r1_store(n_trials), r2_store(n_trials)
 
+  iseed = (/462, 1085, 1055, 3743/)
   h = 1.0e-3
   fail_tol = 8.0e-2
   lwork = 4 * n
   allocate (work(lwork), workd(lwork))
   suite_ok = .true.
 
-  call test_forward_rng_init_default(seed_array)
   do j = 1, n
     do i = 1, n
-      call random_number(r1)
-      call random_number(r2)
-      a_orig(i, j) = dcmplx(2.0e0 * r1 - 1.0e0, 2.0e0 * r2 - 1.0e0)
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      a_orig(i, j) = dcmplx(2.0e0 * r1(1) - 1.0e0, 2.0e0 * r2(1) - 1.0e0)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
@@ -46,9 +52,9 @@ program test_cgeevx_bv
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        call random_number(r2)
-        adir_full(idir_loop, i, j) = dcmplx((2.0e0 * r1 - 1.0e0), (2.0e0 * r2 - 1.0e0))
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        adir_full(idir_loop, i, j) = dcmplx((2.0e0 * r1(1) - 1.0e0), (2.0e0 * r2(1) - 1.0e0))
       end do
     end do
   end do
@@ -97,20 +103,20 @@ program test_cgeevx_bv
       if (.not. valid(i0)) cycle
 
       do it = 1, n_trials
-        call random_number(r1_store(it))
-        call random_number(r2_store(it))
+        call slarnv(1, iseed, 1, r1_store(it))
+        call slarnv(1, iseed, 1, r2_store(it))
       end do
 
       do it = 1, n_trials
         if (it == 1) then
-          r1 = r1_store(it)
-          r2 = r2_store(it)
+          r1(1) = r1_store(it)
+          r2(1) = r2_store(it)
         else
-          call random_number(r1)
-          call random_number(r2)
+          call slarnv(1, iseed, 1, r1)
+          call slarnv(1, iseed, 1, r2)
         end if
         wd = (0.0e0, 0.0e0)
-        wd(i0) = dcmplx((2.0e0 * r1 - 1.0e0) * 0.5e0, (2.0e0 * r2 - 1.0e0) * 0.5e0)
+        wd(i0) = dcmplx((2.0e0 * r1(1) - 1.0e0) * 0.5e0, (2.0e0 * r2(1) - 1.0e0) * 0.5e0)
 
         do idir_loop = 1, ndir
           associate (adir => adir_full(idir_loop, :, :))

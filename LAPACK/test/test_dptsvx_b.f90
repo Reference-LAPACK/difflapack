@@ -10,9 +10,9 @@ program test_dptsvx_b
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok
-  double precision :: rval, vjp_ad, vjp_fd, j_p, j_m, rel_err
+  double precision :: rval(1), vjp_ad, vjp_fd, j_p, j_m, rel_err
   double precision :: d(n), e(nm1), df(n), ef(nm1), b(ldb, nrhs), x(ldx, nrhs)
   double precision :: dd(n), ed(nm1), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   double precision :: d_o(n), e_o(nm1), b_o(ldb, nrhs)
@@ -22,44 +22,50 @@ program test_dptsvx_b
   double precision :: df_w(n), ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: dptsvx, dptsvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/200, MOD(4001+(42 + strict_try - 1)*7, 4096), MOD(3180+(42 + strict_try - 1)*13, 4096), 2*MOD(959+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0d0 * dble(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_o(i) = (rval * 2.0d0 - 1.0d0) * 0.2d0
+      call dlarnv(1, iseed, 1, rval)
+      e_o(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.2d0
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_o(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        b_o(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do i = 1, n
-      call random_number(rval)
-      d_d(i) = (rval * 2.0d0 - 1.0d0) * 0.08d0
+      call dlarnv(1, iseed, 1, rval)
+      d_d(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.08d0
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_d(i) = (rval * 2.0d0 - 1.0d0) * 0.08d0
+      call dlarnv(1, iseed, 1, rval)
+      e_d(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.08d0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_d(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        b_d(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        x_bar(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        x_bar(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     strict_ok = lapack_strict_check_dptsvx(n, d_o, e_o)

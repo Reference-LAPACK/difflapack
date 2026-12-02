@@ -19,8 +19,8 @@ program test_cgeevx_d
   REAL :: scale_fd(n), rconde_fd(n), rcondv_fd(n), abnrm_fd
   integer :: ilo_fd, ihi_fd
 
-  integer :: i, j, seed_array(33)
-  REAL :: rval1, rval2, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  REAL :: rval1(1), rval2(1), max_error, relative_error, h_val
   logical :: pass
 
   lwork = 4*n
@@ -30,17 +30,16 @@ program test_cgeevx_d
   write(*,*) 'Testing CGEEVX with CGEEVX_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/146, 125, 1343, 1859/)
 
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      a_orig(i,j) = cmplx(rval1*2-1, rval2*2-1)
-      call random_number(rval1)
-      call random_number(rval2)
-      ad_orig(i,j) = cmplx(rval1*2-1, rval2*2-1)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      a_orig(i,j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ad_orig(i,j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
@@ -117,6 +116,13 @@ contains
     integer :: perm(nn)
     logical :: used(nn)
     complex :: w_temp(nn)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     used = .false.
     do ii = 1, nn

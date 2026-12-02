@@ -30,8 +30,8 @@ program test_chpevd_d
   real :: w_backward(n)
   
   integer :: i, k
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -52,13 +52,12 @@ program test_chpevd_d
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/2563, MOD(2455+(42 + uplo_idx)*7, 4096), MOD(3102+(42 + uplo_idx)*13, 4096), 2*MOD(1868+(42 + uplo_idx)*19, 2048)+1/)
     
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      ap_orig(k) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
     end do
     call make_well_separated_packed_cp(ap_orig, n, uplo)
     k = 1
@@ -75,9 +74,9 @@ program test_chpevd_d
     end if
     
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      apd_orig(k) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      apd_orig(k) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
     end do
     k = 1
     if (uplo == 'L') then
@@ -144,6 +143,13 @@ contains
     real :: central_diff_real, central_diff_imag, ad_result_real, ad_result_imag
     integer :: ii, jj
     logical :: pass
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0e0
     max_error_z = 0.0e0

@@ -7,8 +7,15 @@ program test_zgesvd_bv
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: zgesvd, zgesvd_bv, zgemm
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, m, n, k, seed_array(33)
+  integer :: info, lwork, i, j, idir, m, n, k, iseed(4)
   double precision :: rwork(lrwork)
   complex*16 :: a(lda, nmax), aref(lda, nmax)
   complex*16, allocatable :: adb_bv(:, :, :)
@@ -16,15 +23,14 @@ program test_zgesvd_bv
   complex*16 :: u(ldu, lds), ubar(ndir, ldu, lds), vt(ldvt, nmax), vtbar(ndir, ldvt, nmax)
   complex*16 :: tmpmk(ldu, lds), cref(lds, lds)
   complex*16, allocatable :: work(:)
-  double precision :: rval, rval2, max_err
+  double precision :: rval(1), rval2(1), max_err
 
   m = 7
   n = 4
   k = min(m, n)
   allocate (adb_bv(ndir, lda, n))
 
-  seed_array = 902
-  call random_seed(put=seed_array)
+  iseed = (/1985, 3762, 1019, 3827/)
   ! Well-separated spectrum (helps ZGESVD_B internal eps_sep paths in other tests).
   a = (0.0d0, 0.0d0)
   do j = 1, n
@@ -32,14 +38,14 @@ program test_zgesvd_bv
   end do
   do j = 1, n
     do i = 1, min(m, j - 1)
-      call random_number(rval)
-      call random_number(rval2)
-      a(i, j) = cmplx((rval - 0.5d0) * 0.04d0,  (rval2 - 0.5d0) * 0.04d0, 8)
+      call dlarnv(1, iseed, 1, rval)
+      call dlarnv(1, iseed, 1, rval2)
+      a(i, j) = cmplx((rval(1) - 0.5d0) * 0.04d0,  (rval2(1) - 0.5d0) * 0.04d0, 8)
     end do
   end do
 
   do idir = 1, ndir
-    call random_number(sbar(idir, 1:k))
+    call dlarnv(1, iseed, k, sbar(idir, 1))
     sbar(idir, 1:k) = (sbar(idir, 1:k) - 0.5d0) * 0.08d0
   end do
 

@@ -4,13 +4,17 @@ program test_ssygvx_dv
   use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygvx, ssygvx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, ndir = 2
   integer, parameter :: il = 1, iu = n, lwork = 8*n
-  integer, parameter :: liwork = 3 + 5*n
-
-
-  integer :: itype, info, m, idir, i, j, seed_array(33), iwork(5*n), ifail(n)
+  integer :: itype, info, m, idir, i, j, iseed(4), iwork(5*n), ifail(n)
   character :: jobz, range, uplo
   real :: a(lda, n), b(ldb, n), w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
   real :: ad(ndir, lda, n), bd(ndir, ldb, n)
@@ -22,6 +26,7 @@ program test_ssygvx_dv
   real :: work_fd(lwork)
   integer :: info_fd, m_fd, ifail_fd(n)
   real :: max_err_w, max_err_z, rel_err, central_diff, ad_result, dot_val
+  real :: rval(1)
   logical :: has_large_errors
 
   itype = 1
@@ -30,21 +35,20 @@ program test_ssygvx_dv
   uplo = 'L'
   vl = 0.0e0
   vu = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3756, 300, 1271, 3953/)
 
   do j = 1, n
     do i = j, n
-      call random_number(a(i, j))
-      a(i, j) = (a(i, j) * 2.0e0 - 1.0e0) * 0.1
+      call slarnv(1, iseed, 1, rval)
+      a(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.1
       if (i == j) a(i, j) = 1.0e0 * i
       a(j, i) = a(i, j)
     end do
   end do
   do j = 1, n
     do i = j, n
-      call random_number(b(i, j))
-      b(i, j) = (b(i, j) * 2.0e0 - 1.0e0) * 0.01
+      call slarnv(1, iseed, 1, rval)
+      b(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.01
       if (i == j) b(i, j) = 1.0e0 * i + 0.5
       b(j, i) = b(i, j)
     end do
@@ -52,15 +56,15 @@ program test_ssygvx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, n
-        call random_number(ad(idir, i, j))
-        ad(idir, i, j) = ad(idir, i, j) * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ad(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         ad(idir, j, i) = ad(idir, i, j)
       end do
     end do
     do j = 1, n
       do i = j, n
-        call random_number(bd(idir, i, j))
-        bd(idir, i, j) = bd(idir, i, j) * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        bd(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         bd(idir, j, i) = bd(idir, i, j)
       end do
     end do
@@ -149,8 +153,4 @@ program test_ssygvx_dv
   end do
 
   write(*,'(1x,a)') 'PASS: SSYGVX_DV agrees with finite differences'
-
-  write (*, '(1x,a,es12.4)') 'Max rel err (W): ', max_err_w
-  write (*, '(1x,a,es12.4)') 'Max rel err (Z): ', max_err_z
-
 end program test_ssygvx_dv

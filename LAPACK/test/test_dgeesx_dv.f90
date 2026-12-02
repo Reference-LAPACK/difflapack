@@ -12,9 +12,9 @@ program test_dgeesx_dv
   double precision :: a_orig(lda, n), ad_orig(ndir, lda, n)
   double precision :: wr_forward(n), wi_forward(n), wr_backward(n), wi_backward(n)
   double precision :: vs_dummy(ldvs, n)
-  integer :: i, j, k, idir, seed_array(33)
+  integer :: i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  double precision :: rval1, h_val, eps_val, cluster_tol, sep_i, scale_i
+  double precision :: rval1(1), h_val, eps_val, cluster_tol, sep_i, scale_i
   double precision :: rel_err, max_rel_err, deriv_floor, fail_tol, fd_val
   logical :: pass
 
@@ -24,8 +24,7 @@ program test_dgeesx_dv
   liwork = 1
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2420, 2713, 2606, 3967/)
 
   a_orig = 0.0d0
   do i = 1, n
@@ -34,16 +33,16 @@ program test_dgeesx_dv
   do j = 1, n
     do i = 1, n
       if (i /= j) then
-        call random_number(rval1)
-        a_orig(i, j) = 0.15d0 * (rval1 * 2.0d0 - 1.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        a_orig(i, j) = 0.15d0 * (rval1(1) * 2.0d0 - 1.0d0)
       end if
     end do
   end do
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        ad_orig(idir, i, j) = 1.0d-3 * (2.0d0 * rval1 - 1.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        ad_orig(idir, i, j) = 1.0d-3 * (2.0d0 * rval1(1) - 1.0d0)
       end do
     end do
   end do
@@ -157,6 +156,13 @@ recursive subroutine search_perm_sxdv(level, n_in, wr_ref, wi_ref, wr_tgt, wi_tg
   double precision, intent(in) :: current_cost
   integer :: jj
   double precision :: new_cost
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   if (current_cost >= best_cost) return
   if (level > n_in) then
     best_cost = current_cost

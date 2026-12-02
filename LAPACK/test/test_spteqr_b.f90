@@ -1,8 +1,15 @@
 program test_spteqr_b
   implicit none
   external :: spteqr, spteqr_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ldz=n, ne=n-1
-  integer :: info, i, seed_array(33)
+  integer :: info, i, iseed(4)
   character :: compz
   real :: d(n), e(ne), d0(n), e0(ne), z(ldz,n), dd(n), ed(ne), w(n), wd(n), zd(ldz,n), ddir(n), edir(ne), h
   real :: dp(n), dm(n), ep(ne), em(ne), zp(ldz,n), zm(ldz,n), wp(n), wm(n), vjp_ad, vjp_fd, dw, rel_err, abs_err, abs_ref
@@ -10,16 +17,15 @@ program test_spteqr_b
 
   compz = 'I'
   h = 1.0e-3
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2015, 695, 3635, 953/)
   do i=1,n
     d(i)=real(i)+1.0
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2.0-1.0)*0.12
-    call random_number(wd(i)); wd(i)=wd(i)*2.0-1.0
+    call slarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2.0-1.0)*0.12
+    call slarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2.0-1.0
   end do
   do i=1,ne
-    call random_number(e(i)); e(i)=(e(i)*2.0-1.0)*0.3
-    call random_number(edir(i)); edir(i)=(edir(i)*2.0-1.0)*0.1
+    call slarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2.0-1.0)*0.3
+    call slarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2.0-1.0)*0.1
   end do
   z = 0.0; do i=1,n; z(i,i)=1.0; end do
   d0 = d; e0 = e

@@ -35,8 +35,8 @@ program test_chpgvx_d
   
   integer :: info, lwork, lrwork, liwork
   integer, allocatable :: iwork(:)
-  integer :: i, j, k, seed_array(33), n_checked
-  REAL :: rval, rval2, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4), n_checked
+  REAL :: rval(1), rval2(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda, rayleigh_dot, gap, gap_tol, min_diag
   REAL, external :: zherm_packed_rayleigh_dot
   logical :: pass
@@ -56,8 +56,7 @@ program test_chpgvx_d
   write(*,*) 'Testing CHPGVX with CHPGVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/145, 1564, 2789, 689/)
   
   ! Generate Hermitian matrices in packed format (lower triangular)
   k = 1
@@ -65,27 +64,27 @@ program test_chpgvx_d
     do i = j, n
       if (i == j) then
         ! Diagonal: real and positive for positive definiteness
-        call random_number(rval)
-        ap_orig(k) = dcmplx((rval * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
-        call random_number(rval)
-        bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0*rval, 0.0e0)
-        call random_number(rval)
-        apd_orig(k) = dcmplx(0.1e0 * (rval * 2.0e0 - 1.0e0), 0.0e0)
-        call random_number(rval)
-        bpd_orig(k) = dcmplx(0.01e0 * (rval * 2.0e0 - 1.0e0), 0.0e0)
+        call slarnv(1, iseed, 1, rval)
+        ap_orig(k) = dcmplx((rval(1) * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
+        call slarnv(1, iseed, 1, rval)
+        bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0*rval(1), 0.0e0)
+        call slarnv(1, iseed, 1, rval)
+        apd_orig(k) = dcmplx(0.1e0 * (rval(1) * 2.0e0 - 1.0e0), 0.0e0)
+        call slarnv(1, iseed, 1, rval)
+        bpd_orig(k) = dcmplx(0.01e0 * (rval(1) * 2.0e0 - 1.0e0), 0.0e0)
       else
         ! Off-diagonal: complex
-        call random_number(rval)
-        call random_number(rval2)
-        ap_orig(k) = dcmplx((rval * 2.0e0 - 1.0e0) * 0.5e0, (rval2 * 2.0e0 - 1.0e0) * 0.5e0)
-        call random_number(rval)
-        call random_number(rval2)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        ap_orig(k) = dcmplx((rval(1) * 2.0e0 - 1.0e0) * 0.5e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.5e0)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
         bp_orig(k) = dcmplx(0.0e0, 0.0e0)
-        call random_number(rval)
-        call random_number(rval2)
-        apd_orig(k) = dcmplx(0.1e0 * (rval * 2.0e0 - 1.0e0), 0.1e0 * (rval2 * 2.0e0 - 1.0e0))
-        call random_number(rval)
-        call random_number(rval2)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        apd_orig(k) = dcmplx(0.1e0 * (rval(1) * 2.0e0 - 1.0e0), 0.1e0 * (rval2(1) * 2.0e0 - 1.0e0))
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
         bpd_orig(k) = dcmplx(0.0e0, 0.0e0)
       end if
       k = k + 1
@@ -251,6 +250,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

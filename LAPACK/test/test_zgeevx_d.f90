@@ -16,9 +16,16 @@ program test_zgeevx_d
   COMPLEX*16 :: w_forward(n), w_backward(n)
   COMPLEX*16 :: vl_dummy(ldvl, n), vr_dummy(ldvr, n)
   
-  integer :: i, j, seed_array(33)
-  DOUBLE PRECISION :: rval1, rval2, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  DOUBLE PRECISION :: rval1(1), rval2(1), max_error, relative_error, h_val
   logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   lwork = 4*n
   allocate(work(lwork), workd(lwork))
@@ -27,17 +34,16 @@ program test_zgeevx_d
   write(*,*) 'Testing ZGEEVX with ZGEEVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4003, 3144, 3538, 1029/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      a_orig(i,j) = dcmplx(rval1*2-1, rval2*2-1)
-      call random_number(rval1)
-      call random_number(rval2)
-      ad_orig(i,j) = dcmplx(rval1*2-1, rval2*2-1)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      a_orig(i,j) = dcmplx(rval1(1)*2-1, rval2(1)*2-1)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ad_orig(i,j) = dcmplx(rval1(1)*2-1, rval2(1)*2-1)
     end do
   end do
   call make_well_separated_general_zp(a_orig, lda, n)

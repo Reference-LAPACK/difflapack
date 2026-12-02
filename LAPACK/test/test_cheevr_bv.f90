@@ -8,6 +8,13 @@ program test_cheevr_bv
   integer, parameter :: n_trials = 3
   integer :: idir, it, n_checked
   external :: cheevr, cheevr_bv, zheevr
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n
 
@@ -46,8 +53,8 @@ program test_cheevr_bv
   logical :: fd_ok, suite_all, uplo_pass
 
   integer :: i, j
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
 
   jobz = 'V'
   range = 'A'
@@ -95,8 +102,7 @@ program test_cheevr_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/4057, MOD(2620+(42 + uplo_idx)*7, 4096), MOD(2473+(42 + uplo_idx)*13, 4096), 2*MOD(856+(42 + uplo_idx)*19, 2048)+1/)
 
     a = (0.0, 0.0)
     do i = 1, n
@@ -106,17 +112,17 @@ program test_cheevr_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
         end do
       end do
     end if
@@ -138,13 +144,13 @@ program test_cheevr_bv
 
     ! Legacy drew wd and full zd before building directions; same RNG draws, now stored for trial 1.
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = cmplx(rval1, rval2)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1), rval2(1))
       end do
     end do
 
@@ -153,22 +159,22 @@ program test_cheevr_bv
       do j = 1, n
         if (uplo == 'L') then
           do i = j, n
-            call random_number(rval1)
-            call random_number(rval2)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
             if (i == j) then
-              a_dir_full(idir, i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+              a_dir_full(idir, i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
             else
-              a_dir_full(idir, i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+              a_dir_full(idir, i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
             end if
           end do
         else
           do i = 1, j
-            call random_number(rval1)
-            call random_number(rval2)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
             if (i == j) then
-              a_dir_full(idir, i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+              a_dir_full(idir, i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
             else
-              a_dir_full(idir, i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+              a_dir_full(idir, i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
             end if
           end do
         end if
@@ -189,14 +195,14 @@ program test_cheevr_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call slarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0 - 1.0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(rval1)
-            call random_number(rval2)
-            zd(i, j) = cmplx(rval1 * 2.0 - 1.0, rval2 * 2.0 - 1.0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            zd(i, j) = cmplx(rval1(1) * 2.0 - 1.0, rval2(1) * 2.0 - 1.0)
           end do
         end do
       end if

@@ -25,8 +25,8 @@ program test_ssbgvx_d
   REAL :: ab_bwd(ldab, n), bb_bwd(ldbb, n)
   REAL :: w_forward(n), w_backward(n)
   
-  integer :: i, j, seed_array(33), n_checked
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4), n_checked
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda, rayleigh_dot, gap, gap_tol
   REAL, external :: real_gen_rayleigh_dot
   logical :: pass
@@ -45,8 +45,7 @@ program test_ssbgvx_d
   write(*,*) 'Testing SSBGVX with SSBGVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3221, 326, 3623, 1097/)
   
   ! Generate simple, well-conditioned banded matrices
   ! Initialize banded storage (lower triangular)
@@ -54,10 +53,10 @@ program test_ssbgvx_d
   bb_orig = 0.0e0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval*2-1)*0.1e0
+      call slarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval(1)*2-1)*0.1e0
       if (i == j) then
-        bb_orig(1+i-j, j) = 4.0e0 + 0.2e0*real(i) + 0.1e0*rval
+        bb_orig(1+i-j, j) = 4.0e0 + 0.2e0*real(i) + 0.1e0*rval(1)
       else
         bb_orig(1+i-j, j) = 0.0e0
       end if
@@ -69,11 +68,11 @@ program test_ssbgvx_d
   bbd_orig = 0.0e0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      abd_orig(1+i-j, j) = (rval*2-1) * 0.01e0  ! Increased perturbation
+      call slarnv(1, iseed, 1, rval)
+      abd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01e0  ! Increased perturbation
       if (i == j) then
-        call random_number(rval)
-        bbd_orig(1+i-j, j) = (rval*2-1) * 0.01e0
+        call slarnv(1, iseed, 1, rval)
+        bbd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01e0
       else
         bbd_orig(1+i-j, j) = 0.0e0
       end if
@@ -225,6 +224,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

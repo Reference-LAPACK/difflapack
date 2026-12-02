@@ -10,31 +10,47 @@ program test_dgesdd_bv
   character, parameter :: jobz = 'S'
 
   external :: dgesdd, dgesdd_b, dgesdd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, seed_array(33)
+  integer :: info, lwork, i, j, idir, iseed(4)
   integer :: iwork(liwork)
   double precision :: a(lda, n), adb_b(lda, n), adb_bv(ndir, lda, n), ad(lda, n)
   double precision :: s(lds), sbar(ndir, lds), u(ldu, k), ubar(ndir, ldu, k), vt(ldvt, n), vtbar(ndir, ldvt, n)
   double precision :: a_p(lda, n), a_m(lda, n)
   double precision :: s_p(k), s_m(k), u_p(ldu, k), u_m(ldu, k), vt_p(ldvt, n), vt_m(ldvt, n)
   double precision, allocatable :: work(:)
-  double precision :: rval, j_p, j_m, j_fd, vjp, err, ref, max_b_diff
+  double precision :: rval(1), j_p, j_m, j_fd, vjp, err, ref, max_b_diff
 
-  seed_array = 188
-  call random_seed(put=seed_array)
+  iseed = (/521, 1854, 141, 553/)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a(i, j) = (rval - 0.5d0) * 0.35d0
+      call dlarnv(1, iseed, 1, rval)
+      a(i, j) = (rval(1) - 0.5d0) * 0.35d0
     end do
     a(j, j) = a(j, j) + 0.5d0 * dble(j)
   end do
 
-  call random_number(sbar)
+  do idir = 1, ndir
+    call dlarnv(1, iseed, k, sbar(idir, 1))
+  end do
   sbar = (sbar - 0.5d0) * 0.1d0
-  call random_number(ubar)
+  do idir = 1, ndir
+    do j = 1, k
+      call dlarnv(1, iseed, ldu, ubar(idir, 1, j))
+    end do
+  end do
   ubar = (ubar - 0.5d0) * 0.05d0
-  call random_number(vtbar)
+  do idir = 1, ndir
+    do j = 1, n
+      call dlarnv(1, iseed, ldvt, vtbar(idir, 1, j))
+    end do
+  end do
   vtbar = (vtbar - 0.5d0) * 0.05d0
 
   allocate (work(1))
@@ -74,7 +90,9 @@ program test_dgesdd_bv
   end if
 
   do idir = 1, ndir
-    call random_number(ad)
+    do j = 1, 5
+      call dlarnv(1, iseed, lda, ad(1, j))
+    end do
     ad = (ad - 0.5d0) * 0.08d0
     vjp = 0.0d0
     do j = 1, n

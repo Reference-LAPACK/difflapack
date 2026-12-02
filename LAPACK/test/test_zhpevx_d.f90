@@ -34,8 +34,8 @@ program test_zhpevx_d
   double precision :: rwork_fd(7*n)
   
   integer :: i, k
-  integer :: seed_array(33)
-  double precision :: rval1, rval2
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -51,13 +51,12 @@ program test_zhpevx_d
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
     
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/3750, MOD(2737+(42 + uplo_idx)*7, 4096), MOD(2133+(42 + uplo_idx)*13, 4096), 2*MOD(296+(42 + uplo_idx)*19, 2048)+1/)
     
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      ap_orig(k) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ap_orig(k) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
     call make_well_separated_packed_zp(ap_orig, n, uplo)
     k = 1
@@ -74,9 +73,9 @@ program test_zhpevx_d
     end if
     
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      apd_orig(k) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      apd_orig(k) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
     k = 1
     if (uplo == 'L') then
@@ -143,6 +142,13 @@ contains
     double precision :: central_diff_real, central_diff_imag, ad_result_real, ad_result_imag
     integer :: ii, jj, m_fd
     logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0d0
     max_error_z = 0.0d0

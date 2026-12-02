@@ -10,8 +10,15 @@ program test_sgesdd_bv
   character, parameter :: jobz = 'S'
 
   external :: sgesdd, sgesdd_b, sgesdd_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, seed_array(33), itry
+  integer :: info, lwork, i, j, idir, iseed(4), itry
   integer, parameter :: fd_max_try = 96
   logical :: fd_ok
   integer :: iwork(liwork)
@@ -20,24 +27,33 @@ program test_sgesdd_bv
   real :: a_p(lda, n), a_m(lda, n)
   real :: s_p(k), s_m(k), u_p(ldu, k), u_m(ldu, k), vt_p(ldvt, n), vt_m(ldvt, n)
   real, allocatable :: work(:)
-  real :: rval, max_b_diff
+  real :: rval(1), max_b_diff
   double precision :: j_p, j_m, j_fd, vjp, err, ref
 
-  seed_array = 188
-  call random_seed(put=seed_array)
+  iseed = (/2323, 1330, 2140, 2555/)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a(i, j) = (rval - 0.5) * 0.35
+      call slarnv(1, iseed, 1, rval)
+      a(i, j) = (rval(1) - 0.5) * 0.35
     end do
     a(j, j) = a(j, j) + 0.5 * real(j)
   end do
 
-  call random_number(sbar)
+  do idir = 1, ndir
+    call slarnv(1, iseed, k, sbar(idir, 1))
+  end do
   sbar = (sbar - 0.5) * 0.1
-  call random_number(ubar)
+  do idir = 1, ndir
+    do j = 1, k
+      call slarnv(1, iseed, ldu, ubar(idir, 1, j))
+    end do
+  end do
   ubar = (ubar - 0.5) * 0.05
-  call random_number(vtbar)
+  do idir = 1, ndir
+    do j = 1, n
+      call slarnv(1, iseed, ldvt, vtbar(idir, 1, j))
+    end do
+  end do
   vtbar = (vtbar - 0.5) * 0.05
 
   allocate (work(1))
@@ -59,7 +75,9 @@ program test_sgesdd_bv
   do idir = 1, ndir
     fd_ok = .false.
     do itry = 1, fd_max_try
-      call random_number(ad)
+      do j = 1, 5
+        call slarnv(1, iseed, lda, ad(1, j))
+      end do
       ad = (ad - 0.5) * 0.08
       vjp = 0.0d0
       do j = 1, n

@@ -4,10 +4,17 @@ program test_dspevx_dv
   use test_precheck_common, only: make_well_separated_packed_dp
   implicit none
   external :: dspevx, dspevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, ldz = n, ndir = 2, npack = n*(n+1)/2, lwork = 8*n
   character :: jobz, range, uplo
-  integer :: info, m, idir, i, j, k, seed_array(33), il, iu
+  integer :: info, m, idir, i, j, k, iseed(4), il, iu
   double precision :: vl, vu, abstol
   double precision :: ap(npack), apd(npack, ndir), w(n), z(ldz, n), wd(ndir, n), zd(ndir, ldz, n)
   double precision :: work(lwork), workd(ndir, lwork)
@@ -28,21 +35,20 @@ program test_dspevx_dv
   vl = 0.0d0
   vu = 0.0d0
   abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4086, 3298, 3502, 901/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(ap(k))
+      call dlarnv(1, iseed, 1, ap(k))
       if (i == j) ap(k) = real(i)
       if (i /= j) ap(k) = (ap(k) * 2.0d0 - 1.0d0) * 0.1
     end do
   end do
   do idir = 1, ndir
     do k = 1, npack
-      call random_number(apd(k, idir))
+      call dlarnv(1, iseed, 1, apd(k, idir))
       apd(k, idir) = apd(k, idir) * 2.0d0 - 1.0d0
     end do
   end do

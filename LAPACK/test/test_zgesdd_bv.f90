@@ -9,24 +9,30 @@ program test_zgesdd_bv
   character, parameter :: jobz = 'S'
 
   external :: zgesdd, zgesdd_b, zgesdd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, seed_array(33)
+  integer :: info, lwork, i, j, idir, iseed(4)
   integer :: iwork(liwork)
   double precision :: rwork(lrwork)
   complex*16 :: a(lda, n), adb_b(lda, n), adb_bv(ndir, lda, n)
   double precision :: s(lds), sbar(ndir, lds)
   complex*16 :: u(ldu, k), ubar(ndir, ldu, k), vt(ldvt, n), vtbar(ndir, ldvt, n)
   complex*16, allocatable :: work(:)
-  double precision :: rval, rval2, max_b_diff
+  double precision :: rval(1), rval2(1), max_b_diff
 
-  seed_array = 288
-  call random_seed(put=seed_array)
+  iseed = (/2945, 3260, 3779, 1273/)
   a = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      call random_number(rval2)
-      a(i, j) = dcmplx((rval - 0.5d0) * 0.35d0, (rval2 - 0.5d0) * 0.35d0)
+      call dlarnv(1, iseed, 1, rval)
+      call dlarnv(1, iseed, 1, rval2)
+      a(i, j) = dcmplx((rval(1) - 0.5d0) * 0.35d0, (rval2(1) - 0.5d0) * 0.35d0)
     end do
   end do
   do j = 1, min(m, n)
@@ -35,7 +41,7 @@ program test_zgesdd_bv
 
   ubar = (0.0d0, 0.0d0)
   vtbar = (0.0d0, 0.0d0)
-  call random_number(sbar)
+  call dlarnv(1, iseed, k, sbar)
   sbar = (sbar - 0.5d0) * 0.1d0
 
   allocate (work(1))

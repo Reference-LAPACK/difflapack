@@ -1,17 +1,24 @@
 program test_chbgv_dv
   implicit none
   external :: chbgv, chbgv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, kd = 1, ldab = kd + 1, ldbb = kd + 1, ldz = n, ndir = 2
   integer, parameter :: nwork = max(10*n, 3*n*n)
   real, parameter :: h = 1.0e-1, denom_tol = 1.0e-6, gap_tol = 5.0e-4
   real, parameter :: tol_primary = 2.0e-1, tol_fd = 5.0e-1, fd_floor = 1.0e-5
   integer :: itype
   character :: jobz, uplo
-  integer :: info, info_pm, lwork, idir, i, j, row, k, seed_array(33)
+  integer :: info, info_pm, lwork, idir, i, j, row, k, iseed(4)
   integer :: validated_primary, skipped_primary, failed_primary
   integer :: validated_fd, skipped_fd, failed_fd
   real :: max_err_primary, max_err_fd
-  real :: r1, r2, lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
+  real :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
   complex :: ab(ldab, n), abd(ndir, ldab, n), bb(ldbb, n), bbd(ndir, ldbb, n)
   complex :: ab0(ldab, n), abd0(ndir, ldab, n), bb0(ldbb, n), bbd0(ndir, ldbb, n)
   complex :: ab_plus(ldab, n), ab_minus(ldab, n), bb_plus(ldbb, n), bb_minus(ldbb, n)
@@ -26,20 +33,19 @@ program test_chbgv_dv
   jobz = 'V'
   uplo = 'L'
   lwork = nwork
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2605, 3097, 1606, 3597/)
   ab = (0.0e0, 0.0e0)
   bb = (0.0e0, 0.0e0)
   do j = 1, n
     do i = max(1, j-kd), j
       row = 1 + i - j
-      call random_number(r1)
-      call random_number(r2)
-      ab(row, j) = cmplx((2.0e0*r1-1.0e0)*0.2e0, (2.0e0*r2-1.0e0)*0.2e0)
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      ab(row, j) = cmplx((2.0e0*r1(1)-1.0e0)*0.2e0, (2.0e0*r2(1)-1.0e0)*0.2e0)
       if (i == j) ab(row, j) = cmplx(real(i), 0.0e0)
-      call random_number(r1)
-      call random_number(r2)
-      bb(row, j) = cmplx((2.0e0*r1-1.0e0)*0.08e0, (2.0e0*r2-1.0e0)*0.08e0)
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      bb(row, j) = cmplx((2.0e0*r1(1)-1.0e0)*0.08e0, (2.0e0*r2(1)-1.0e0)*0.08e0)
       if (i == j) bb(row, j) = bb(row, j) + cmplx(2.0e0, 0.0e0)
     end do
   end do
@@ -47,13 +53,13 @@ program test_chbgv_dv
     do j = 1, n
       do i = max(1, j-kd), j
         row = 1 + i - j
-        call random_number(r1)
-        call random_number(r2)
-        abd(idir, row, j) = cmplx((2.0e0*r1-1.0e0)*0.2e0, (2.0e0*r2-1.0e0)*0.2e0)
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        abd(idir, row, j) = cmplx((2.0e0*r1(1)-1.0e0)*0.2e0, (2.0e0*r2(1)-1.0e0)*0.2e0)
         if (i == j) abd(idir, row, j) = cmplx(real(abd(idir, row, j)), 0.0e0)
-        call random_number(r1)
-        call random_number(r2)
-        bbd(idir, row, j) = cmplx((2.0e0*r1-1.0e0)*0.08e0, (2.0e0*r2-1.0e0)*0.08e0)
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        bbd(idir, row, j) = cmplx((2.0e0*r1(1)-1.0e0)*0.08e0, (2.0e0*r2(1)-1.0e0)*0.08e0)
         if (i == j) bbd(idir, row, j) = cmplx(real(bbd(idir, row, j)), 0.0e0)
       end do
     end do

@@ -3,13 +3,20 @@ program test_dgelsy_dv
   implicit none
 
   external :: dgelsy_d, dgelsy_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
   integer, parameter :: k = min(m, n)
 
   integer :: info, idir, i, j, rank
-  integer :: seed_array(33)
-  double precision :: rval, rcond
+  integer :: iseed(4)
+  double precision :: rval(1), rcond
 
   double precision :: a_orig(lda, n), b_orig(ldb, nrhs)
   double precision :: ad_all(ndir, lda, n), bd_all(ndir, ldb, nrhs)
@@ -30,13 +37,12 @@ program test_dgelsy_dv
   write (*, '(1x,a)') 'Testing DGELSY_DV (vector forward LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/141, 2931, 2252, 777/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   do j = 1, min(m, n)
@@ -45,22 +51,22 @@ program test_dgelsy_dv
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do idir = 1, ndir
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad_all(idir, i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        ad_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do j = 1, nrhs
       do i = 1, m
-        call random_number(rval)
-        bd_all(idir, i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        bd_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
   end do

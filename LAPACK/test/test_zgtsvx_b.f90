@@ -13,9 +13,9 @@ program test_zgtsvx_b
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   logical :: strict_ok
-  double precision :: rr, ri, vjp_ad, vjp_fd, j_p, j_m, rel_err
+  double precision :: rr(1), ri(1), vjp_ad, vjp_fd, j_p, j_m, rel_err
   complex*16 :: dl(nm1), d(n), du(nm1), dlf(nm1), df(n), duf(nm1), du2(nm2), b(ldb, nrhs), x(ldx, nrhs)
   complex*16 :: ddl(nm1), dd(n), ddu(nm1), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   complex*16 :: dl_o(nm1), d_o(n), du_o(nm1), b_o(ldb, nrhs)
@@ -27,48 +27,54 @@ program test_zgtsvx_b
   complex*16 :: x_fd(ldx, nrhs)
 
   external :: zgtsvx, zgtsvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/596, MOD(3018+(42 + strict_try - 1)*7, 4096), MOD(3279+(42 + strict_try - 1)*13, 4096), 2*MOD(736+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = cmplx(3.0d0 * dble(n), 0.0d0, 8)
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      dl_o(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
-      call random_number(rr); call random_number(ri)
-      du_o(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      dl_o(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.25d0, (ri(1) * 2.0d0 - 1.0d0) * 0.25d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      du_o(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.25d0, (ri(1) * 2.0d0 - 1.0d0) * 0.25d0, 8)
       d_o(i) = d_o(i) + cmplx(abs(dl_o(i)) + abs(du_o(i)), 0.0d0, 8)
       d_o(i + 1) = d_o(i + 1) + cmplx(abs(dl_o(i)) + abs(du_o(i)), 0.0d0, 8)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_o(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_o(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      dl_d(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
-      call random_number(rr); call random_number(ri)
-      du_d(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      dl_d(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      du_d(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
     end do
     do i = 1, n
-      call random_number(rr); call random_number(ri)
-      d_d(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      d_d(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_d(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_d(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        x_bar(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        x_bar(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
     strict_ok = lapack_strict_check_zgtsvx(n, dl_o, d_o, du_o)

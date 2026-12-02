@@ -4,6 +4,13 @@ program test_sstevx_d
   use test_precheck_common, only: make_well_separated_tridiag_sp
   implicit none
   external :: sstevx, sstevx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, ldz = n
   character :: jobz, range
@@ -20,19 +27,19 @@ program test_sstevx_d
   real :: w_forward(n), z_forward(ldz, n), w_backward(n), z_backward(ldz, n)
   real :: work_fd(5*n)
   integer :: iwork_fd(5*n), ifail_fd(n), info_fd, m_fd, i
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   jobz = 'V'; range = 'A'
   vl = 0.0; vu = 0.0; il = 0; iu = 0; abstol = 0.0
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/1308, 3027, 1878, 159/)
   do i = 1, n
-    call random_number(d_orig(i)); d_orig(i) = d_orig(i) * 2.0 - 1.0
-    call random_number(dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, d_orig(i)); d_orig(i) = d_orig(i) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0 - 1.0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i)); e_orig(i) = e_orig(i) * 2.0 - 1.0
-    call random_number(ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, e_orig(i)); e_orig(i) = e_orig(i) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0 - 1.0
   end do
   call make_well_separated_tridiag_sp(d_orig, e_orig, n)
   

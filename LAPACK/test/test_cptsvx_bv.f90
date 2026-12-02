@@ -10,9 +10,9 @@ program test_cptsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rr, ri, err_d, err_e, err_b, max_ab, max_fd
+  real :: rr(1), ri(1), err_d, err_e, err_b, max_ab, max_fd
   real :: vjp_ad, vjp_fd, j_p, j_m
 
   real :: d(n), df(n), d_o(n), d_d(n), d_p(n), d_m(n)
@@ -28,32 +28,38 @@ program test_cptsvx_bv
   complex :: ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: cptsvx, cptsvx_b, cptsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   suite_ok = .true.
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3680, MOD(3717+(42 + strict_try - 1)*7, 4096), MOD(621+(42 + strict_try - 1)*13, 4096), 2*MOD(1840+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      e_o(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.2e0, (ri * 2.0e0 - 1.0e0) * 0.2e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      e_o(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.2e0, (ri(1) * 2.0e0 - 1.0e0) * 0.2e0, 4)
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_o(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_o(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          x_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
     end do
@@ -98,17 +104,17 @@ program test_cptsvx_bv
   max_fd = 0.0e0
   do idir = 1, ndir
     do i = 1, n
-      call random_number(rr)
-      d_d(i) = (rr * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rr)
+      d_d(i) = (rr(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      e_d(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      e_d(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_d(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_d(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 

@@ -2,6 +2,13 @@
 program test_dsbgvd_dv
   implicit none
   external :: dsbgvd, dsbgvd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ndir = 2
   integer :: info, lwork, liwork, itype, idir, i, j
@@ -13,8 +20,8 @@ program test_dsbgvd_dv
   double precision :: ab_fwd(ldab, n), bb_fwd(ldbb, n), ab_bwd(ldab, n), bb_bwd(ldbb, n)
   double precision :: w_fwd(n), w_bwd(n)
   double precision :: z_tmp(ldz, n)
-  integer :: seed_array(33)
-  double precision :: rval, h_val, central, rel_err, max_err
+  integer :: iseed(4)
+  double precision :: rval(1), h_val, central, rel_err, max_err
   logical :: pass
 
   itype = 1
@@ -24,21 +31,20 @@ program test_dsbgvd_dv
 
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork), iworkd(ndir, liwork), iwork_fd(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/667, 1647, 274, 937/)
 
   ab_orig = 0.0d0
   bb_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval*2.0d0-1.0d0)*0.1d0
+      call dlarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval(1)*2.0d0-1.0d0)*0.1d0
       if (i == j) then
-        call random_number(rval)
-        bb_orig(1+i-j, j) = 3.0d0 + (rval*2.0d0-1.0d0)*0.1d0
+        call dlarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = 3.0d0 + (rval(1)*2.0d0-1.0d0)*0.1d0
       else
-        call random_number(rval)
-        bb_orig(1+i-j, j) = (rval*2.0d0-1.0d0)*0.05d0
+        call dlarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = (rval(1)*2.0d0-1.0d0)*0.05d0
       end if
     end do
   end do
@@ -47,10 +53,10 @@ program test_dsbgvd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
-        call random_number(rval)
-        abd(idir, 1+i-j, j) = (rval*2.0d0-1.0d0)*0.001d0
-        call random_number(rval)
-        bbd(idir, 1+i-j, j) = (rval*2.0d0-1.0d0)*0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        abd(idir, 1+i-j, j) = (rval(1)*2.0d0-1.0d0)*0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        bbd(idir, 1+i-j, j) = (rval(1)*2.0d0-1.0d0)*0.001d0
       end do
     end do
   end do

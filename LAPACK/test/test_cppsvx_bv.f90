@@ -15,9 +15,9 @@ program test_cppsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, kk, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rr, ri, err_ap, err_b, max_err_ab, max_err_fd
+  real :: rr(1), ri(1), err_ap, err_b, max_err_ab, max_err_fd
   real :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   complex :: ap(npack), afp(npack), b(ldb, nrhs), x(ldx, nrhs)
   complex :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -30,6 +30,13 @@ program test_cppsvx_bv
   character(len=1) :: equed
 
   external :: cppsvx, cppsvx_b, cppsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -40,32 +47,31 @@ program test_cppsvx_bv
     suite_ok = .true.
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1977, MOD(1651+(42 + strict_try - 1)*7, 4096), MOD(2137+(42 + strict_try - 1)*13, 4096), 2*MOD(655+(42 + strict_try - 1)*19, 2048)+1/)
       kk = 0
       do j = 1, n
         do i = j, n
           kk = kk + 1
           if (i == j) then
-            call random_number(rr)
-            ap_orig(kk) = cmplx(5.0e0 * real(n) + rr * 0.1e0, 0.0e0, 4)
+            call slarnv(1, iseed, 1, rr)
+            ap_orig(kk) = cmplx(5.0e0 * real(n) + rr(1) * 0.1e0, 0.0e0, 4)
           else
-            call random_number(rr); call random_number(ri)
-            ap_orig(kk) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            ap_orig(kk) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
           end if
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr); call random_number(ri)
-            x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            x_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
           end do
         end do
       end do
@@ -121,8 +127,8 @@ program test_cppsvx_bv
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rr); call random_number(ri)
-          ap_dir(kk) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          ap_dir(kk) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
         end do
       end do
       ! Convert ap_dir from L to U format if needed
@@ -137,8 +143,8 @@ program test_cppsvx_bv
       end if
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
 

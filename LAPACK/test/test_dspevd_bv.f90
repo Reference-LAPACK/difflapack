@@ -4,6 +4,13 @@ program test_dspevd_bv
   implicit none
 
   external :: dspevd, dspevd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -31,7 +38,7 @@ program test_dspevd_bv
   double precision, parameter :: fail_tol = 2.0d-1
   logical :: pass
 
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo = 'L'
@@ -43,13 +50,12 @@ program test_dspevd_bv
   write(*,*) 'Testing DSPEVD_BV'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4024, 1149, 1216, 3687/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(ap_orig(k))
+      call dlarnv(1, iseed, 1, ap_orig(k))
       ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
       if (i == j) ap_orig(k) = real(j, kind=8)
       k = k + 1
@@ -70,18 +76,18 @@ program test_dspevd_bv
 
   do idir = 1, ndir
     do k = 1, np
-      call random_number(ap_dir(idir, k))
+      call dlarnv(1, iseed, 1, ap_dir(idir, k))
       ap_dir(idir, k) = (ap_dir(idir, k) * 2.0d0 - 1.0d0) * 0.15d0
     end do
   end do
 
   do i = 1, n
-    call random_number(wd(i))
+    call dlarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0d0 - 1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call dlarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
     end do
   end do

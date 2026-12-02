@@ -22,8 +22,8 @@ program test_chpgv_d
   REAL :: w_forward(n), w_backward(n)
   
   integer :: info, lwork, lrwork
-  integer :: i, j, k, seed_array(33)
-  REAL :: rval, rval2, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4)
+  REAL :: rval(1), rval2(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
@@ -38,31 +38,30 @@ program test_chpgv_d
   write(*,*) 'Testing CHPGV with CHPGV_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1109, 1758, 354, 3153/)
   
   ! Generate Hermitian matrices in packed format (lower triangular)
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      call random_number(rval2)
+      call slarnv(1, iseed, 1, rval)
+      call slarnv(1, iseed, 1, rval2)
       if (i == j) then
-        ap_orig(k) = CMPLX((rval * 2.0 - 1.0) * 0.5, 0.0)
-        bp_orig(k) = CMPLX(1.0 + 0.5 * real(i) + (rval2*2-1) * 0.1, 0.0)
-        apd_orig(k) = CMPLX(0.1 * (rval * 2.0 - 1.0), 0.0)
-        bpd_orig(k) = CMPLX(0.05 * (rval2 * 2.0 - 1.0), 0.0)
+        ap_orig(k) = CMPLX((rval(1) * 2.0 - 1.0) * 0.5, 0.0)
+        bp_orig(k) = CMPLX(1.0 + 0.5 * real(i) + (rval2(1)*2-1) * 0.1, 0.0)
+        apd_orig(k) = CMPLX(0.1 * (rval(1) * 2.0 - 1.0), 0.0)
+        bpd_orig(k) = CMPLX(0.05 * (rval2(1) * 2.0 - 1.0), 0.0)
       else
-        ap_orig(k) = CMPLX((rval * 2.0 - 1.0) * 0.5, (rval2 * 2.0 - 1.0) * 0.3)
-        call random_number(rval)
-        call random_number(rval2)
-        bp_orig(k) = CMPLX((rval * 2.0 - 1.0) * 0.05, (rval2 * 2.0 - 1.0) * 0.05)
-        call random_number(rval)
-        call random_number(rval2)
-        apd_orig(k) = CMPLX(0.1 * (rval * 2.0 - 1.0), 0.1 * (rval2 * 2.0 - 1.0))
-        call random_number(rval)
-        call random_number(rval2)
-        bpd_orig(k) = CMPLX(0.05 * (rval * 2.0 - 1.0), 0.05 * (rval2 * 2.0 - 1.0))
+        ap_orig(k) = CMPLX((rval(1) * 2.0 - 1.0) * 0.5, (rval2(1) * 2.0 - 1.0) * 0.3)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        bp_orig(k) = CMPLX((rval(1) * 2.0 - 1.0) * 0.05, (rval2(1) * 2.0 - 1.0) * 0.05)
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        apd_orig(k) = CMPLX(0.1 * (rval(1) * 2.0 - 1.0), 0.1 * (rval2(1) * 2.0 - 1.0))
+        call slarnv(1, iseed, 1, rval)
+        call slarnv(1, iseed, 1, rval2)
+        bpd_orig(k) = CMPLX(0.05 * (rval(1) * 2.0 - 1.0), 0.05 * (rval2(1) * 2.0 - 1.0))
       end if
       k = k + 1
     end do
@@ -152,6 +151,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

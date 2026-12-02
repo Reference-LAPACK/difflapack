@@ -3,6 +3,13 @@ program test_dsbev_b
   implicit none
 
   external :: dsbev, dsbev_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n
   character :: jobz, uplo
@@ -24,19 +31,18 @@ program test_dsbev_b
   double precision :: A_full(n, n), A_dir_full(n, n)
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1452, 3233, 1355, 895/)
 
   ab_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_orig(i, j))
+      call dlarnv(1, iseed, 1, ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0d0 - 1.0d0
     end do
     call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
@@ -53,7 +59,7 @@ program test_dsbev_b
   ab_dir = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_dir(i, j))
+      call dlarnv(1, iseed, 1, ab_dir(i, j))
       ab_dir(i, j) = (ab_dir(i, j) * 2.0d0 - 1.0d0) * 0.2d0
     end do
   end do
@@ -67,12 +73,12 @@ program test_dsbev_b
   end do
 
   do i = 1, n
-    call random_number(wd(i))
+    call dlarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0d0 - 1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call dlarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
     end do
   end do

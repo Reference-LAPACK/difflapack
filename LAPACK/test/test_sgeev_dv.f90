@@ -2,33 +2,39 @@ program test_sgeev_dv
   use test_precheck_common, only: make_well_separated_general_sp
   implicit none
   external :: sgeev, sgeev_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 6, lda = n, ldvl = n, ldvr = n, ndir = 2
-  integer :: info, lwork, i, j, k, idir, seed_array(33)
+  integer :: info, lwork, i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster, n_skipped_complex
   real :: a(lda,n), ad(ndir, lda, n), wr(n), wi(n), wrd(ndir, n), wid(ndir, n)
   real :: vl(ldvl,n), vr(ldvr,n), vld(ndir, ldvl, n), vrd(ndir, ldvr, n)
   real :: a_orig(lda,n), a_fwd(lda,n), a_bwd(lda,n), wr_fwd(n), wi_fwd(n), wr_bwd(n), wi_bwd(n)
   real :: vl_dummy(ldvl,n), vr_dummy(ldvr,n)
   real, allocatable :: work(:), workd(:,:)
-  real :: rval, h_val, eps_val, cluster_tol, deriv_floor, fail_tol, rel_err, max_rel_err, sep_i, scale_i
+  real :: rval(1), h_val, eps_val, cluster_tol, deriv_floor, fail_tol, rel_err, max_rel_err, sep_i, scale_i
   logical :: pass
 
   lwork = 4*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4046, 170, 1890, 443/)
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      a_orig(i,j) = 2.0e0*rval - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i,j) = 2.0e0*rval(1) - 1.0e0
     end do
   end do
   call make_well_separated_general_sp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad(idir, i, j) = 1.0e-3 * (2.0e0*rval - 1.0e0)
+        call slarnv(1, iseed, 1, rval)
+        ad(idir, i, j) = 1.0e-3 * (2.0e0*rval(1) - 1.0e0)
       end do
     end do
   end do

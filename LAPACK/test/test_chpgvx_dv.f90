@@ -3,6 +3,13 @@ program test_chpgvx_dv
   use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   external :: chpgvx, chpgvx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, ldz = n, ndir = 2
   integer, parameter :: npack = n*(n+1)/2
   integer, parameter :: lwork = 2*n, lrwork = 7*n
@@ -19,8 +26,8 @@ program test_chpgvx_dv
   complex :: work(lwork), workd(ndir, lwork)
   real :: rwork(lrwork), rworkd(ndir, lrwork)
   integer :: iwork(5*n)
-  integer :: i, j, idir, k, idx, mfd, seed_array(33), validated, skipped, failed
-  real :: r1, r2, lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
+  integer :: i, j, idir, k, idx, mfd, iseed(4), validated, skipped, failed
+  real :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
   complex :: ap0(npack), apd0(ndir, npack), bp0(npack), bpd0(ndir, npack)
   complex :: ap_plus(npack), ap_minus(npack), bp_plus(npack), bp_minus(npack)
   complex :: af(n,n), bf(n,n), adf(n,n), bdf(n,n), numc, denc, zfd(ldz,n)
@@ -34,18 +41,17 @@ program test_chpgvx_dv
   il = 0
   iu = 0
   abstol = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3760, 2746, 703, 825/)
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(r1)
-      call random_number(r2)
-      ap(k) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0)*0.5e0
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      ap(k) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0)*0.5e0
       if (i == j) ap(k) = dcmplx(real(ap(k)), 0.0e0)
-      call random_number(r1); call random_number(r2)
-      bp(k) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0)*0.2e0
+      call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+      bp(k) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0)*0.2e0
       if (i == j) bp(k) = bp(k) + (1.5e0, 0.0e0)
     end do
   end do
@@ -55,12 +61,12 @@ program test_chpgvx_dv
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(r1)
-        call random_number(r2)
-        apd(idir, k) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0)*0.001e0
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        apd(idir, k) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0)*0.001e0
         if (i == j) apd(idir, k) = dcmplx(real(apd(idir, k)), 0.0e0)
-        call random_number(r1); call random_number(r2)
-        bpd(idir, k) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0)*0.001e0
+        call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+        bpd(idir, k) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0)*0.001e0
         if (i == j) bpd(idir, k) = dcmplx(real(bpd(idir, k)), 0.0e0)
       end do
     end do

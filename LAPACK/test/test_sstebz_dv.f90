@@ -3,10 +3,17 @@
 program test_sstebz_dv
   implicit none
   external :: sstebz, sstebz_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ndir = 2, lwork = 4*n, liwork = 3*n
   character :: range, order
-  integer :: info, m, nsplit, idir, i, il, iu, seed_array(33)
+  integer :: info, m, nsplit, idir, i, il, iu, iseed(4)
   integer :: iblock(n), isplit(n), iwork(liwork)
   real :: d(n), e(n-1), w(n), dd(ndir, n), ed(ndir, n-1), wd(ndir, n)
   real :: work(lwork), workd(ndir, lwork)
@@ -24,8 +31,7 @@ program test_sstebz_dv
   vl = 0.0e0
   vu = 0.0e0
   abstol = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/589, 3768, 3650, 4023/)
 
   do i = 1, n
     d(i) = 1.0e0 * i
@@ -35,11 +41,11 @@ program test_sstebz_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call slarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0e0 - 1.0e0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call slarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0e0 - 1.0e0
     end do
   end do

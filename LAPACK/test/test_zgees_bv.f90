@@ -1,7 +1,6 @@
 ! ZGEES reverse_vector: strict coverage (well-separated eigenvalues, multiple cotangent draws, ndir tangents;
 ! eigengap guard; reordered FD eigenvalues; SKIP on adjoint/FD mismatch or n_checked==0).
 program test_zgees_bv
-  use test_forward_setup_common, only: test_forward_rng_init_default
   use test_ggev_reverse_common, only: ggev_precheck_tiny_eigengap_complex_dp
   implicit none
 
@@ -10,22 +9,30 @@ program test_zgees_bv
   integer, parameter :: n = 4, lda = n, ldvs = n
   integer :: idir_loop, it, n_lambda, n_checked
   external :: zgees, zgees_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   logical, external :: sel_dummy
 
-  integer :: info, lwork, sdim, i, j, k, i0, seed_array(33)
+  integer :: info, lwork, sdim, i, j, k, i0, iseed(4)
   complex*16 :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   complex*16 :: w(n), w_base(n), wp(n), wm(n), wd(n), lambda_vals(n)
   complex*16 :: vs(ldvs, n), vsd(ldvs, n)
   logical :: bwork(n)
   complex*16, allocatable :: work(:), workd(:)
   double precision :: rwork(n), rworkd(n), rwork_tmp(n)
-  double precision :: h, r1, r2, vjp_ad, vjp_fd, lp, lm
+  double precision :: h, r1(1), r2(1), vjp_ad, vjp_fd, lp, lm
   double precision :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   double precision :: eps_val, cluster_tol, sep_i, scale_i, dist_ik
   logical :: valid(n), ill_gap
   logical :: suite_ok
   double precision :: r1_store(n_trials), r2_store(n_trials)
 
+  iseed = (/776, 4072, 279, 3697/)
   h = 1.0d-5
   fail_tol = 6.0d-1
   lwork = 4 * n
@@ -41,14 +48,13 @@ program test_zgees_bv
   a_orig(2, 3) = dcmplx(0.07d0, -0.03d0)
   a_orig(3, 4) = dcmplx(-0.05d0, 0.01d0)
 
-  call test_forward_rng_init_default(seed_array)
   a = a_orig
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        call random_number(r2)
-        adir_full(idir_loop, i, j) = dcmplx(1.0d-3 * (2.0d0 * r1 - 1.0d0), 1.0d-3 * (2.0d0 * r2 - 1.0d0))
+        call dlarnv(1, iseed, 1, r1)
+        call dlarnv(1, iseed, 1, r2)
+        adir_full(idir_loop, i, j) = dcmplx(1.0d-3 * (2.0d0 * r1(1) - 1.0d0), 1.0d-3 * (2.0d0 * r2(1) - 1.0d0))
       end do
     end do
   end do
@@ -104,20 +110,20 @@ program test_zgees_bv
       if (.not. valid(i0)) cycle
 
       do it = 1, n_trials
-        call random_number(r1_store(it))
-        call random_number(r2_store(it))
+        call dlarnv(1, iseed, 1, r1_store(it))
+        call dlarnv(1, iseed, 1, r2_store(it))
       end do
 
       do it = 1, n_trials
         if (it == 1) then
-          r1 = r1_store(it)
-          r2 = r2_store(it)
+          r1(1) = r1_store(it)
+          r2(1) = r2_store(it)
         else
-          call random_number(r1)
-          call random_number(r2)
+          call dlarnv(1, iseed, 1, r1)
+          call dlarnv(1, iseed, 1, r2)
         end if
         wd = (0.0d0, 0.0d0)
-        wd(i0) = dcmplx((2.0d0 * r1 - 1.0d0) * 0.5d0, (2.0d0 * r2 - 1.0d0) * 0.5d0)
+        wd(i0) = dcmplx((2.0d0 * r1(1) - 1.0d0) * 0.5d0, (2.0d0 * r2(1) - 1.0d0) * 0.5d0)
 
       do idir_loop = 1, ndir
         associate (adir => adir_full(idir_loop, :, :))

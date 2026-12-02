@@ -9,20 +9,26 @@ program test_dgesvd_dv
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: dgesvd, dgesvd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, i, j, idir, seed_array(33)
+  integer :: info, info_fd, lwork, i, j, idir, iseed(4)
   double precision :: a(lda, n), ad(ndir, lda, n), a_fd(lda, n)
   double precision :: s(lds), sd(ndir, lds), s_p(k), s_m(k)
   double precision :: u(ldu, k), du(ndir, ldu, k), vt(ldvt, n), dvt(ndir, ldvt, n)
   double precision, allocatable :: work(:)
-  double precision :: rval, abs_err, abs_ref, rel_err, max_rel
+  double precision :: rval(1), abs_err, abs_ref, rel_err, max_rel
 
-  seed_array = 101
-  call random_seed(put=seed_array)
+  iseed = (/3301, 3759, 3502, 2965/)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a(i, j) = (rval - 0.5d0) * 0.4d0
+      call dlarnv(1, iseed, 1, rval)
+      a(i, j) = (rval(1) - 0.5d0) * 0.4d0
     end do
     a(j, j) = a(j, j) + dble(j)
   end do
@@ -30,8 +36,8 @@ program test_dgesvd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad(idir, i, j) = (rval - 0.5d0) * 0.2d0
+        call dlarnv(1, iseed, 1, rval)
+        ad(idir, i, j) = (rval(1) - 0.5d0) * 0.2d0
       end do
     end do
   end do

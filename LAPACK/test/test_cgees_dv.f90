@@ -10,31 +10,30 @@ program test_cgees_dv
   logical :: bwork(n)
   complex :: a_orig(lda, n), ad_orig(ndir, lda, n)
   complex :: w_forward(n), w_backward(n), vs_dummy(ldvs, n)
-  integer :: i, j, k, idir, seed_array(33)
+  integer :: i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  real :: r1, r2, h_val, eps_val, cluster_tol, sep_i, scale_i
+  real :: r1(1), r2(1), h_val, eps_val, cluster_tol, sep_i, scale_i
   real :: rel_err, max_rel_err, deriv_floor, fail_tol
   logical :: pass
 
   lwork = 4*n
   allocate(work(lwork), workd(ndir, lwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2455, 2094, 3361, 2489/)
   do j = 1, n
     do i = 1, n
-      call random_number(r1)
-      call random_number(r2)
-      a_orig(i,j) = cmplx(2.0*r1-1.0, 2.0*r2-1.0)
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      a_orig(i,j) = cmplx(2.0*r1(1)-1.0, 2.0*r2(1)-1.0)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        call random_number(r2)
-        ad_orig(idir, i, j) = 1.0e-3 * cmplx(2.0*r1-1.0, 2.0*r2-1.0)
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        ad_orig(idir, i, j) = 1.0e-3 * cmplx(2.0*r1(1)-1.0, 2.0*r2(1)-1.0)
       end do
     end do
   end do
@@ -135,6 +134,13 @@ contains
     real, intent(in) :: current_cost
     integer :: j
     real :: new_cost
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     if (current_cost >= best_cost) return
     if (level > n_in) then

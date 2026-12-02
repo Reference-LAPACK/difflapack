@@ -18,8 +18,8 @@ program test_zgeesx_d
   COMPLEX*16 :: central_w
   COMPLEX*16 :: vs_dummy(ldvs, n)
   
-  integer :: i, j, seed_array(33)
-  DOUBLE PRECISION :: rval1, rval2, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  DOUBLE PRECISION :: rval1(1), rval2(1), max_error, relative_error, h_val
   logical :: pass
   
   logical, external :: sel_dummy
@@ -31,17 +31,16 @@ program test_zgeesx_d
   write(*,*) 'Testing ZGEESX with ZGEESX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4008, 3090, 680, 1167/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      a_orig(i,j) = dcmplx(rval1*2-1, rval2*2-1)
-      call random_number(rval1)
-      call random_number(rval2)
-      ad_orig(i,j) = dcmplx(rval1*2-1, rval2*2-1)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      a_orig(i,j) = dcmplx(rval1(1)*2-1, rval2(1)*2-1)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ad_orig(i,j) = dcmplx(rval1(1)*2-1, rval2(1)*2-1)
     end do
   end do
   call make_well_separated_general_zp(a_orig, lda, n)
@@ -124,6 +123,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   COMPLEX*16 :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

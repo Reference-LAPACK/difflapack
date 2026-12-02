@@ -9,24 +9,30 @@ program test_cgesdd_bv
   character, parameter :: jobz = 'S'
 
   external :: cgesdd, cgesdd_b, cgesdd_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, seed_array(33)
+  integer :: info, lwork, i, j, idir, iseed(4)
   integer :: iwork(liwork)
   real :: rwork(lrwork)
   complex :: a(lda, n), adb_b(lda, n), adb_bv(ndir, lda, n)
   real :: s(lds), sbar(ndir, lds)
   complex :: u(ldu, k), ubar(ndir, ldu, k), vt(ldvt, n), vtbar(ndir, ldvt, n)
   complex, allocatable :: work(:)
-  real :: rval, rval2, max_b_diff
+  real :: rval(1), rval2(1), max_b_diff
 
-  seed_array = 289
-  call random_seed(put=seed_array)
+  iseed = (/961, 1221, 1054, 2349/)
   a = (0.0e0, 0.0e0)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      call random_number(rval2)
-      a(i, j) = cmplx((rval - 0.5e0) * 0.35e0, (rval2 - 0.5e0) * 0.35e0)
+      call slarnv(1, iseed, 1, rval)
+      call slarnv(1, iseed, 1, rval2)
+      a(i, j) = cmplx((rval(1) - 0.5e0) * 0.35e0, (rval2(1) - 0.5e0) * 0.35e0)
     end do
   end do
   do j = 1, min(m, n)
@@ -35,7 +41,7 @@ program test_cgesdd_bv
 
   ubar = (0.0e0, 0.0e0)
   vtbar = (0.0e0, 0.0e0)
-  call random_number(sbar)
+  call slarnv(1, iseed, k, sbar)
   sbar = (sbar - 0.5e0) * 0.1e0
 
   allocate (work(1))

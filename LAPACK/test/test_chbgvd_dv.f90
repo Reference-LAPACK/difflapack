@@ -1,10 +1,17 @@
 program test_chbgvd_dv
   implicit none
   external :: chbgvd, chbgvd_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ndir = 2
-  integer :: info, lwork, liwork, lrwork, itype, idir, i, j, seed_array(33)
-  real :: rval1, rval2
+  integer :: info, lwork, liwork, lrwork, itype, idir, i, j, iseed(4)
+  real :: rval1(1), rval2(1)
 
   complex :: ab(ldab, n), bb(ldbb, n)
   complex :: abd(ndir, ldab, n), bbd(ndir, ldbb, n)
@@ -43,17 +50,16 @@ program test_chbgvd_dv
   write(*,*) 'Testing CHBGVD_DV'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/290, 181, 652, 1849/)
   ab_orig = (0.0e0, 0.0e0); bb_orig = (0.0e0, 0.0e0)
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(1+i-j, j) = cmplx((rval1*2.0e0-1.0e0)*0.1e0, (rval2*2.0e0-1.0e0)*0.1e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ab_orig(1+i-j, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.1e0, (rval2(1)*2.0e0-1.0e0)*0.1e0)
       if (i == j) then
         ab_orig(1, j) = cmplx(1.0e0 + real(i)*0.5e0, 0.0e0)
-        call random_number(rval1)
-        bb_orig(1, j) = cmplx(4.0e0 + 0.2e0*real(i) + 0.1e0*rval1, 0.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        bb_orig(1, j) = cmplx(4.0e0 + 0.2e0*real(i) + 0.1e0*rval1(1), 0.0e0)
       else
         bb_orig(1+i-j, j) = (0.0e0, 0.0e0)
       end if
@@ -64,12 +70,12 @@ program test_chbgvd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
-        call random_number(rval1); call random_number(rval2)
-        abd(idir, 1+i-j, j) = cmplx((rval1*2.0e0-1.0e0)*0.001e0, (rval2*2.0e0-1.0e0)*0.001e0)
+        call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+        abd(idir, 1+i-j, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.001e0, (rval2(1)*2.0e0-1.0e0)*0.001e0)
         if (i == j) then
           abd(idir, 1, j) = cmplx(real(abd(idir, 1, j)), 0.0e0)
-          call random_number(rval1)
-          bbd(idir, 1, j) = cmplx((rval1*2.0e0-1.0e0)*0.01e0, 0.0e0)
+          call slarnv(1, iseed, 1, rval1)
+          bbd(idir, 1, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.01e0, 0.0e0)
         end if
       end do
     end do

@@ -3,12 +3,19 @@ program test_dsbgv_b
   implicit none
 
   external :: dsbgv, dsbgv_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldbb = kd + 1, ldz = n
   integer, parameter :: itype = 1
   character :: jobz, uplo
-  integer :: info, i, j, uplo_idx, seed_array(33)
-  double precision :: rval, h
+  integer :: info, i, j, uplo_idx, iseed(4)
+  double precision :: rval(1), h
 
   double precision :: ab(ldab, n), bb(ldbb, n), abd(ldab, n), bbd(ldbb, n)
   double precision :: w(n), wd(n), z(ldz, n), zd(ldz, n)
@@ -28,8 +35,7 @@ program test_dsbgv_b
     else
       uplo = 'U'
     end if
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1225, MOD(2061+(42 + uplo_idx)*7, 4096), MOD(1825+(42 + uplo_idx)*13, 4096), 2*MOD(184+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = 0.0d0
     bb_orig = 0.0d0
@@ -39,30 +45,30 @@ program test_dsbgv_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j, min(n, j + kd)
-          call random_number(rval)
-          ab_orig(1+i-j, j) = (rval * 2.0d0 - 1.0d0) * 0.1d0
-          call random_number(rval)
-          ab_dir(1+i-j, j) = (rval * 2.0d0 - 1.0d0) * 0.2d0
+          call dlarnv(1, iseed, 1, rval)
+          ab_orig(1+i-j, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.1d0
+          call dlarnv(1, iseed, 1, rval)
+          ab_dir(1+i-j, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.2d0
           if (i == j) then
-            call random_number(rval)
-            bb_orig(1, j) = 4.0d0 + dble(j) + abs(rval)
-            call random_number(rval)
-            bb_dir(1, j) = (rval * 2.0d0 - 1.0d0) * 0.01d0
+            call dlarnv(1, iseed, 1, rval)
+            bb_orig(1, j) = 4.0d0 + dble(j) + abs(rval(1))
+            call dlarnv(1, iseed, 1, rval)
+            bb_dir(1, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.01d0
           end if
         end do
       end do
     else
       do j = 1, n
         do i = max(1, j-kd), j
-          call random_number(rval)
-          ab_orig(kd+1+i-j, j) = (rval * 2.0d0 - 1.0d0) * 0.1d0
-          call random_number(rval)
-          ab_dir(kd+1+i-j, j) = (rval * 2.0d0 - 1.0d0) * 0.2d0
+          call dlarnv(1, iseed, 1, rval)
+          ab_orig(kd+1+i-j, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.1d0
+          call dlarnv(1, iseed, 1, rval)
+          ab_dir(kd+1+i-j, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.2d0
           if (i == j) then
-            call random_number(rval)
-            bb_orig(kd+1, j) = 4.0d0 + dble(j) + abs(rval)
-            call random_number(rval)
-            bb_dir(kd+1, j) = (rval * 2.0d0 - 1.0d0) * 0.01d0
+            call dlarnv(1, iseed, 1, rval)
+            bb_orig(kd+1, j) = 4.0d0 + dble(j) + abs(rval(1))
+            call dlarnv(1, iseed, 1, rval)
+            bb_dir(kd+1, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.01d0
           end if
         end do
         call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
@@ -70,8 +76,8 @@ program test_dsbgv_b
     end if
 
     do i = 1, n
-      call random_number(rval)
-      wd(i) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      wd(i) = rval(1) * 2.0d0 - 1.0d0
     end do
 
     ab = ab_orig

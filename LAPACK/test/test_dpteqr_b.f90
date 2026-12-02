@@ -1,8 +1,15 @@
 program test_dpteqr_b
   implicit none
   external :: dpteqr, dpteqr_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ldz=n, ne=n-1
-  integer :: info, i, seed_array(33)
+  integer :: info, i, iseed(4)
   character :: compz
   double precision :: d(n), e(ne), d0(n), e0(ne), z(ldz,n), dd(n), ed(ne), w(n), wd(n), zd(ldz,n), ddir(n), edir(ne), h
   double precision :: dp(n), dm(n), ep(ne), em(ne), zp(ldz,n), zm(ldz,n), wp(n), wm(n), vjp_ad, vjp_fd, dw, rel_err, abs_err, abs_ref
@@ -10,16 +17,15 @@ program test_dpteqr_b
 
   compz = 'I'
   h = 1.0d-6
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/248, 3592, 372, 829/)
   do i=1,n
     d(i)=dble(i)+1.0d0
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0
-    call random_number(wd(i)); wd(i)=wd(i)*2d0-1d0
+    call dlarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0
+    call dlarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2d0-1d0
   end do
   do i=1,ne
-    call random_number(e(i)); e(i)=(e(i)*2d0-1d0)*0.3d0
-    call random_number(edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0
+    call dlarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2d0-1d0)*0.3d0
+    call dlarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0
   end do
   z = 0.0d0; do i=1,n; z(i,i)=1.0d0; end do
   d0 = d; e0 = e

@@ -12,8 +12,8 @@ program test_zgetri_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), ad(lda, n)
   complex*16 :: a_orig(lda, n), ad_orig(lda, n)
   complex*16 :: a_plus(lda, n), a_minus(lda, n)
@@ -23,6 +23,13 @@ program test_zgetri_d
   complex*16 :: central_diff
 
   external :: zgetrf, zgetri, zgetri_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing ZGETRI_D (forward inverse tangent)'
@@ -30,23 +37,22 @@ program test_zgetri_d
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1066, MOD(1948+(42 + strict_try - 1)*7, 4096), MOD(1227+(42 + strict_try - 1)*13, 4096), 2*MOD(354+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(real(n), 0.0e0, 8)
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        ad_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        ad_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
 

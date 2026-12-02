@@ -14,10 +14,17 @@ program test_sgtsv_bv
   logical :: strict_ok
 
   external :: sgtsv, sgttrf, sgttrs, sgtsv_b, sgtsv_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir, k
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
 
   real :: dl(nm1), d(n), du(nm1), du2(nm2), b(ldb, nrhs)
   real :: dl_orig(nm1), d_orig(n), du_orig(nm1), b_orig(ldb, nrhs)
@@ -44,33 +51,32 @@ program test_sgtsv_bv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1810, MOD(2181+(42 + strict_try - 1)*7, 4096), MOD(556+(42 + strict_try - 1)*13, 4096), 2*MOD(1728+(42 + strict_try - 1)*19, 2048)+1/)
 
     do i = 1, n
       d_orig(i) = 3.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      dl_orig(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
-      call random_number(rval)
-      du_orig(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      dl_orig(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      du_orig(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
       d_orig(i) = d_orig(i) + abs(dl_orig(i)) + abs(du_orig(i))
       d_orig(i + 1) = d_orig(i + 1) + abs(dl_orig(i)) + abs(du_orig(i))
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
@@ -146,19 +152,19 @@ program test_sgtsv_bv
   max_err_fd = 0.0e0
   do idir = 1, ndir
     do k = 1, nm1
-      call random_number(rval)
-      dl_dir(k) = (rval * 2.0e0 - 1.0e0) * 0.08e0
-      call random_number(rval)
-      du_dir(k) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      dl_dir(k) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      du_dir(k) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do k = 1, n
-      call random_number(rval)
-      d_dir(k) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      d_dir(k) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_dir(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

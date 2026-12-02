@@ -3,13 +3,20 @@ program test_zgelsd_bv
   implicit none
 
   external :: zgelsd_b, zgelsd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
   integer, parameter :: k = min(m, n)
 
   integer :: info, idir, i, j, rank
-  integer :: seed_array(33)
-  double precision :: rval, rcond
+  integer :: iseed(4)
+  double precision :: rval(1), rcond
 
   double complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   double complex :: xbar_all(ndir, n, nrhs), sbar_all(ndir, k)
@@ -30,13 +37,12 @@ program test_zgelsd_bv
   write (*, '(1x,a)') 'Testing ZGELSD_BV (vector reverse LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4090, 3299, 896, 389/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   do j = 1, min(m, n)
@@ -45,21 +51,21 @@ program test_zgelsd_bv
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do idir = 1, ndir
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        xbar_all(idir, i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        xbar_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do i = 1, k
-      call random_number(rval)
-      sbar_all(idir, i) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      sbar_all(idir, i) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 

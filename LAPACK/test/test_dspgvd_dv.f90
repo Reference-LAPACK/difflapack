@@ -2,6 +2,13 @@
 program test_dspgvd_dv
   implicit none
   external :: dspgvd, dspgvd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, npack = n*(n+1)/2, ldz = n, ndir = 2
   integer :: itype, info, lwork, liwork, idir, i
@@ -13,8 +20,8 @@ program test_dspgvd_dv
   double precision :: ap_orig(npack), bp_orig(npack)
   double precision :: ap_fwd(npack), bp_fwd(npack), ap_bwd(npack), bp_bwd(npack)
   double precision :: w_fwd(n), w_bwd(n)
-  integer :: seed_array(33)
-  double precision :: rval, h_val, rel_err, max_err
+  integer :: iseed(4)
+  double precision :: rval(1), h_val, rel_err, max_err
   logical :: pass
 
   itype = 1
@@ -26,8 +33,7 @@ program test_dspgvd_dv
 
   allocate(z(ldz, n), zd(ndir, ldz, n), work(lwork), workd(ndir, lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1996, 1733, 3405, 2131/)
   call init_packed_pair(ap_orig, bp_orig, apd, bpd, n, npack, ndir)
 
   ap = ap_orig
@@ -84,20 +90,20 @@ contains
     double precision, intent(out) :: ap0(npack), bp0(npack)
     double precision, intent(out) :: apd0(ndir, npack), bpd0(ndir, npack)
     integer :: i, j, k, idir
-    double precision :: rval
+    double precision :: rval(1)
     k = 0
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(rval)
-        ap0(k) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        ap0(k) = rval(1) * 2.0d0 - 1.0d0
         if (i == j) then
           bp0(k) = 1.0d0 + 0.5d0 * dble(i)
-          call random_number(rval)
-          bp0(k) = bp0(k) + 0.01d0 * rval
+          call dlarnv(1, iseed, 1, rval)
+          bp0(k) = bp0(k) + 0.01d0 * rval(1)
         else
-          call random_number(rval)
-          bp0(k) = 0.05d0 * (rval * 2.0d0 - 1.0d0)
+          call dlarnv(1, iseed, 1, rval)
+          bp0(k) = 0.05d0 * (rval(1) * 2.0d0 - 1.0d0)
         end if
       end do
     end do
@@ -106,10 +112,10 @@ contains
       do j = 1, n
         do i = j, n
           k = k + 1
-          call random_number(rval)
-          apd0(idir, k) = 0.1d0 * (rval * 2.0d0 - 1.0d0)
-          call random_number(rval)
-          bpd0(idir, k) = 0.05d0 * (rval * 2.0d0 - 1.0d0)
+          call dlarnv(1, iseed, 1, rval)
+          apd0(idir, k) = 0.1d0 * (rval(1) * 2.0d0 - 1.0d0)
+          call dlarnv(1, iseed, 1, rval)
+          bpd0(idir, k) = 0.05d0 * (rval(1) * 2.0d0 - 1.0d0)
         end do
       end do
     end do

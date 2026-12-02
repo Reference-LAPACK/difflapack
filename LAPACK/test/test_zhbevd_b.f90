@@ -3,6 +3,13 @@ program test_zhbevd_b
   implicit none
 
   external :: zhbevd, zhbevd_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n
   character :: jobz, uplo
@@ -31,8 +38,8 @@ program test_zhbevd_b
   complex*16 :: dot_prod
 
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval1, rval2
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1)
   complex*16 :: A_full(n, n), A_dir_full(n, n)
 
   jobz = 'V'
@@ -52,15 +59,14 @@ program test_zhbevd_b
   allocate(work(lwork), workd(lwork), rwork(lrwork), rworkd(lrwork), iwork(liwork))
   allocate(work_fd(lwork), rwork_fd(lrwork), iwork_fd(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/729, 1391, 3119, 2319/)
 
   ab_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1)
-      call random_number(rval2)
-      ab_orig(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
     ab_orig(1, j) = dcmplx(dble(j) * 3.0d0, 0.0d0)
   end do
@@ -76,9 +82,9 @@ program test_zhbevd_b
   ab_dir = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1)
-      call random_number(rval2)
-      ab_dir(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, (rval2 * 2.0d0 - 1.0d0) * 0.2d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ab_dir(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.2d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.2d0)
     end do
     ab_dir(1, j) = dcmplx(dble(ab_dir(1, j)), 0.0d0)
   end do
@@ -92,14 +98,14 @@ program test_zhbevd_b
   end do
 
   do i = 1, n
-    call random_number(rval1)
-    wd(i) = rval1 * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, rval1)
+    wd(i) = rval1(1) * 2.0d0 - 1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      zd(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      zd(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
   end do
 

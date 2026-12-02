@@ -4,6 +4,13 @@ program test_chpgvx_b
   implicit none
 
   external :: chpgvx, chpgvx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -43,8 +50,8 @@ program test_chpgvx_b
   real :: abs_error, abs_reference, rel_err
 
   integer :: i, j, k
-  integer :: seed_array(33)
-  real :: rval1, rval2, min_diag
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1), min_diag
   complex :: b_den(n, n)
 
   jobz = 'V'
@@ -65,8 +72,7 @@ program test_chpgvx_b
     write(*,*) 'Testing CHPGVX reverse with UPLO=', uplo
     write(*,*) '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3819, 1860, 3373, 3681/)
 
     ! Initialize A/B in packed Hermitian format; B strongly diagonal (HPD).
     k = 1
@@ -74,20 +80,20 @@ program test_chpgvx_b
       do j = 1, n
         do i = 1, j
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
-            call random_number(rval1)
-            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1, 0.0e0)
-            call random_number(rval1)
-            ap_dir(k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
-            call random_number(rval1)
-            bp_dir(k) = dcmplx(0.01e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1(1), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_dir(k) = dcmplx(0.1e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_dir(k) = dcmplx(0.01e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.0e0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, (rval2 * 2.0e0 - 1.0e0) * 0.5e0)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.5e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.5e0)
             bp_orig(k) = (0.0e0, 0.0e0)
-            call random_number(rval1); call random_number(rval2)
-            ap_dir(k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.1e0 * (rval2 * 2.0e0 - 1.0e0))
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_dir(k) = dcmplx(0.1e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.1e0 * (rval2(1) * 2.0e0 - 1.0e0))
             bp_dir(k) = (0.0e0, 0.0e0)
           end if
           k = k + 1
@@ -97,20 +103,20 @@ program test_chpgvx_b
       do j = 1, n
         do i = j, n
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
-            call random_number(rval1)
-            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1, 0.0e0)
-            call random_number(rval1)
-            ap_dir(k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
-            call random_number(rval1)
-            bp_dir(k) = dcmplx(0.01e0 * (rval1 * 2.0e0 - 1.0e0), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.5e0, 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_orig(k) = dcmplx(4.0e0 + 0.2e0 * real(i) + 0.1e0 * rval1(1), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            ap_dir(k) = dcmplx(0.1e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            bp_dir(k) = dcmplx(0.01e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.0e0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = dcmplx((rval1 * 2.0e0 - 1.0e0) * 0.5e0, (rval2 * 2.0e0 - 1.0e0) * 0.5e0)
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.5e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.5e0)
             bp_orig(k) = (0.0e0, 0.0e0)
-            call random_number(rval1); call random_number(rval2)
-            ap_dir(k) = dcmplx(0.1e0 * (rval1 * 2.0e0 - 1.0e0), 0.1e0 * (rval2 * 2.0e0 - 1.0e0))
+            call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+            ap_dir(k) = dcmplx(0.1e0 * (rval1(1) * 2.0e0 - 1.0e0), 0.1e0 * (rval2(1) * 2.0e0 - 1.0e0))
             bp_dir(k) = (0.0e0, 0.0e0)
           end if
           k = k + 1
@@ -120,8 +126,8 @@ program test_chpgvx_b
     end if
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1 * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1) * 2.0e0 - 1.0e0
     end do
     ! Eigenvector cotangents are set to zero for stability: validate eigenvalue-only VJP.
     zd = (0.0e0, 0.0e0)

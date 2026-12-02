@@ -2,15 +2,22 @@
 program test_zhbgv_d
   implicit none
   external :: zhbgv, zhbgv_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, kd = 1, ldab = kd + 1, ldbb = kd + 1, ldz = n
   integer, parameter :: nwork = max(10*n, 3*n*n)
   double precision, parameter :: h = 1.0d-2, denom_tol = 1.0d-10, gap_tol = 5.0d-4
   double precision, parameter :: tol_primary = 2.0d-1, tol_fd = 5.0d-1, fd_floor = 1.0d-8
   character :: jobz, uplo
-  integer :: itype, info, info_pm, lwork, i, j, row, k, seed_array(33)
+  integer :: itype, info, info_pm, lwork, i, j, row, k, iseed(4)
   integer :: validated_primary, skipped_primary, failed_primary
   integer :: validated_fd, skipped_fd, failed_fd
-  double precision :: r1, r2, lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
+  double precision :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
   double precision :: max_err_primary, max_err_fd
   complex*16 :: ab(ldab, n), abd(ldab, n), bb(ldbb, n), bbd(ldbb, n)
   complex*16 :: ab0(ldab, n), abd0(ldab, n), bb0(ldbb, n), bbd0(ldbb, n)
@@ -25,28 +32,27 @@ program test_zhbgv_d
   jobz = 'V'
   uplo = 'L'
   lwork = nwork
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/17, 2403, 3389, 1625/)
   ab = (0.0d0, 0.0d0); bb = (0.0d0, 0.0d0)
   do j = 1, n
     do i = max(1, j-kd), j
       row = 1 + i - j
-      call random_number(r1); call random_number(r2)
-      ab(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.2d0, (2.0d0*r2-1.0d0)*0.2d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      ab(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
       if (i == j) ab(row,j) = dcmplx(dble(i), 0.0d0)
-      call random_number(r1); call random_number(r2)
-      bb(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.08d0, (2.0d0*r2-1.0d0)*0.08d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      bb(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
       if (i == j) bb(row,j) = bb(row,j) + dcmplx(2.0d0, 0.0d0)
     end do
   end do
   do j = 1, n
     do i = max(1, j-kd), j
       row = 1 + i - j
-      call random_number(r1); call random_number(r2)
-      abd(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.2d0, (2.0d0*r2-1.0d0)*0.2d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      abd(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
       if (i == j) abd(row,j) = dcmplx(dble(abd(row,j)), 0.0d0)
-      call random_number(r1); call random_number(r2)
-      bbd(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.08d0, (2.0d0*r2-1.0d0)*0.08d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      bbd(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
       if (i == j) bbd(row,j) = dcmplx(dble(bbd(row,j)), 0.0d0)
     end do
   end do

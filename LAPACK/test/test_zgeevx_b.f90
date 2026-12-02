@@ -2,6 +2,13 @@ program test_zgeevx_b
   use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   external :: zgeevx, zgeevx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldv = 1
   integer :: info, lwork, ilo, ihi, i
@@ -13,12 +20,12 @@ program test_zgeevx_b
   double precision :: rwork(2*n), rworkd(2*n), rwork_tmp(2*n)
 
   integer :: j
-  double precision :: h, vjp_ad, vjp_fd, abs_err, abs_ref, rel_err, lp, lm, x1, x2
+  integer :: iseed(4)
+  double precision :: h, vjp_ad, vjp_fd, abs_err, abs_ref, rel_err, lp, lm, x1(1), x2(1)
 
+  iseed = (/3539, 832, 1524, 1955/)
   lwork = 4*n
   allocate(work(lwork), workd(lwork))
-
-  call random_seed()
 
   h = 1.0d-6
 
@@ -29,12 +36,12 @@ program test_zgeevx_b
   do i = 1, n
     wd(i) = dcmplx(0.2d0*dble(i), -0.03d0*dble(i))
     do j = 1, n
-      call random_number(x1)
-      call random_number(x2)
-      a(i, j) = dcmplx(x1*2.0d0-1.0d0, x2*2.0d0-1.0d0)
-      call random_number(x1)
-      call random_number(x2)
-      adir(i, j) = dcmplx(x1*2.0d0-1.0d0, x2*2.0d0-1.0d0) * 0.01d0
+      call dlarnv(1, iseed, 1, x1)
+      call dlarnv(1, iseed, 1, x2)
+      a(i, j) = dcmplx(x1(1)*2.0d0-1.0d0, x2(1)*2.0d0-1.0d0)
+      call dlarnv(1, iseed, 1, x1)
+      call dlarnv(1, iseed, 1, x2)
+      adir(i, j) = dcmplx(x1(1)*2.0d0-1.0d0, x2(1)*2.0d0-1.0d0) * 0.01d0
     end do
   end do
   call make_well_separated_general_zp(a, lda, n)

@@ -3,6 +3,13 @@ program test_sspevd_d
   implicit none
 
   external :: sspevd, sspevd_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10
   integer, parameter :: npacked = n*(n+1)/2
@@ -16,8 +23,8 @@ program test_sspevd_d
   REAL :: ap_fwd(npacked), ap_bwd(npacked)
   REAL :: w_forward(n), w_backward(n)
 
-  integer :: info, lwork, liwork, i, j, k, seed_array(33)
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: info, lwork, liwork, i, j, k, iseed(4)
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda_fd, dlambda
   logical :: pass
 
@@ -31,21 +38,20 @@ program test_sspevd_d
   write(*,*) 'Testing SSPEVD with SSPEVD_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3063, 3880, 2977, 687/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+      call slarnv(1, iseed, 1, rval)
+      ap_orig(k) = (rval(1) * 2.0e0 - 1.0e0) * 0.1e0
       if (i == j) ap_orig(k) = real(j)
       k = k + 1
     end do
   end do
   do k = 1, npacked
-    call random_number(rval)
-    apd_orig(k) = (rval * 2.0e0 - 1.0e0)
+    call slarnv(1, iseed, 1, rval)
+    apd_orig(k) = (rval(1) * 2.0e0 - 1.0e0)
   end do
 
   ap = ap_orig

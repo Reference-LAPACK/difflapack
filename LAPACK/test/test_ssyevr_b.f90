@@ -5,6 +5,13 @@ program test_ssyevr_b
   implicit none
 
   external :: ssyevr, ssyevr_b, dsyevr
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n
 
@@ -37,7 +44,7 @@ program test_ssyevr_b
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   range = 'A'
@@ -77,8 +84,7 @@ program test_ssyevr_b
     write(*,*) 'Matrix size: ', n
     write(*,*) ''
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3085, 2822, 2201, 3669/)
 
     a = 0.0
     do i = 1, n
@@ -88,14 +94,14 @@ program test_ssyevr_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call slarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call slarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
         end do
       end do
@@ -119,12 +125,12 @@ program test_ssyevr_b
     write(*,*) ''
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
       wd(i) = wd(i) * 2.0 - 1.0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call slarnv(1, iseed, 1, zd(i, j))
         zd(i, j) = zd(i, j) * 2.0 - 1.0
       end do
     end do
@@ -133,12 +139,12 @@ program test_ssyevr_b
     do j = 1, n
       if (uplo == 'L') then
         do i = j, n
-          call random_number(a_dir(i, j))
+          call slarnv(1, iseed, 1, a_dir(i, j))
           a_dir(i, j) = (a_dir(i, j) * 2.0 - 1.0) * 0.2
         end do
       else
         do i = 1, j
-          call random_number(a_dir(i, j))
+          call slarnv(1, iseed, 1, a_dir(i, j))
           a_dir(i, j) = (a_dir(i, j) * 2.0 - 1.0) * 0.2
         end do
       end if

@@ -4,6 +4,13 @@ program test_zpotri_b
   implicit none
 
   external :: zpotrf, zpotri, zpotri_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, lda = n
   double precision, parameter :: h = 1.0d-3
@@ -14,8 +21,8 @@ program test_zpotri_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), a_orig(lda, n)
   complex*16 :: adb(lda, n), ybar(lda, n)
   complex*16 :: a_dir(lda, n)
@@ -32,18 +39,17 @@ program test_zpotri_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3225, MOD(315+(42 + strict_try - 1)*7, 4096), MOD(703+(42 + strict_try - 1)*13, 4096), 2*MOD(1888+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          a_orig(i, j) = cmplx(real(n) + rr(1), 0.0e0, 8)
         else
-          call random_number(rr)
-          call random_number(ri)
-          a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
         end if
       end do
     end do
@@ -56,12 +62,12 @@ program test_zpotri_b
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          ybar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, 0.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          ybar(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, 0.0e0, 8)
         else
-          call random_number(rr)
-          call random_number(ri)
-          ybar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          ybar(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
         end if
       end do
     end do
@@ -73,12 +79,12 @@ program test_zpotri_b
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, 0.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, 0.0e0, 8)
         else
-          call random_number(rr)
-          call random_number(ri)
-          a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
         end if
       end do
     end do

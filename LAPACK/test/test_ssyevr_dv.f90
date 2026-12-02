@@ -3,6 +3,13 @@
 program test_ssyevr_dv
   implicit none
   external :: ssyevr, ssyevr_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n, ndir = 2
   character :: jobz, range, uplo
@@ -15,7 +22,7 @@ program test_ssyevr_dv
   integer, allocatable :: iwork(:)
   real :: ad(ndir, lda, n), wd(ndir, n), zd(ndir, ldz, n)
   real, allocatable :: workd(:,:)
-  integer :: idir, i, j, seed_array(33)
+  integer :: idir, i, j, iseed(4)
 
   real :: a_orig(lda, n)
   real :: w_forward(n), z_forward(ldz, n)
@@ -44,15 +51,14 @@ program test_ssyevr_dv
   allocate(work(lwork), iwork(liwork), workd(ndir, lwork))
   allocate(work_fd(lwork), iwork_fd(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3564, 2849, 167, 3137/)
   a = 0.0e0
   do i = 1, n
     a(i, i) = real(i)
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(a(i, j))
+      call slarnv(1, iseed, 1, a(i, j))
       a(i, j) = (a(i, j) * 2.0e0 - 1.0e0) * 0.1e0
       a(j, i) = a(i, j)
     end do
@@ -60,7 +66,7 @@ program test_ssyevr_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, n
-        call random_number(ad(idir, i, j))
+        call slarnv(1, iseed, 1, ad(idir, i, j))
         ad(idir, i, j) = ad(idir, i, j) * 2.0e0 - 1.0e0
       end do
     end do

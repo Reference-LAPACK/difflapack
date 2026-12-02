@@ -2,6 +2,13 @@
 program test_chpgvd_bv
   implicit none
   external :: chpgvd, chpgvd_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, np = n*(n+1)/2
   integer, parameter :: ndir = 2, n_trials = 3
@@ -9,8 +16,8 @@ program test_chpgvd_bv
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: itype, info, info_fd, idir, it, i, j, k, seed_array(33)
-  real :: rval1, rval2
+  integer :: itype, info, info_fd, idir, it, i, j, k, iseed(4)
+  real :: rval1(1), rval2(1)
 
   complex :: ap(np), bp(np), z(ldz, n)
   real :: w(n)
@@ -36,17 +43,16 @@ program test_chpgvd_bv
   integer :: n_checked
 
   itype = 1; jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2240, 828, 2647, 2913/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(rval1); call random_number(rval2)
-      ap_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.1e0, (rval2*2.0e0-1.0e0)*0.1e0)
-      call random_number(rval1); call random_number(rval2)
-      bp_orig(k) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.1e0, (rval2(1)*2.0e0-1.0e0)*0.1e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      bp_orig(k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
       if (i == j) then
         ap_orig(k) = cmplx(real(j)*3.0e0, 0.0e0)
         bp_orig(k) = cmplx(2.0e0 + real(j)*0.5e0, 0.0e0)
@@ -66,10 +72,10 @@ program test_chpgvd_bv
 
   do idir = 1, ndir
     do k = 1, np
-      call random_number(rval1); call random_number(rval2)
-      ap_dir(idir, k) = cmplx((rval1*2.0e0-1.0e0)*0.2e0, (rval2*2.0e0-1.0e0)*0.2e0)
-      call random_number(rval1); call random_number(rval2)
-      bp_dir(idir, k) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ap_dir(idir, k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.2e0, (rval2(1)*2.0e0-1.0e0)*0.2e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      bp_dir(idir, k) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
     end do
     k = 0
     do j = 1, n
@@ -91,12 +97,12 @@ program test_chpgvd_bv
   end if
 
   do i = 1, n
-    call random_number(rval1); wd(i) = rval1*2.0e0-1.0e0
+    call slarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0e0-1.0e0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1); call random_number(rval2)
-      zd(i, j) = cmplx(rval1*2.0e0-1.0e0, rval2*2.0e0-1.0e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      zd(i, j) = cmplx(rval1(1)*2.0e0-1.0e0, rval2(1)*2.0e0-1.0e0)
     end do
   end do
 
@@ -104,12 +110,12 @@ program test_chpgvd_bv
   do it = 1, n_trials
     if (it > 1) then
       do i = 1, n
-        call random_number(rval1); wd(i) = rval1*2.0e0-1.0e0
+        call slarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0e0-1.0e0
       end do
       do j = 1, n
         do i = 1, n
-          call random_number(rval1); call random_number(rval2)
-          zd(i, j) = cmplx(rval1*2.0e0-1.0e0, rval2*2.0e0-1.0e0)
+          call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+          zd(i, j) = cmplx(rval1(1)*2.0e0-1.0e0, rval2(1)*2.0e0-1.0e0)
         end do
       end do
     end if

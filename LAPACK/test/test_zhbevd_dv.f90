@@ -2,14 +2,21 @@
 program test_zhbevd_dv
   implicit none
   external :: zhbevd, zhbevd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldz = n, ndir = 2
   integer, parameter :: lwork = 2*n*n + 10*n
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: info, info_fd, idir, i, j, seed_array(33)
-  double precision :: rval1, rval2
+  integer :: info, info_fd, idir, i, j, iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   complex*16 :: ab(ldab, n), abd(ndir, ldab, n)
   double precision :: w(n), wd(ndir, n)
@@ -32,22 +39,21 @@ program test_zhbevd_dv
   logical :: has_large_errors
 
   jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2850, 2026, 3657, 1/)
 
   ab = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
     end do
     ab(1, j) = dcmplx(dble(j)*3.0d0, 0.0d0)
   end do
   do idir = 1, ndir
     do j = 1, n
       do i = 1, ldab
-        call random_number(rval1); call random_number(rval2)
-        abd(idir, i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        abd(idir, i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
       end do
       abd(idir, 1, j) = dcmplx(dble(abd(idir, 1, j)), 0.0d0)
     end do

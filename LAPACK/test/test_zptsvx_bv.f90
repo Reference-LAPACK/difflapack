@@ -10,9 +10,9 @@ program test_zptsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  double precision :: rr, ri, err_d, err_e, err_b, max_ab, max_fd
+  double precision :: rr(1), ri(1), err_d, err_e, err_b, max_ab, max_fd
   double precision :: vjp_ad, vjp_fd, j_p, j_m
 
   double precision :: d(n), df(n), d_o(n), d_d(n), d_p(n), d_m(n)
@@ -28,32 +28,38 @@ program test_zptsvx_bv
   complex*16 :: ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: zptsvx, zptsvx_b, zptsvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   suite_ok = .true.
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2535, MOD(76+(42 + strict_try - 1)*7, 4096), MOD(3063+(42 + strict_try - 1)*13, 4096), 2*MOD(214+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0d0 * dble(n)
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      e_o(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.2d0, (ri * 2.0d0 - 1.0d0) * 0.2d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      e_o(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.2d0, (ri(1) * 2.0d0 - 1.0d0) * 0.2d0, 8)
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_o(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_o(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          x_bar(idir, i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
     end do
@@ -98,17 +104,17 @@ program test_zptsvx_bv
   max_fd = 0.0d0
   do idir = 1, ndir
     do i = 1, n
-      call random_number(rr)
-      d_d(i) = (rr * 2.0d0 - 1.0d0) * 0.08d0
+      call dlarnv(1, iseed, 1, rr)
+      d_d(i) = (rr(1) * 2.0d0 - 1.0d0) * 0.08d0
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      e_d(i) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+      call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+      e_d(i) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_d(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_d(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
 

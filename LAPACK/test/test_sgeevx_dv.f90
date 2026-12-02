@@ -3,6 +3,13 @@ program test_sgeevx_dv
   use test_precheck_common, only: make_well_separated_general_sp
   implicit none
   external :: sgeevx, sgeevx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 6, lda = n, ldvl = n, ldvr = n, ndir = 2
   integer :: info, lwork, ilo, ihi
@@ -14,27 +21,26 @@ program test_sgeevx_dv
   real, allocatable :: work(:), workd(:,:)
   real :: a_orig(lda, n), a_fwd(lda, n), a_bwd(lda, n)
   real :: wr_fwd(n), wi_fwd(n), wr_bwd(n), wi_bwd(n), vl_dummy(ldvl,n), vr_dummy(ldvr,n)
-  integer :: i, j, k, idir, seed_array(33)
+  integer :: i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster, n_skipped_complex
-  real :: rval, h_val, eps_val, cluster_tol, sep_i, scale_i, rel_err, max_rel_err, fail_tol, deriv_floor
+  real :: rval(1), h_val, eps_val, cluster_tol, sep_i, scale_i, rel_err, max_rel_err, fail_tol, deriv_floor
   logical :: pass
 
   lwork = 4*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3133, 1077, 2056, 3601/)
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      a_orig(i,j) = rval*2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i,j) = rval(1)*2.0e0 - 1.0e0
     end do
   end do
   call make_well_separated_general_sp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad(idir, i, j) = (rval*2.0e0 - 1.0e0) * 0.001
+        call slarnv(1, iseed, 1, rval)
+        ad(idir, i, j) = (rval(1)*2.0e0 - 1.0e0) * 0.001
       end do
     end do
   end do

@@ -13,9 +13,9 @@ program test_dsysvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok, suite_ok
-  double precision :: rval, err_a, err_b, max_err_ab, max_err_fd
+  double precision :: rval(1), err_a, err_b, max_err_ab, max_err_fd
   double precision :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   double precision :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   double precision :: a_orig(lda, n), b_orig(ldb, nrhs)
@@ -26,6 +26,13 @@ program test_dsysvx_bv
   double precision :: af_w(ldaf, n), x_fd(ldx, nrhs)
 
   external :: dsysvx, dsysvx_b, dsysvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -43,12 +50,11 @@ program test_dsysvx_bv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/3209, MOD(1856+(42 + strict_try - 1)*7, 4096), MOD(893+(42 + strict_try - 1)*13, 4096), 2*MOD(1273+(42 + strict_try - 1)*19, 2048)+1/)
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval)
-          a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.25d0
+          call dlarnv(1, iseed, 1, rval)
+          a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.25d0
         end do
         if (mod(j, 2) == 0) then
           a_orig(j, j) = -2.5d0 * dble(n)
@@ -58,15 +64,15 @@ program test_dsysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, j) = rval * 2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            x_bar(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
           end do
         end do
       end do
@@ -110,8 +116,8 @@ program test_dsysvx_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, j
-          call random_number(rval)
-          a_dir(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          a_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do j = 1, n
@@ -121,8 +127,8 @@ program test_dsysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
 

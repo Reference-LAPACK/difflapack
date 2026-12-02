@@ -4,6 +4,13 @@ program test_zhegvx_bv
   implicit none
 
   external :: zhegvd, zhegvx, zhegvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1
@@ -41,8 +48,8 @@ program test_zhegvx_bv
   double precision :: w_plus(n), w_minus(n), w_ref(n), w_plus_reord(n), w_minus_reord(n)
 
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval1, rval2
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1)
   double precision :: vjp_ad, vjp_fd, dw, rel_err, abs_error, abs_reference, max_rel_err
   double precision, parameter :: fail_tol = 2.0d-1
 
@@ -66,8 +73,7 @@ program test_zhegvx_bv
     end if
     uplo_pass = .false.
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/348, MOD(250+(42 + uplo_idx)*7, 4096), MOD(3210+(42 + uplo_idx)*13, 4096), 2*MOD(230+(42 + uplo_idx)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
@@ -75,10 +81,10 @@ program test_zhegvx_bv
           a_orig(i, j) = cmplx(1.0 + 0.5 * real(i - 1),  0.0, 8)
           b_orig(i, j) = cmplx(1.0,  0.0, 8)
         else
-          call random_number(rval1); call random_number(rval2)
-          a_orig(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.05,  (rval2 * 2.0 - 1.0) * 0.05, 8)
-          call random_number(rval1); call random_number(rval2)
-          b_orig(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.02,  (rval2 * 2.0 - 1.0) * 0.02, 8)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          a_orig(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.05,  (rval2(1) * 2.0 - 1.0) * 0.05, 8)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          b_orig(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02,  (rval2(1) * 2.0 - 1.0) * 0.02, 8)
         end if
       end do
     end do
@@ -112,8 +118,8 @@ program test_zhegvx_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rval1); call random_number(rval2)
-          a_dir_full(idir, i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1,  (rval2 * 2.0 - 1.0) * 0.1, 8)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          a_dir_full(idir, i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1,  (rval2(1) * 2.0 - 1.0) * 0.1, 8)
           b_dir_full(idir, i, j) = (0.0, 0.0)
         end do
       end do
@@ -123,14 +129,14 @@ program test_zhegvx_bv
         end do
       end do
       do i = 1, n
-        call random_number(rval1)
-        b_dir_full(idir, i, i) = cmplx((rval1 * 2.0 - 1.0) * 0.02,  0.0, 8)
+        call dlarnv(1, iseed, 1, rval1)
+        b_dir_full(idir, i, i) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02,  0.0, 8)
       end do
     end do
 
     zd = (0.0, 0.0)
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
 
     max_rel_err = 0.0
@@ -142,8 +148,8 @@ program test_zhegvx_bv
         end do
       else
         do i = 1, n
-          call random_number(rval1)
-          wd(i) = rval1 * 2.0 - 1.0
+          call dlarnv(1, iseed, 1, rval1)
+          wd(i) = rval1(1) * 2.0 - 1.0
         end do
       end if
 

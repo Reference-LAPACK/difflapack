@@ -9,8 +9,8 @@ program test_zgetrs_bv
   integer :: strict_try, info, info_fd, i, j, idir, itrans
   character(len=1) :: trans
   logical :: strict_ok, suite_ok
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), b(ldb, nrhs)
   complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex*16 :: adb_bv(ndir, lda, n), bdb(ndir, ldb, nrhs), adb_ref(ndir, lda, n)
@@ -21,33 +21,39 @@ program test_zgetrs_bv
   double precision :: vjp_ad, vjp_fd, j_plus, j_minus, abs_error, abs_reference, relative_error
   double precision :: err_a, err_b, max_err_ab, max_err_fd
   external :: zgetrf, zgetrs, zgetrs_b, zgetrs_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2616, MOD(1359+(42 + strict_try - 1)*7, 4096), MOD(462+(42 + strict_try - 1)*13, 4096), 2*MOD(1034+(42 + strict_try - 1)*19, 2048)+1/)
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(dble(n), 0.0d0, 8)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
     ! Match RNG draws with test_zgetrs (ad_orig, bd_orig) before strict check.
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
       end do
     end do
     strict_ok = lapack_strict_check_zgesv(n, a_orig, lda)
@@ -58,8 +64,8 @@ program test_zgetrs_bv
   do idir = 1, ndir
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        x_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
   end do
@@ -110,14 +116,14 @@ program test_zgetrs_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
         end do
       end do
       bdb(idir, :, :) = x_bar(idir, :, :)

@@ -18,9 +18,9 @@ program test_cgbsvx_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, ir, ilo, ihi, kd, kdt
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   real :: rwork(n)
-  real :: rr, ri
+  real :: rr(1), ri(1)
   complex :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   complex :: dab(ldab, n), dab_full(ldab, n), bd(ldb, nrhs)
   complex :: ab_orig(ldab, n), dab_orig(ldab, n), b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
@@ -34,6 +34,13 @@ program test_cgbsvx_d
   real :: max_err, rel_err
 
   external :: cgbsvx, cgbsvx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing CGBSVX_D (forward)'
@@ -44,8 +51,7 @@ program test_cgbsvx_d
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/16, MOD(3271+(42 + strict_try - 1)*7, 4096), MOD(226+(42 + strict_try - 1)*13, 4096), 2*MOD(1466+(42 + strict_try - 1)*19, 2048)+1/)
 
     ab_orig = (0.0e0, 0.0e0)
     do j = 1, n
@@ -53,10 +59,10 @@ program test_cgbsvx_d
       ihi = min(n, j + kl)
       do i = ilo, ihi
         if (i /= j) then
-          call random_number(rr)
-          call random_number(ri)
+          call slarnv(1, iseed, 1, rr)
+          call slarnv(1, iseed, 1, ri)
           kd = ku + 1 + i - j
-          ab_orig(kd, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.15e0, (ri * 2.0e0 - 1.0e0) * 0.15e0, 4)
+          ab_orig(kd, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.15e0, (ri(1) * 2.0e0 - 1.0e0) * 0.15e0, 4)
         end if
       end do
       kd = ku + 1
@@ -68,26 +74,26 @@ program test_cgbsvx_d
       ilo = max(1, j - ku)
       ihi = min(n, j + kl)
       do i = ilo, ihi
-        call random_number(rr)
-        call random_number(ri)
+        call slarnv(1, iseed, 1, rr)
+        call slarnv(1, iseed, 1, ri)
         kd = ku + 1 + i - j
-        dab_orig(kd, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.05e0, (ri * 2.0e0 - 1.0e0) * 0.05e0, 4)
+        dab_orig(kd, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.05e0, (ri(1) * 2.0e0 - 1.0e0) * 0.05e0, 4)
       end do
     end do
 
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        b_orig(i, ir) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr)
+        call slarnv(1, iseed, 1, ri)
+        b_orig(i, ir) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        bd_orig(i, ir) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr)
+        call slarnv(1, iseed, 1, ri)
+        bd_orig(i, ir) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 

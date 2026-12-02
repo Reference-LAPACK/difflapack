@@ -22,13 +22,13 @@ program test_dsygvx_d
   double precision :: a_bwd(lda, n), b_bwd(ldb, n)
   double precision :: w_forward(n), w_backward(n)
 
-  integer :: i, j, seed_array(33)
+  integer :: i, j, iseed(4)
   integer :: itype_idx, uplo_idx, range_idx, jobz_idx
   integer, dimension(3) :: itype_values
   character(len=1), dimension(2) :: uplo_values, jobz_values
   character(len=1), dimension(3) :: range_values
 
-  double precision :: rval, max_error, relative_error, h_val, lambda_fd, dlambda
+  double precision :: rval(1), max_error, relative_error, h_val, lambda_fd, dlambda
   logical :: pass, any_checked
 
   abstol = 0.0d0
@@ -68,8 +68,7 @@ program test_dsygvx_d
         do jobz_idx = 1, 2
           jobz = jobz_values(jobz_idx)
 
-          seed_array = 42 + 17*itype_idx + 31*range_idx + 13*uplo_idx + 7*jobz_idx
-          call random_seed(put=seed_array)
+          iseed = (/942, MOD(3489+(42 + 17*itype_idx + 31*range_idx + 13*uplo_idx + 7*jobz_idx)*7, 4096), MOD(1377+(42 + 17*itype_idx + 31*range_idx + 13*uplo_idx + 7*jobz_idx)*13, 4096), 2*MOD(427+(42 + 17*itype_idx + 31*range_idx + 13*uplo_idx + 7*jobz_idx)*19, 2048)+1/)
 
           call build_problem()
           call build_directions()
@@ -170,10 +169,10 @@ contains
     implicit none
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad_orig(i,j) = (rval*2-1) * 0.001d0
-        call random_number(rval)
-        bd_orig(i,j) = (rval*2-1) * 0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        ad_orig(i,j) = (rval(1)*2-1) * 0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        bd_orig(i,j) = (rval(1)*2-1) * 0.001d0
       end do
     end do
     do j = 1, n
@@ -240,6 +239,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

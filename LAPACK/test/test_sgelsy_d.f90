@@ -3,14 +3,21 @@ program test_sgelsy_d
   implicit none
 
   external :: sgelsy, sgelsy_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m
   real, parameter :: h = 1.0e-3
   integer, parameter :: k = min(m, n)
 
   integer :: info, info_fd, i, j, lwk, rank, rank_fd
-  integer :: seed_array(33)
-  real :: rval, wq(1), rcond
+  integer :: iseed(4)
+  real :: rval(1), wq(1), rcond
   real, allocatable :: work(:)
 
   real :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
@@ -25,13 +32,12 @@ program test_sgelsy_d
   write (*, '(1x,a)') 'Testing SGELSY_D (forward pivoted QR LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/701, 1564, 1050, 2925/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
   do j = 1, min(m, n)
@@ -40,22 +46,22 @@ program test_sgelsy_d
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      ad_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      ad_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      bd_orig(i, j) = rval * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval)
+      bd_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
     end do
   end do
 

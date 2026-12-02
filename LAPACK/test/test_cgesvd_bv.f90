@@ -7,8 +7,15 @@ program test_cgesvd_bv
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: cgesvd, cgesvd_bv, cgemm
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, idir, m, n, k, seed_array(33)
+  integer :: info, lwork, i, j, idir, m, n, k, iseed(4)
   real :: rwork(lrwork)
   complex :: a(lda, nmax), aref(lda, nmax)
   complex, allocatable :: adb_bv(:, :, :)
@@ -16,15 +23,14 @@ program test_cgesvd_bv
   complex :: u(ldu, lds), ubar(ndir, ldu, lds), vt(ldvt, nmax), vtbar(ndir, ldvt, nmax)
   complex :: tmpmk(ldu, lds), cref(lds, lds)
   complex, allocatable :: work(:)
-  real :: rval, rval2, max_err
+  real :: rval(1), rval2(1), max_err
 
   m = 7
   n = 4
   k = min(m, n)
   allocate (adb_bv(ndir, lda, n))
 
-  seed_array = 902
-  call random_seed(put=seed_array)
+  iseed = (/3976, 2337, 1157, 3765/)
   ! Well-separated spectrum (helps CGESVD_B internal eps_sep paths in other tests).
   a = (0.0e0, 0.0e0)
   do j = 1, n
@@ -32,14 +38,14 @@ program test_cgesvd_bv
   end do
   do j = 1, n
     do i = 1, min(m, j - 1)
-      call random_number(rval)
-      call random_number(rval2)
-      a(i, j) = cmplx((rval - 0.5e0) * 0.04e0, (rval2 - 0.5e0) * 0.04e0)
+      call slarnv(1, iseed, 1, rval)
+      call slarnv(1, iseed, 1, rval2)
+      a(i, j) = cmplx((rval(1) - 0.5e0) * 0.04e0, (rval2(1) - 0.5e0) * 0.04e0)
     end do
   end do
 
   do idir = 1, ndir
-    call random_number(sbar(idir, 1:k))
+    call slarnv(1, iseed, k, sbar(idir, 1))
     sbar(idir, 1:k) = (sbar(idir, 1:k) - 0.5e0) * 0.08e0
   end do
 

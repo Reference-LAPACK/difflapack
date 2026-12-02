@@ -4,6 +4,13 @@ program test_dsbev_bv
   implicit none
 
   external :: dsbev, dsbev_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n
   integer, parameter :: ndir = 2
@@ -32,7 +39,7 @@ program test_dsbev_bv
   logical :: fd_ok, suite_all, uplo_pass
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -51,13 +58,12 @@ program test_dsbev_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/3940, MOD(1315+(42 + uplo_idx)*7, 4096), MOD(3527+(42 + uplo_idx)*13, 4096), 2*MOD(393+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = 0.0d0
     do j = 1, n
       do i = 1, ldab
-        call random_number(ab_orig(i, j))
+        call dlarnv(1, iseed, 1, ab_orig(i, j))
         ab_orig(i, j) = (ab_orig(i, j) * 2.0d0 - 1.0d0) * 0.1d0
       end do
       if (uplo == 'L') then
@@ -71,7 +77,7 @@ program test_dsbev_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, ldab
-          call random_number(ab_dir_full(idir, i, j))
+          call dlarnv(1, iseed, 1, ab_dir_full(idir, i, j))
           ab_dir_full(idir, i, j) = (ab_dir_full(idir, i, j) * 2.0d0 - 1.0d0) * 0.2d0
         end do
       end do
@@ -86,11 +92,11 @@ program test_dsbev_bv
     else
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call dlarnv(1, iseed, 1, zd(i, j))
       end do
     end do
 
@@ -108,12 +114,12 @@ program test_dsbev_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call dlarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0d0 - 1.0d0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(zd(i, j))
+            call dlarnv(1, iseed, 1, zd(i, j))
             zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
           end do
         end do

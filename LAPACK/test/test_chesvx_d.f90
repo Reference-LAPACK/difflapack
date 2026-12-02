@@ -13,8 +13,8 @@ program test_chesvx_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  real :: rr(1), ri(1)
   real :: rwork(3 * n)
   complex :: work(lwork)
   complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
@@ -29,6 +29,13 @@ program test_chesvx_d
   real :: ferr(nrhs), berr(nrhs), rcond
 
   external :: chesvx, chesvx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing CHESVX_D (forward)'
@@ -36,8 +43,7 @@ program test_chesvx_d
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1322, MOD(75+(42 + strict_try - 1)*7, 4096), MOD(2501+(42 + strict_try - 1)*13, 4096), 2*MOD(631+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j, n
@@ -48,8 +54,8 @@ program test_chesvx_d
             a_orig(i, j) = cmplx(2.5e0 * real(n), 0.0e0, 4)
           end if
         else
-          call random_number(rr); call random_number(ri)
-          a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
         end if
       end do
     end do
@@ -61,19 +67,19 @@ program test_chesvx_d
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          ad_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          ad_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
         else
-          call random_number(rr); call random_number(ri)
-          ad_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          ad_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
         end if
       end do
     end do
@@ -85,8 +91,8 @@ program test_chesvx_d
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        bd_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        bd_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 

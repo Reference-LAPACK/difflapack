@@ -3,11 +3,18 @@
 program test_dstedc_dv
   implicit none
   external :: dstedc, dstedc_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2
   character :: compz
   integer :: info, idir, i, j, lwork, liwork
-  integer :: seed_array(33)
+  integer :: iseed(4)
   double precision :: d(n), e(n-1), z(ldz, n)
   double precision :: dd(ndir, n), ed(ndir, n-1), zd(ndir, ldz, n)
   double precision, allocatable :: work(:), workd(:,:)
@@ -22,8 +29,7 @@ program test_dstedc_dv
   logical :: has_large_errors
 
   compz = 'V'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3574, 761, 1949, 1339/)
   lwork = -1
   liwork = -1
   allocate(work(1), iwork(1))
@@ -40,11 +46,11 @@ program test_dstedc_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call dlarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0d0 - 1.0d0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call dlarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0d0 - 1.0d0
     end do
   end do

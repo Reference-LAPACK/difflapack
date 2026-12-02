@@ -5,6 +5,13 @@ program test_zhbev_d
   implicit none
 
   external :: zhbev, zhbev_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4
   integer, parameter :: kd = 2
@@ -33,23 +40,22 @@ program test_zhbev_d
   double precision :: rwork_fd(3*n-2)
 
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval1, rval2
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1)
   complex*16 :: A_full(n, n), A_dir_full(n, n)
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
   jobz = 'V'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/916, 1489, 1173, 3735/)
 
   ab_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1)
-      call random_number(rval2)
-      ab_orig(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
     ab_orig(1, j) = dcmplx(dble(j) * 3.0d0, 0.0d0)
   end do
@@ -65,9 +71,9 @@ program test_zhbev_d
   abd_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1)
-      call random_number(rval2)
-      abd_orig(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      call dlarnv(1, iseed, 1, rval2)
+      abd_orig(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
     end do
     abd_orig(1, j) = dcmplx(dble(abd_orig(1, j)), 0.0d0)
   end do

@@ -24,8 +24,14 @@ program test_sgeev_d
   real :: vl_dummy(ldvl, n)
   
   integer :: i, j
-  integer :: seed_array(33)
-  real :: rval
+  integer :: iseed(4)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   lwork = 4*n
   allocate(work(lwork), workd(lwork), work_fd(lwork))
@@ -35,25 +41,14 @@ program test_sgeev_d
   write(*,*) '========================================'
   write(*,*) 'Matrix size:', n
   
-  seed_array = 42
-  call random_seed(put=seed_array)
-  
+  iseed = (/1, 42, 0, 43/)
+
   ! Initialize random general real matrix (NOT symmetric)
-  do j = 1, n
-    do i = 1, n
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0e0 - 1.0e0
-    end do
-  end do
+  call slarnv(2, iseed, n*n, a_orig)
   call make_well_separated_general_sp(a_orig, lda, n)
-  
+
   ! Initialize random derivative direction
-  do j = 1, n
-    do i = 1, n
-      call random_number(rval)
-      ad_orig(i, j) = rval * 2.0e0 - 1.0e0
-    end do
-  end do
+  call slarnv(2, iseed, n*n, ad_orig)
   
   ! Call SGEEV_D
   a = a_orig

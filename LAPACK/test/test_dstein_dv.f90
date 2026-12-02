@@ -3,9 +3,16 @@
 program test_dstein_dv
   implicit none
   external :: dstein, dstein_dv, dsterf, dsterf_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, m = n
-  integer :: iblock(m), isplit(n), ifail(m), iwork(n), info, idir, i, j, seed_array(33)
+  integer :: iblock(m), isplit(n), ifail(m), iwork(n), info, idir, i, j, iseed(4)
   double precision :: d(n), e(n-1), w(n), z(ldz, m), dd(ndir, n), ed(ndir, n-1), wd(ndir, m), zd(ndir, ldz, m)
   double precision :: work(5*n), workd(ndir, 5*n)
   double precision :: d_orig(n), e_orig(n-1), dd_dir(ndir, n), ed_dir(ndir, n-1)
@@ -22,8 +29,7 @@ program test_dstein_dv
     iblock(i) = 1
   end do
   isplit(1) = n
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3269, 3089, 772, 1547/)
   do i = 1, n
     d(i) = 1.0d0 * i
   end do
@@ -33,11 +39,11 @@ program test_dstein_dv
   max_rel_err = 0.0d0
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call dlarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0d0 - 1.0d0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call dlarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0d0 - 1.0d0
     end do
   end do

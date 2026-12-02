@@ -5,13 +5,20 @@ program test_ssygvx_bv
   implicit none
 
   external :: ssygvx, ssygvx_bv, dsygvx
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, itype = 1
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   character :: jobz, range, uplo
-  integer :: info, m, m_orig, i, j, uplo_idx, seed_array(33), idir, it, n_checked
+  integer :: info, m, m_orig, i, j, uplo_idx, iseed(4), idir, it, n_checked
   integer :: lwork, lwork_l, lwork_fd, lw_l, infq
-  real :: vl, vu, abstol, h, r
+  real :: vl, vu, abstol, h, r(1)
   real :: a(lda, n), b(ldb, n), w(n), wd(n), z(ldz, n), zd(ldz, n)
   real :: wd_mv(ndir, n), zd_mv(ndir, ldz, n)
   real :: ad_bv(ndir, lda, n), bd_bv(ndir, ldb, n)
@@ -70,8 +77,7 @@ program test_ssygvx_bv
     end if
     uplo_pass = .false.
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/144, MOD(3865+(42 + uplo_idx)*7, 4096), MOD(3849+(42 + uplo_idx)*13, 4096), 2*MOD(1714+(42 + uplo_idx)*19, 2048)+1/)
 
     a0 = 0.0
     b0 = 0.0
@@ -82,19 +88,19 @@ program test_ssygvx_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(r)
-          a0(i, j) = (r * 2.0 - 1.0) * 0.1
-          call random_number(r)
-          b0(i, j) = (r * 2.0 - 1.0) * 0.08
+          call slarnv(1, iseed, 1, r)
+          a0(i, j) = (r(1) * 2.0 - 1.0) * 0.1
+          call slarnv(1, iseed, 1, r)
+          b0(i, j) = (r(1) * 2.0 - 1.0) * 0.08
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(r)
-          a0(i, j) = (r * 2.0 - 1.0) * 0.1
-          call random_number(r)
-          b0(i, j) = (r * 2.0 - 1.0) * 0.08
+          call slarnv(1, iseed, 1, r)
+          a0(i, j) = (r(1) * 2.0 - 1.0) * 0.1
+          call slarnv(1, iseed, 1, r)
+          b0(i, j) = (r(1) * 2.0 - 1.0) * 0.08
         end do
       end do
     end if
@@ -110,7 +116,7 @@ program test_ssygvx_bv
     else
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
 
     adir_full = 0.0
@@ -119,32 +125,32 @@ program test_ssygvx_bv
       if (uplo == 'L') then
         do j = 1, n
           do i = j + 1, n
-            call random_number(r)
-            adir_full(idir, i, j) = (r * 2.0 - 1.0) * 0.15
-            call random_number(r)
-            bdir_full(idir, i, j) = (r * 2.0 - 1.0) * 0.12
+            call slarnv(1, iseed, 1, r)
+            adir_full(idir, i, j) = (r(1) * 2.0 - 1.0) * 0.15
+            call slarnv(1, iseed, 1, r)
+            bdir_full(idir, i, j) = (r(1) * 2.0 - 1.0) * 0.12
           end do
         end do
         do i = 1, n
-          call random_number(r)
-          adir_full(idir, i, i) = (r * 2.0 - 1.0) * 0.15
-          call random_number(r)
-          bdir_full(idir, i, i) = (r * 2.0 - 1.0) * 0.05
+          call slarnv(1, iseed, 1, r)
+          adir_full(idir, i, i) = (r(1) * 2.0 - 1.0) * 0.15
+          call slarnv(1, iseed, 1, r)
+          bdir_full(idir, i, i) = (r(1) * 2.0 - 1.0) * 0.05
         end do
       else
         do j = 1, n
           do i = 1, j - 1
-            call random_number(r)
-            adir_full(idir, i, j) = (r * 2.0 - 1.0) * 0.15
-            call random_number(r)
-            bdir_full(idir, i, j) = (r * 2.0 - 1.0) * 0.12
+            call slarnv(1, iseed, 1, r)
+            adir_full(idir, i, j) = (r(1) * 2.0 - 1.0) * 0.15
+            call slarnv(1, iseed, 1, r)
+            bdir_full(idir, i, j) = (r(1) * 2.0 - 1.0) * 0.12
           end do
         end do
         do i = 1, n
-          call random_number(r)
-          adir_full(idir, i, i) = (r * 2.0 - 1.0) * 0.15
-          call random_number(r)
-          bdir_full(idir, i, i) = (r * 2.0 - 1.0) * 0.05
+          call slarnv(1, iseed, 1, r)
+          adir_full(idir, i, i) = (r(1) * 2.0 - 1.0) * 0.15
+          call slarnv(1, iseed, 1, r)
+          bdir_full(idir, i, i) = (r(1) * 2.0 - 1.0) * 0.05
         end do
       end if
     end do
@@ -158,7 +164,7 @@ program test_ssygvx_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call slarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0 - 1.0
         end do
       end if

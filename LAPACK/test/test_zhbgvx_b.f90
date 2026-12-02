@@ -2,12 +2,19 @@
 program test_zhbgvx_b
   implicit none
   external :: zhbgvx, zhbgvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ldq = n
   integer, parameter :: lwork = n
   character :: jobz, uplo, range
-  integer :: info, info_fd, m, m_fd, i, j, seed_array(33), itype
-  double precision :: rval1, rval2, abstol
+  integer :: info, info_fd, m, m_fd, i, j, iseed(4), itype
+  double precision :: rval1(1), rval2(1), abstol
 
   complex*16 :: ab(ldab, n), abd(ldab, n), bb(ldbb, n), bbd(ldbb, n)
   complex*16 :: z(ldz, n), zd(ldz, n), q(ldq, n)
@@ -33,16 +40,15 @@ program test_zhbgvx_b
   integer :: k
 
   itype = 1; jobz = 'V'; range = 'A'; uplo = 'L'; abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3107, 1229, 877, 2033/)
 
   ab_orig = (0.0d0, 0.0d0); bb_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-      call random_number(rval1); call random_number(rval2)
-      bb_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bb_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
     end do
     ab_orig(1, j) = dcmplx(dble(j)*3.0d0, 0.0d0)
     bb_orig(1, j) = dcmplx(2.0d0 + dble(j)*0.5d0, 0.0d0)
@@ -59,22 +65,22 @@ program test_zhbgvx_b
   ab_dir = (0.0d0, 0.0d0); bb_dir = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab_dir(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
-      call random_number(rval1); call random_number(rval2)
-      bb_dir(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab_dir(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bb_dir(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
     end do
     ab_dir(1, j) = dcmplx(dble(ab_dir(1, j)), 0.0d0)
     bb_dir(1, j) = dcmplx(dble(bb_dir(1, j)), 0.0d0)
   end do
 
   do i = 1, n
-    call random_number(rval1); wd(i) = rval1*2.0d0-1.0d0
+    call dlarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0d0-1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1); call random_number(rval2)
-      zd(i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      zd(i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
     end do
   end do
 

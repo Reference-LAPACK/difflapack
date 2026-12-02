@@ -13,9 +13,9 @@ program test_sgtsvx_dv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok
-  real :: rval, max_err, rel_err, central_diff
+  real :: rval(1), max_err, rel_err, central_diff
   real :: dl(nm1), d(n), du(nm1), dlf(nm1), df(n), duf(nm1), du2(nm2)
   real :: dldl(ndir, nm1), dd(ndir, n), dudu(ndir, nm1), b(ldb, nrhs), x(ldx, nrhs), bd(ndir, ldb, nrhs)
   real :: dl_orig(nm1), d_orig(n), du_orig(nm1), b_orig(ldb, nrhs)
@@ -26,43 +26,49 @@ program test_sgtsvx_dv
   real :: x_p(ldx, nrhs), x_m(ldx, nrhs)
 
   external :: sgtsvx, sgtsvx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3262, MOD(533+(42 + strict_try - 1)*7, 4096), MOD(2192+(42 + strict_try - 1)*13, 4096), 2*MOD(394+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_orig(i) = 3.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      dl_orig(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
-      call random_number(rval)
-      du_orig(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      dl_orig(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      du_orig(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
       d_orig(i) = d_orig(i) + abs(dl_orig(i)) + abs(du_orig(i))
       d_orig(i + 1) = d_orig(i + 1) + abs(dl_orig(i)) + abs(du_orig(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do idir = 1, ndir
       do i = 1, nm1
-        call random_number(rval)
-        dldlo(idir, i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
-        call random_number(rval)
-        duduo(idir, i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+        call slarnv(1, iseed, 1, rval)
+        dldlo(idir, i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
+        call slarnv(1, iseed, 1, rval)
+        duduo(idir, i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
       end do
       do i = 1, n
-        call random_number(rval)
-        ddo(idir, i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+        call slarnv(1, iseed, 1, rval)
+        ddo(idir, i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          bdo(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          bdo(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do

@@ -4,6 +4,13 @@ program test_ssbgvx_bv
   implicit none
 
   external :: ssbgvx, ssbgvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2
   integer, parameter :: ldab = kd + 1, ldbb = kd + 1, ldz = n, itype = 1
@@ -13,9 +20,9 @@ program test_ssbgvx_bv
   integer, parameter :: lwork = 7 * n
 
   character :: jobz, range, uplo
-  integer :: info, m, i, j, uplo_idx, seed_array(33), idir, it, n_checked
+  integer :: info, m, i, j, uplo_idx, iseed(4), idir, it, n_checked
   integer :: m_ref
-  real :: rval, h
+  real :: rval(1), h
   real :: vl, vu, abstol
 
   real :: ab(ldab, n), bb(ldbb, n), q(ldq, n), abd(ndir, ldab, n), bbd(ndir, ldbb, n)
@@ -54,8 +61,7 @@ program test_ssbgvx_bv
     end if
     uplo_pass = .false.
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/2215, MOD(3300+(42 + uplo_idx)*7, 4096), MOD(1009+(42 + uplo_idx)*13, 4096), 2*MOD(557+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = 0.0e0
     bb_orig = 0.0e0
@@ -65,18 +71,18 @@ program test_ssbgvx_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j, min(n, j + kd)
-          call random_number(rval)
-          ab_orig(1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+          call slarnv(1, iseed, 1, rval)
+          ab_orig(1 + i - j, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.1e0
           do idir = 1, ndir
-            call random_number(rval)
-            ab_dir_full(idir, 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+            call slarnv(1, iseed, 1, rval)
+            ab_dir_full(idir, 1 + i - j, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.2e0
           end do
           if (i == j) then
-            call random_number(rval)
-            bb_orig(1, j) = 3.0e0 + abs(rval)
+            call slarnv(1, iseed, 1, rval)
+            bb_orig(1, j) = 3.0e0 + abs(rval(1))
             do idir = 1, ndir
-              call random_number(rval)
-              bb_dir_full(idir, 1, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
+              call slarnv(1, iseed, 1, rval)
+              bb_dir_full(idir, 1, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.01e0
             end do
           end if
         end do
@@ -84,18 +90,18 @@ program test_ssbgvx_bv
     else
       do j = 1, n
         do i = max(1, j - kd), j
-          call random_number(rval)
-          ab_orig(kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+          call slarnv(1, iseed, 1, rval)
+          ab_orig(kd + 1 + i - j, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.1e0
           do idir = 1, ndir
-            call random_number(rval)
-            ab_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+            call slarnv(1, iseed, 1, rval)
+            ab_dir_full(idir, kd + 1 + i - j, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.2e0
           end do
           if (i == j) then
-            call random_number(rval)
-            bb_orig(kd + 1, j) = 3.0e0 + abs(rval)
+            call slarnv(1, iseed, 1, rval)
+            bb_orig(kd + 1, j) = 3.0e0 + abs(rval(1))
             do idir = 1, ndir
-              call random_number(rval)
-              bb_dir_full(idir, kd + 1 + i - j, j) = (rval * 2.0e0 - 1.0e0) * 0.01e0
+              call slarnv(1, iseed, 1, rval)
+              bb_dir_full(idir, kd + 1 + i - j, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.01e0
             end do
           end if
         end do
@@ -113,7 +119,7 @@ program test_ssbgvx_bv
       write (*, *) 'SKIP UPLO=', uplo, ': tiny eigenvalue gap'
     else
       do i = 1, n
-        call random_number(wd(i))
+        call slarnv(1, iseed, 1, wd(i))
       end do
 
       max_rel_err = 0.0e0
@@ -125,7 +131,7 @@ program test_ssbgvx_bv
           end do
         else
           do i = 1, n
-            call random_number(wd(i))
+            call slarnv(1, iseed, 1, wd(i))
             wd(i) = wd(i) * 2.0e0 - 1.0e0
           end do
         end if

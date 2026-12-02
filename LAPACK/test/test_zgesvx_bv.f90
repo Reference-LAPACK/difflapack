@@ -16,11 +16,18 @@ program test_zgesvx_bv
   logical :: strict_ok
 
   external :: zgesvx, zgesvx_b, zgesvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   double precision :: rwork(2 * n)
-  double precision :: rr, ri
+  double precision :: rr(1), ri(1)
   double complex :: a(lda, n), af(ldaf, n), b(ldb, nrhs), x(ldx, nrhs)
   double complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   double complex :: adb_bv(ndir, ldaf, n), adb_ref(ndir, ldaf, n), bdb(ndir, ldb, nrhs)
@@ -43,29 +50,28 @@ program test_zgesvx_bv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/395, MOD(1207+(42 + strict_try - 1)*7, 4096), MOD(462+(42 + strict_try - 1)*13, 4096), 2*MOD(331+(42 + strict_try - 1)*19, 2048)+1/)
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = dcmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = dcmplx((rr(1) * 2.0d0 - 1.0d0) * 0.3d0, (ri(1) * 2.0d0 - 1.0d0) * 0.3d0)
       end do
       a_orig(j, j) = a_orig(j, j) + dcmplx(dble(n), 0.0d0)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        b_orig(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        b_orig(i, j) = dcmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr)
-          call random_number(ri)
-          x_bar(idir, i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          x_bar(idir, i, j) = dcmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0)
         end do
       end do
     end do
@@ -125,16 +131,16 @@ program test_zgesvx_bv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_dir(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_dir(i, j) = dcmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        b_dir(i, j) = dcmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        b_dir(i, j) = dcmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0)
       end do
     end do
 

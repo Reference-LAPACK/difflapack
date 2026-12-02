@@ -3,6 +3,13 @@ program test_dsygv_b
   implicit none
 
   external :: dsygv, dsygv_b, dlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1
@@ -27,7 +34,7 @@ program test_dsygv_b
   double precision :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -61,8 +68,7 @@ program test_dsygv_b
     write(*,*) 'Matrix size: ', n
     write(*,*) ''
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3968, 1203, 3137, 3177/)
 
     a = 0.0
     b = 0.0
@@ -74,18 +80,18 @@ program test_dsygv_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call dlarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call dlarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
@@ -107,12 +113,12 @@ program test_dsygv_b
     write(*,*) ''
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
       wd(i) = wd(i) * 2.0 - 1.0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call dlarnv(1, iseed, 1, zd(i, j))
         zd(i, j) = zd(i, j) * 2.0 - 1.0
       end do
     end do
@@ -122,18 +128,18 @@ program test_dsygv_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(a_dir(i, j))
+          call dlarnv(1, iseed, 1, a_dir(i, j))
           a_dir(i, j) = (a_dir(i, j) * 2.0 - 1.0) * 0.15
-          call random_number(b_dir(i, j))
+          call dlarnv(1, iseed, 1, b_dir(i, j))
           b_dir(i, j) = (b_dir(i, j) * 2.0 - 1.0) * 0.12
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(a_dir(i, j))
+          call dlarnv(1, iseed, 1, a_dir(i, j))
           a_dir(i, j) = (a_dir(i, j) * 2.0 - 1.0) * 0.15
-          call random_number(b_dir(i, j))
+          call dlarnv(1, iseed, 1, b_dir(i, j))
           b_dir(i, j) = (b_dir(i, j) * 2.0 - 1.0) * 0.12
         end do
       end do

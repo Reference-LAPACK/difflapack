@@ -2,7 +2,6 @@
 ! Packed generalized eigenvalue problem
 program test_zhpgv_d
   use test_precheck_common, only: make_well_separated_packed_zp
-  use test_forward_setup_common, only: test_forward_rng_init_default
   implicit none
   
   integer, parameter :: n = 4
@@ -26,11 +25,12 @@ program test_zhpgv_d
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
   
   integer :: info, lwork, lrwork
-  integer :: i, j, k, seed_array(33)
-  DOUBLE PRECISION :: rval, rval2, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4)
+  DOUBLE PRECISION :: rval(1), rval2(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda
   logical :: pass
   
+  iseed = (/3595, 804, 2857, 2983/)
   h_val = 1.0d-8
   lwork = 8*n
   lrwork = 8*n
@@ -42,7 +42,6 @@ program test_zhpgv_d
   write(*,*) 'Testing ZHPGV with ZHPGV_D'
   write(*,*) '========================================'
   
-  call test_forward_rng_init_default(seed_array)
   
   ! Generate Hermitian matrices in packed format (lower triangular)
   ! For Hermitian matrices: diagonal is real, lower triangle is stored
@@ -51,28 +50,28 @@ program test_zhpgv_d
     do i = j, n
       if (i == j) then
         ! Diagonal: real and positive for positive definiteness
-        call random_number(rval)
-        ap_orig(k) = dcmplx((rval * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
-        call random_number(rval)
-        bp_orig(k) = dcmplx(4.0d0 + dble(i) + abs(rval), 0.0d0)
-        call random_number(rval)
-        apd_orig(k) = dcmplx(0.1d0 * (rval * 2.0d0 - 1.0d0), 0.0d0)
-        call random_number(rval)
-        bpd_orig(k) = dcmplx(0.05d0 * (rval * 2.0d0 - 1.0d0), 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        ap_orig(k) = dcmplx((rval(1) * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        bp_orig(k) = dcmplx(4.0d0 + dble(i) + abs(rval(1)), 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        apd_orig(k) = dcmplx(0.1d0 * (rval(1) * 2.0d0 - 1.0d0), 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        bpd_orig(k) = dcmplx(0.05d0 * (rval(1) * 2.0d0 - 1.0d0), 0.0d0)
       else
         ! Off-diagonal: complex
-        call random_number(rval)
-        call random_number(rval2)
-        ap_orig(k) = dcmplx((rval * 2.0d0 - 1.0d0) * 0.5d0, (rval2 * 2.0d0 - 1.0d0) * 0.5d0)
-        call random_number(rval)
-        call random_number(rval2)
-        bp_orig(k) = dcmplx((rval*2-1) * 0.05d0, (rval2*2-1) * 0.05d0)
-        call random_number(rval)
-        call random_number(rval2)
-        apd_orig(k) = dcmplx(0.1d0 * (rval * 2.0d0 - 1.0d0), 0.1d0 * (rval2 * 2.0d0 - 1.0d0))
-        call random_number(rval)
-        call random_number(rval2)
-        bpd_orig(k) = dcmplx(0.05d0 * (rval * 2.0d0 - 1.0d0), 0.05d0 * (rval2 * 2.0d0 - 1.0d0))
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        ap_orig(k) = dcmplx((rval(1) * 2.0d0 - 1.0d0) * 0.5d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.5d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        bp_orig(k) = dcmplx((rval(1)*2-1) * 0.05d0, (rval2(1)*2-1) * 0.05d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        apd_orig(k) = dcmplx(0.1d0 * (rval(1) * 2.0d0 - 1.0d0), 0.1d0 * (rval2(1) * 2.0d0 - 1.0d0))
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        bpd_orig(k) = dcmplx(0.05d0 * (rval(1) * 2.0d0 - 1.0d0), 0.05d0 * (rval2(1) * 2.0d0 - 1.0d0))
       end if
       k = k + 1
     end do
@@ -190,6 +189,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

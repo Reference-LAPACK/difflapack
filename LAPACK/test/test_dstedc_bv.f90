@@ -4,12 +4,19 @@ program test_dstedc_bv
   implicit none
 
   external :: dstedc, dstedc_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 4, ne = n - 1, ldz = n
   character :: compz
-  integer :: info, i, idir, it, n_checked, lwork_opt, liwork_opt, lw, liw, seed_array(33)
+  integer :: info, i, idir, it, n_checked, lwork_opt, liwork_opt, lw, liw, iseed(4)
   logical :: suite_ok, workspace_ok
   double precision :: h
   double precision :: d(n), e(ne), z(ldz, n), zd(ldz, n), dd(n), ed(ne), w(n), wd(n)
@@ -21,7 +28,7 @@ program test_dstedc_bv
   double precision, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:), iwork_b(:)
   double precision :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err
-  double precision :: r1, fail_tol
+  double precision :: r1(1), fail_tol
 
   compz = 'I'
   h = 1.0d-6
@@ -47,22 +54,21 @@ program test_dstedc_bv
   end if
 
   if (workspace_ok) then
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/2731, 3127, 2435, 1781/)
     do i = 1, n
       d(i) = dble(i)
     end do
     do i = 1, ne
-      call random_number(e(i))
+      call dlarnv(1, iseed, 1, e(i))
       e(i) = (e(i) * 2.0d0 - 1.0d0) * 0.15d0
     end do
     do idir = 1, ndir
       do i = 1, n
-        call random_number(ddir_full(idir, i))
+        call dlarnv(1, iseed, 1, ddir_full(idir, i))
         ddir_full(idir, i) = (ddir_full(idir, i) * 2.0d0 - 1.0d0) * 0.12d0
       end do
       do i = 1, ne
-        call random_number(edir_full(idir, i))
+        call dlarnv(1, iseed, 1, edir_full(idir, i))
         edir_full(idir, i) = (edir_full(idir, i) * 2.0d0 - 1.0d0) * 0.1d0
       end do
     end do
@@ -82,7 +88,7 @@ program test_dstedc_bv
         suite_ok = .false.
       else
         do i = 1, n
-          call random_number(wd(i))
+          call dlarnv(1, iseed, 1, wd(i))
         end do
         max_rel_err = 0.0d0
         n_checked = 0
@@ -93,8 +99,8 @@ program test_dstedc_bv
             end do
           else
             do i = 1, n
-              call random_number(r1)
-              wd(i) = (r1 * 2.0d0 - 1.0d0)
+              call dlarnv(1, iseed, 1, r1)
+              wd(i) = (r1(1) * 2.0d0 - 1.0d0)
             end do
           end if
 

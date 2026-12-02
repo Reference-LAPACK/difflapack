@@ -13,12 +13,19 @@ contains
     character(*), intent(in) :: label
 
     external :: sgels, sgels_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     real, parameter :: h = 1.0e-3
     integer :: sol_dim, mn, lda_v, ldb_v
     integer :: info, info_fd, i, j, lwk
-    integer :: seed_array(33)
-    real :: rval, wq(1)
+    integer :: iseed(4)
+    real :: rval(1), wq(1)
     real, allocatable :: work(:)
     real, allocatable :: a(:,:), b(:,:), ad(:,:), bd(:,:)
     real, allocatable :: a_orig(:,:), b_orig(:,:)
@@ -47,13 +54,12 @@ contains
     write (*, '(1x,a)') label
     write (*, '(1x,a)') '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/1319, 356, 831, 3157/)
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        a_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, min(m, n)
@@ -63,23 +69,23 @@ contains
     b_orig = 0.0e0
     do j = 1, nrhs
       do i = 1, mn
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ad_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     bd_orig = 0.0e0
     do j = 1, nrhs
       do i = 1, mn
-        call random_number(rval)
-        bd_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        bd_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

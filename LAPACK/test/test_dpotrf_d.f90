@@ -13,8 +13,8 @@ program test_dpotrf_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: seed_array(33)
-  double precision :: rval
+  integer :: iseed(4)
+  double precision :: rval(1)
   double precision :: a(lda, n), ad(lda, n)
   double precision :: a_orig(lda, n), ad_orig(lda, n)
   double precision :: a_plus(lda, n), a_minus(lda, n)
@@ -22,6 +22,13 @@ program test_dpotrf_d
   double precision :: max_err, rel_err, central_diff
 
   external :: dpotrf, dpotrf_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing DPOTRF_D (forward Cholesky tangent)'
@@ -37,13 +44,12 @@ program test_dpotrf_d
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2919, MOD(3178+(42 + strict_try - 1)*7, 4096), MOD(2631+(42 + strict_try - 1)*13, 4096), 2*MOD(288+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+        call dlarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
       end do
     end do
     do j = 1, n
@@ -55,8 +61,8 @@ program test_dpotrf_d
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do j = 1, n

@@ -8,7 +8,7 @@ program test_dsyevd_dv
   character :: jobz, uplo
   character :: jobz_values(2), uplo_values(2)
   integer :: jobz_idx, uplo_idx
-  integer :: info, m, idir, i, j, seed_array(33), lwork, liwork
+  integer :: info, m, idir, i, j, iseed(4), lwork, liwork
   double precision :: a(lda, n), w(n), ad(ndir, lda, n), wd(ndir, n)
   double precision, allocatable :: work(:), workd(:,:)
   integer, allocatable :: iwork(:)
@@ -19,7 +19,14 @@ program test_dsyevd_dv
   integer, allocatable :: iwork_fd(:)
   integer :: info_fd
   double precision :: max_err_w, max_err_z, rel_err, central_diff, ad_result
-  double precision :: dot_val
+  double precision :: dot_val, tmp(1)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   logical :: has_large_errors
 
   jobz_values(1) = 'N'
@@ -28,24 +35,23 @@ program test_dsyevd_dv
   uplo_values(2) = 'U'
   jobz = 'V'
   uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1, 42, 0, 43/)
 
   do i = 1, n
     a(i, i) = dble(i)
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(a(i, j))
-      a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1
+      call dlarnv(2, iseed, 1, tmp)
+      a(i, j) = tmp(1) * 0.1d0
       a(j, i) = a(i, j)
     end do
   end do
   do idir = 1, ndir
     do j = 1, n
       do i = j, n
-        call random_number(ad(idir, i, j))
-        ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
+        call dlarnv(2, iseed, 1, tmp)
+        ad(idir, i, j) = tmp(1)
       end do
     end do
   end do

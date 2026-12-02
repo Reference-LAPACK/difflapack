@@ -4,6 +4,13 @@ program test_zhbgv_b
   implicit none
 
   external :: zhbgv, zhbgv_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2
   integer, parameter :: ldab = kd + 1, ldbb = kd + 1, ldz = n
@@ -14,8 +21,8 @@ program test_zhbgv_b
   integer :: ka, kb
 
   double precision :: vl, vu, abstol
-  integer :: i, j, uplo_idx, seed_array(33)
-  double precision :: rval1, rval2, h
+  integer :: i, j, uplo_idx, iseed(4)
+  double precision :: rval1(1), rval2(1), h
 
   ! Inputs/outputs for reverse wrapper
   complex*16 :: ab(ldab, n), bb(ldbb, n)
@@ -73,8 +80,7 @@ program test_zhbgv_b
       uplo = 'U'
     end if
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/493, MOD(2136+(42 + uplo_idx)*7, 4096), MOD(537+(42 + uplo_idx)*13, 4096), 2*MOD(1922+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = (0.0d0, 0.0d0)
     bb_orig = (0.0d0, 0.0d0)
@@ -85,15 +91,15 @@ program test_zhbgv_b
         do i = j, min(n, j + kd)
           if (i == j) then
             ! diagonal is real
-            call random_number(rval1)
-            ab_orig(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, 0.0d0)
-            call random_number(rval1)
-            bb_orig(1+i-j, j) = dcmplx(4.0d0 + dble(i) + abs(rval1), 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ab_orig(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            bb_orig(1+i-j, j) = dcmplx(4.0d0 + dble(i) + abs(rval1(1)), 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ab_orig(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-            call random_number(rval1); call random_number(rval2)
-            bb_orig(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.02d0, (rval2*2.0d0-1.0d0)*0.02d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ab_orig(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            bb_orig(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.02d0, (rval2(1)*2.0d0-1.0d0)*0.02d0)
           end if
         end do
       end do
@@ -101,15 +107,15 @@ program test_zhbgv_b
       do j = 1, n
         do i = max(1, j-kd), j
           if (i == j) then
-            call random_number(rval1)
-            ab_orig(kd+1, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, 0.0d0)
-            call random_number(rval1)
-            bb_orig(kd+1, j) = dcmplx(4.0d0 + dble(j) + abs(rval1), 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ab_orig(kd+1, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            bb_orig(kd+1, j) = dcmplx(4.0d0 + dble(j) + abs(rval1(1)), 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ab_orig(kd+1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-            call random_number(rval1); call random_number(rval2)
-            bb_orig(kd+1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.02d0, (rval2*2.0d0-1.0d0)*0.02d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ab_orig(kd+1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            bb_orig(kd+1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.02d0, (rval2(1)*2.0d0-1.0d0)*0.02d0)
           end if
         end do
         call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
@@ -123,44 +129,44 @@ program test_zhbgv_b
       do j = 1, n
         do i = j, min(n, j + kd)
           if (i == j) then
-            call random_number(rval1)
-            ab_dir(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ab_dir(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, 0.0d0)
             bb_dir(1+i-j, j) = dcmplx(0.0d0, 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ab_dir(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ab_dir(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
             bb_dir(1+i-j, j) = (0.0d0, 0.0d0)
           end if
         end do
       end do
       ! Keep B direction diagonal-only for HPD stability.
       do i = 1, n
-        call random_number(rval1)
-        bb_dir(1, i) = dcmplx((rval1*2.0d0-1.0d0)*0.01d0, 0.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        bb_dir(1, i) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.01d0, 0.0d0)
       end do
     else
       do j = 1, n
         do i = max(1, j-kd), j
           if (i == j) then
-            call random_number(rval1)
-            ab_dir(kd+1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ab_dir(kd+1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, 0.0d0)
             bb_dir(kd+1+i-j, j) = (0.0d0, 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ab_dir(kd+1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ab_dir(kd+1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
             bb_dir(kd+1+i-j, j) = (0.0d0, 0.0d0)
           end if
         end do
       end do
       do i = 1, n
-        call random_number(rval1)
-        bb_dir(kd+1, i) = dcmplx((rval1*2.0d0-1.0d0)*0.01d0, 0.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        bb_dir(kd+1, i) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.01d0, 0.0d0)
       end do
     end if
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1 * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1) * 2.0d0 - 1.0d0
     end do
     zd = (0.0d0, 0.0d0)
 

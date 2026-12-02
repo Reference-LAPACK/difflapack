@@ -4,12 +4,19 @@ program test_sstebz_bv
   implicit none
 
   external :: sstebz, sstebz_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 6, ne = n - 1
   character :: range, order
-  integer :: info, i, idir, it, i0, m, nsplit, n_checked, seed_array(33), il, iu
+  integer :: info, i, idir, it, i0, m, nsplit, n_checked, iseed(4), il, iu
   integer :: iblock(n), isplit(n), iwork(3 * n)
   logical :: suite_ok
   real :: vl, vu, abstol, h
@@ -18,8 +25,8 @@ program test_sstebz_bv
   real :: ddir(n), edir(ne)
   real :: dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n)
   real :: work(4 * n), workd(4 * n)
-  real :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err, r1, Rw
-  real :: rw_store, fail_tol
+  real :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err, r1(1), Rw
+  real :: rw_store(1), fail_tol
 
   h = 1.0e-3
   fail_tol = 8.0e-2
@@ -31,22 +38,21 @@ program test_sstebz_bv
   iu = 0
   abstol = 0.0e0
   suite_ok = .true.
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/825, 2013, 1562, 757/)
   do i = 1, n
     d(i) = real(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call slarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(ddir_full(idir, i))
+      call slarnv(1, iseed, 1, ddir_full(idir, i))
       ddir_full(idir, i) = (ddir_full(idir, i) * 2.0e0 - 1.0e0) * 0.12e0
     end do
     do i = 1, ne
-      call random_number(edir_full(idir, i))
+      call slarnv(1, iseed, 1, edir_full(idir, i))
       edir_full(idir, i) = (edir_full(idir, i) * 2.0e0 - 1.0e0) * 0.1e0
     end do
   end do
@@ -65,13 +71,13 @@ program test_sstebz_bv
     max_rel_err = 0.0e0
     n_checked = 0
     do i0 = 1, m
-      call random_number(rw_store)
+      call slarnv(1, iseed, 1, rw_store)
       do it = 1, n_trials
         if (it == 1) then
-          Rw = (rw_store * 2.0e0 - 1.0e0) * 0.5e0
+          Rw = (rw_store(1) * 2.0e0 - 1.0e0) * 0.5e0
         else
-          call random_number(r1)
-          Rw = (r1 * 2.0e0 - 1.0e0) * 0.5e0
+          call slarnv(1, iseed, 1, r1)
+          Rw = (r1(1) * 2.0e0 - 1.0e0) * 0.5e0
         end if
         wd = 0.0e0
         wd(i0) = Rw

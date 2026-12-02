@@ -25,8 +25,8 @@ program test_cgeev_d
   complex :: vl_dummy(ldvl, n)
   
   integer :: i, j
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
   
   ! Query workspace
   lwork = 4*n
@@ -37,15 +37,14 @@ program test_cgeev_d
   write(*,*) '========================================'
   write(*,*) 'Matrix size:', n
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2333, 1175, 3853, 231/)
   
   ! Initialize random general complex matrix (NOT symmetric/Hermitian)
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      a_orig(i, j) = dcmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      a_orig(i, j) = dcmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
@@ -53,9 +52,9 @@ program test_cgeev_d
   ! Initialize random derivative direction
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      ad_orig(i, j) = dcmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ad_orig(i, j) = dcmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
     end do
   end do
   
@@ -150,6 +149,13 @@ contains
     integer :: ii, jj
     logical :: pass
     complex :: w_fd(n)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0e0
     max_error_v = 0.0e0

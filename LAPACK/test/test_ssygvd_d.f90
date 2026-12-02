@@ -18,8 +18,8 @@ program test_ssygvd_d
   REAL :: a_bwd(lda, n), b_bwd(ldb, n)
   REAL :: w_forward(n), w_backward(n)
   
-  integer :: i, j, seed_array(33)
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   character(len=1) :: uplo
@@ -41,8 +41,7 @@ program test_ssygvd_d
     write(*,*) 'Testing SSYGVD with SSYGVD_D'
     write(*,*) '========================================'
   
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3135, 939, 3934, 1995/)
   
     ! Generate simple, well-conditioned test matrices
     do j = 1, n
@@ -73,10 +72,10 @@ program test_ssygvd_d
     ! Generate small perturbations
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad_orig(i,j) = (rval*2-1) * 0.001e0
-        call random_number(rval)
-        bd_orig(i,j) = (rval*2-1) * 0.001e0
+        call slarnv(1, iseed, 1, rval)
+        ad_orig(i,j) = (rval(1)*2-1) * 0.001e0
+        call slarnv(1, iseed, 1, rval)
+        bd_orig(i,j) = (rval(1)*2-1) * 0.001e0
       end do
     end do
   
@@ -203,6 +202,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

@@ -4,6 +4,13 @@ program test_chpevx_bv
   implicit none
 
   external :: chpevx, chpevx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -43,11 +50,11 @@ program test_chpevx_bv
   real :: vjp_ad, vjp_fd, dw, rel_err, max_rel_err
   complex :: dz
   real :: abs_error, abs_reference
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
   logical :: suite_all, uplo_pass
 
   integer :: i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   range = 'A'
@@ -72,22 +79,21 @@ program test_chpevx_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/4074, MOD(1834+(42 + uplo_idx)*7, 4096), MOD(2022+(42 + uplo_idx)*13, 4096), 2*MOD(1810+(42 + uplo_idx)*19, 2048)+1/)
 
     do k = 1, np
-      call random_number(rval1)
-      call random_number(rval2)
-      ap_orig(k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.1e0, (rval2 * 2.0e0 - 1.0e0) * 0.1e0)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ap_orig(k) = cmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.1e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.1e0)
     end do
     call make_well_separated_packed_cp(ap_orig, n, uplo)
 
     ap_dir_full = (0.0e0, 0.0e0)
     do idir = 1, ndir
       do k = 1, np
-        call random_number(rval1)
-        call random_number(rval2)
-        ap_dir_full(idir, k) = cmplx((rval1 * 2.0e0 - 1.0e0) * 0.2e0, (rval2 * 2.0e0 - 1.0e0) * 0.2e0)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        ap_dir_full(idir, k) = cmplx((rval1(1) * 2.0e0 - 1.0e0) * 0.2e0, (rval2(1) * 2.0e0 - 1.0e0) * 0.2e0)
       end do
     end do
 
@@ -121,13 +127,13 @@ program test_chpevx_bv
     else
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = cmplx(rval1, rval2)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1), rval2(1))
       end do
     end do
 
@@ -145,14 +151,14 @@ program test_chpevx_bv
         end do
       else
         do i = 1, n
-          call random_number(rval1)
-          wd(i) = rval1 * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval1)
+          wd(i) = rval1(1) * 2.0e0 - 1.0e0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(rval1)
-            call random_number(rval2)
-            zd(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            zd(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end do
         end do
       end if

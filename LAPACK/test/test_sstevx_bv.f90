@@ -4,12 +4,19 @@ program test_sstevx_bv
   implicit none
 
   external :: sstevx, sstevx_b, slacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 4, ne = n - 1, ldz = n
   character :: jobz, range
-  integer :: info, m, m_b, i, j, idir, it, n_checked, seed_array(33)
+  integer :: info, m, m_b, i, j, idir, it, n_checked, iseed(4)
   logical :: suite_ok
   real :: vl, vu, abstol, h
 
@@ -25,7 +32,7 @@ program test_sstevx_bv
   integer :: iwork(5 * n), ifail(n)
 
   real :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err
-  real :: r1, fail_tol
+  real :: r1(1), fail_tol
 
   jobz = 'V'
   range = 'A'
@@ -38,24 +45,23 @@ program test_sstevx_bv
   suite_ok = .true.
 
   write (*, *) 'SSTEVX reverse_vector, ndir=', ndir
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3309, 3893, 1673, 2979/)
 
   do i = 1, n
     d(i) = real(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call slarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
   end do
 
   do idir = 1, ndir
     do i = 1, n
-      call random_number(ddir_full(idir, i))
+      call slarnv(1, iseed, 1, ddir_full(idir, i))
       ddir_full(idir, i) = (ddir_full(idir, i) * 2.0e0 - 1.0e0) * 0.12e0
     end do
     do i = 1, ne
-      call random_number(edir_full(idir, i))
+      call slarnv(1, iseed, 1, edir_full(idir, i))
       edir_full(idir, i) = (edir_full(idir, i) * 2.0e0 - 1.0e0) * 0.1e0
     end do
   end do
@@ -76,7 +82,7 @@ program test_sstevx_bv
     else
 
       do i = 1, n
-        call random_number(wd(i))
+        call slarnv(1, iseed, 1, wd(i))
       end do
 
       max_rel_err = 0.0e0
@@ -88,8 +94,8 @@ program test_sstevx_bv
           end do
         else
           do i = 1, n
-            call random_number(r1)
-            wd(i) = (r1 * 2.0e0 - 1.0e0) * 0.5e0
+            call slarnv(1, iseed, 1, r1)
+            wd(i) = (r1(1) * 2.0e0 - 1.0e0) * 0.5e0
           end do
         end if
 

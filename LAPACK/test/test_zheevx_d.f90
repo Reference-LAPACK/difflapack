@@ -31,9 +31,9 @@ program test_zheevx_d
   integer :: info_fd
   
   integer :: i, j, uplo_idx, jobz_idx, range_idx
-  integer :: seed_array(33)
+  integer :: iseed(4)
   ! option sets
-  double precision :: rval1, rval2
+  double precision :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -86,31 +86,30 @@ program test_zheevx_d
 
       do uplo_idx = 1, 2
         uplo = uplo_values(uplo_idx)
-        seed_array = 42 + 10*jobz_idx + 3*range_idx + uplo_idx
-        call random_seed(put=seed_array)
+        iseed = (/3060, MOD(3133+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*7, 4096), MOD(1592+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*13, 4096), 2*MOD(1404+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*19, 2048)+1/)
     
     a = (0.0d0, 0.0d0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
@@ -121,24 +120,24 @@ program test_zheevx_d
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
@@ -183,6 +182,13 @@ contains
     complex*16 :: dot_prod
     integer :: i, j
     logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0
     max_error_z = 0.0

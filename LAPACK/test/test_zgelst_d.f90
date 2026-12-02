@@ -13,12 +13,19 @@ contains
     character(*), intent(in) :: label
 
     external :: zgelst, zgelst_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     double precision, parameter :: h = 1.0d-6
     integer :: sol_dim, mn, lda_v, ldb_v
     integer :: info, info_fd, i, j, lwk
-    integer :: seed_array(33)
-    double precision :: rval
+    integer :: iseed(4)
+    double precision :: rval(1)
     double complex :: wq(1)
     double complex, allocatable :: work(:)
     double complex, allocatable :: a(:,:), b(:,:), ad(:,:), bd(:,:)
@@ -48,13 +55,12 @@ contains
     write (*, '(1x,a)') label
     write (*, '(1x,a)') '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/4005, 1476, 2937, 1325/)
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        a_orig(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do j = 1, min(m, n)
@@ -64,23 +70,23 @@ contains
     b_orig = 0.0d0
     do j = 1, nrhs
       do i = 1, mn
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
 
     bd_orig = 0.0d0
     do j = 1, nrhs
       do i = 1, mn
-        call random_number(rval)
-        bd_orig(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        bd_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
 

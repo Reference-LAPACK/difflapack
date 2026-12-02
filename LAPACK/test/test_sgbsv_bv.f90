@@ -15,10 +15,17 @@ program test_sgbsv_bv
   logical :: strict_ok
 
   external :: sgbsv, sgbtrf, sgbtrs, sgbsv_b, sgbsv_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, ir, idir, ilo, ihi, kd
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
 
   real :: ab(ldab, n), b(ldb, nrhs)
   real :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -43,8 +50,7 @@ program test_sgbsv_bv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3417, MOD(2369+(42 + strict_try - 1)*7, 4096), MOD(404+(42 + strict_try - 1)*13, 4096), 2*MOD(1604+(42 + strict_try - 1)*19, 2048)+1/)
 
     ab_orig = 0.0e0
     do j = 1, n
@@ -52,9 +58,9 @@ program test_sgbsv_bv
       ihi = min(n, j + kl)
       do i = ilo, ihi
         if (i /= j) then
-          call random_number(rval)
+          call slarnv(1, iseed, 1, rval)
           kd = kl + ku + 1 + i - j
-          ab_orig(kd, j) = (rval * 2.0e0 - 1.0e0) * 0.15e0
+          ab_orig(kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.15e0
         end if
       end do
       kd = kl + ku + 1
@@ -63,16 +69,16 @@ program test_sgbsv_bv
 
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, ir) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do idir = 1, ndir
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, ir) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(idir, i, ir) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
@@ -148,15 +154,15 @@ program test_sgbsv_bv
       ilo = max(1, j - ku)
       ihi = min(n, j + kl)
       do i = ilo, ihi
-        call random_number(rval)
+        call slarnv(1, iseed, 1, rval)
         kd = kl + ku + 1 + i - j
-        ab_dir(kd, j) = (rval * 2.0e0 - 1.0e0) * 0.05e0
+        ab_dir(kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.05e0
       end do
     end do
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_dir(i, ir) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_dir(i, ir) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

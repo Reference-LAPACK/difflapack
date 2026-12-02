@@ -3,11 +3,18 @@ program test_zhpevx_dv
   use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpevx, zhpevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, np = n*(n+1)/2
   double precision, parameter :: h = 1.0d-6, cluster_tol = 5.0d-4, tol_fd = 1.0d-3
   character :: jobz, range, uplo
-  integer :: info, idir, i, j, k, seed_array(33), m
+  integer :: info, idir, i, j, k, iseed(4), m
   double precision :: vl, vu, abstol
   integer :: il, iu
   complex*16 :: ap(np), apd(np, ndir)
@@ -18,7 +25,7 @@ program test_zhpevx_dv
   integer :: iwork(5*n), ifail(n)
   complex*16 :: ap0(np), ap_plus(np), ap_minus(np)
   double precision :: w_ref(n), w_plus(n), w_minus(n)
-  double precision :: r1, r2, gapl, gapr, mingap, rel_err, max_err
+  double precision :: r1(1), r2(1), gapl, gapr, mingap, rel_err, max_err
   complex*16 :: work_fd(2*n)
   double precision :: rwork_fd(7*n)
   integer :: n_ok
@@ -32,16 +39,15 @@ program test_zhpevx_dv
   iu = 0
   abstol = 0.0d0
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/735, 1866, 2840, 1897/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(r1)
-      call random_number(r2)
-      ap0(k) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, r1)
+      call dlarnv(1, iseed, 1, r2)
+      ap0(k) = dcmplx(r1(1)*2.0d0 - 1.0d0, r2(1)*2.0d0 - 1.0d0)
       if (i == j) ap0(k) = dcmplx(dble(ap0(k)), 0.0d0)
     end do
   end do
@@ -51,9 +57,9 @@ program test_zhpevx_dv
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(r1)
-        call random_number(r2)
-        apd(k, idir) = dcmplx(r1*2.0d0 - 1.0d0, r2*2.0d0 - 1.0d0) * 0.001d0
+        call dlarnv(1, iseed, 1, r1)
+        call dlarnv(1, iseed, 1, r2)
+        apd(k, idir) = dcmplx(r1(1)*2.0d0 - 1.0d0, r2(1)*2.0d0 - 1.0d0) * 0.001d0
         if (i == j) apd(k, idir) = dcmplx(dble(apd(k, idir)), 0.0d0)
       end do
     end do
