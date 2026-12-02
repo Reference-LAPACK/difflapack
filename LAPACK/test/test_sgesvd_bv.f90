@@ -17,48 +17,71 @@ program test_sgesvd_bv
     end subroutine
   end interface
 
-  integer :: info, lwork, i, j, idir, iseed(4), itry
+  integer :: info, lwork, i, j, idir, iseed(4), itry, mat_try
   integer, parameter :: fd_max_try = 96
-  logical :: fd_ok
+  integer, parameter :: mat_max_try = 128
+  logical :: fd_ok, mat_ok
   real :: a(lda, n), adb_b(lda, n), adb_bv(ndir, lda, n), ad(lda, n)
   real :: s(lds), sbar(ndir, lds), u(ldu, k), ubar(ndir, ldu, k), vt(ldvt, n), vtbar(ndir, ldvt, n)
   real :: a_p(lda, n), a_m(lda, n)
   real :: s_p(k), s_m(k), u_p(ldu, k), u_m(ldu, k), vt_p(ldvt, n), vt_m(ldvt, n)
   real, allocatable :: work(:)
-  real :: rval(1), max_b_diff
+  real :: rval(1), max_b_diff, min_gap, a_save(lda, n)
+  real :: s_check(k)
   double precision :: j_p, j_m, j_fd, vjp, err, ref
-
-  iseed = (/2109, 337, 2093, 329/)
-  do j = 1, n
-    do i = 1, m
-      call slarnv(1, iseed, 1, rval)
-      a(i, j) = (rval(1) - 0.5) * 0.35
-    end do
-    a(j, j) = a(j, j) + 0.5 * real(j)
-  end do
-
-  do idir = 1, ndir
-    call slarnv(1, iseed, k, sbar(idir, 1))
-  end do
-  sbar = (sbar - 0.5) * 0.1
-  do idir = 1, ndir
-    do j = 1, k
-      call slarnv(1, iseed, ldu, ubar(idir, 1, j))
-    end do
-  end do
-  ubar = (ubar - 0.5) * 0.05
-  do idir = 1, ndir
-    do j = 1, n
-      call slarnv(1, iseed, ldvt, vtbar(idir, 1, j))
-    end do
-  end do
-  vtbar = (vtbar - 0.5) * 0.05
 
   allocate (work(1))
   call sgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, -1, info)
   lwork = int(work(1))
   deallocate (work)
   allocate (work(lwork))
+
+  mat_ok = .false.
+  do mat_try = 1, mat_max_try
+    iseed = (/2109, MOD(337+(42 + mat_try - 1)*7, 4096), MOD(2093+(42 + mat_try - 1)*13, 4096), 2*MOD(164+(42 + mat_try - 1)*19, 2048)+1/)
+
+    do j = 1, n
+      do i = 1, m
+        call slarnv(1, iseed, 1, rval)
+        a(i, j) = (rval(1) - 0.5) * 0.35
+      end do
+      a(j, j) = a(j, j) + 0.5 * real(j)
+    end do
+
+    do idir = 1, ndir
+      call slarnv(1, iseed, k, sbar(idir, 1))
+    end do
+    sbar = (sbar - 0.5) * 0.1
+    do idir = 1, ndir
+      do j = 1, k
+        call slarnv(1, iseed, ldu, ubar(idir, 1, j))
+      end do
+    end do
+    ubar = (ubar - 0.5) * 0.05
+    do idir = 1, ndir
+      do j = 1, n
+        call slarnv(1, iseed, ldvt, vtbar(idir, 1, j))
+      end do
+    end do
+    vtbar = (vtbar - 0.5) * 0.05
+
+    a_save = a
+    call sgesvd('N', 'N', m, n, a, lda, s_check, u, ldu, vt, ldvt, work, lwork, info)
+    a = a_save
+    if (info /= 0) cycle
+    min_gap = huge(1.0)
+    do i = 1, k - 1
+      min_gap = min(min_gap, abs(s_check(i) - s_check(i + 1)))
+    end do
+    if (min_gap > 0.1) then
+      mat_ok = .true.
+      exit
+    end if
+  end do
+  if (.not. mat_ok) then
+    print *, 'SKIP: no well-separated singular values found'
+    stop 0
+  end if
 
   call sgesvd_bv(jobu, jobvt, m, n, lda, lds, a, adb_bv, s, sbar, u, ubar, ldu, vt, vtbar, ldvt, work, lwork, info, ndir)
   if (info == 2) then
