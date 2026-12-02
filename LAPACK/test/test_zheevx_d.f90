@@ -164,6 +164,8 @@ program test_zheevx_d
       stop 1
     end if
     
+    z_local = z
+    zd_local = zd
     call check_derivatives()
 
       end do
@@ -209,10 +211,9 @@ contains
         end do
       end do
     end if
-    call zheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, work, lwork, rwork, iwork, ifail, info)
-    z_forward = z
+    call zheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_forward, ldz, work, lwork, rwork, iwork, ifail, info)
     w_forward = w
-    
+
     ! Backward perturbation
     a = a_orig
     if (uplo == 'L') then
@@ -228,23 +229,22 @@ contains
         end do
       end do
     end if
-    call zheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, work, lwork, rwork, iwork, ifail, info)
-    z_backward = z
+    call zheevx(jobz, range, uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_backward, ldz, work, lwork, rwork, iwork, ifail, info)
     w_backward = w
     
     ! Phase alignment
     do j = 1, n
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_forward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_forward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_forward(:,j) = z_forward(:,j) * conjg(dot_prod) / abs(dot_prod)
       end if
-      
+
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_backward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_backward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_backward(:,j) = z_backward(:,j) * conjg(dot_prod) / abs(dot_prod)

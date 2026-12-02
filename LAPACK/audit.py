@@ -611,6 +611,129 @@ def audit_eigval_prechecks():
 
 
 # ---------------------------------------------------------------------------
+# 5c. CODE: Eigenvector z-overwrite audit
+# ---------------------------------------------------------------------------
+def audit_z_overwrite():
+    """Check that tests comparing eigenvectors save z before FD primal calls.
+
+    Complex eigenvectors have phase ambiguity.  When a test calls the AD
+    routine (which writes eigenvectors to z), then calls the primal for
+    finite-difference (which also writes to z), the original z is lost.
+    If phase alignment or error comparison then reads z, it gets the wrong
+    eigenvectors.  The fix is to save z_local = z before the FD calls.
+
+    This check flags test files where:
+    1. Eigenvectors are computed (jobz = 'V') and compared (Z error reported)
+    2. The FD primal call writes to z (not to a separate array like zfd)
+    3. There is no save (z_local = z / z_save = z / z_ref = z) between the
+       AD call and the first FD primal call
+    """
+    print("\n=== CODE: Eigenvector Z-Overwrite Audit ===")
+
+    test_dir = os.path.join(os.path.dirname(__file__), 'test')
+    n_issues = 0
+    n_checked = 0
+
+    # Only eigenvalue tests that compute eigenvectors and report Z errors
+    patterns = ['test_*ev*_d.f90', 'test_*ev*_dv.f90',
+                'test_*gv*_d.f90', 'test_*gv*_dv.f90']
+    files = set()
+    for pat in patterns:
+        files.update(glob.glob(os.path.join(test_dir, pat)))
+    files = sorted(files)
+
+    for filepath in files:
+        basename = os.path.basename(filepath)
+        with open(filepath) as f:
+            content = f.read()
+        lines = content.split('\n')
+
+        # Only check files that compare eigenvectors (report Z errors)
+        reports_z = bool(re.search(r'(?i)(max.*rel.*err.*\(Z\)|rel_err.*z|z.*error|'
+                                   r'phase.?align|z_forward|z_backward|zfd)', content))
+        if not reports_z:
+            continue
+        n_checked += 1
+
+        # Find the AD call line (call to *_d or *_dv routine)
+        ad_line = None
+        for i, line in enumerate(lines):
+            lo = line.lower().strip()
+            if lo.startswith('call ') and re.search(r'_d[v]?\s*\(', lo):
+                # Confirm it's a derivative call, not a primal like dlarnv
+                m = re.search(r'call\s+(\w+)', lo)
+                if m:
+                    rname = m.group(1)
+                    if rname.endswith(('_d', '_dv')) and not rname.startswith(('dl', 'sl', 'zl', 'cl')):
+                        ad_line = i
+                        break
+
+        if ad_line is None:
+            continue
+
+        # Find the first FD primal call after the AD call that writes to z
+        # Pattern: call <primal>(..., z, ldz, ...) or call <primal>(..., z(, ...)
+        # where z is an output eigenvector argument
+        fd_primal_line = None
+        for i in range(ad_line + 1, len(lines)):
+            lo = lines[i].lower().strip()
+            if lo.startswith('call ') and not re.search(r'_d[v]?\s*\(', lo):
+                m = re.search(r'call\s+(\w+)', lo)
+                if not m:
+                    continue
+                rname = m.group(1)
+                # Skip utility calls
+                if rname.startswith(('dl', 'sl', 'zl', 'cl', 'reorder', 'band',
+                                     'make_well', 'has_tiny', 'align')):
+                    continue
+                # Join continuation lines to get full call
+                call_text = lo
+                j = i
+                while '&' in lines[j] and j + 1 < len(lines):
+                    j += 1
+                    call_text += ' ' + lines[j].strip().lstrip('&')
+                # Check if z is passed as an argument (not zfd, z_local, z_ref etc)
+                # Look for standalone 'z' or 'z(' in the argument list
+                args_m = re.search(r'\((.+)\)', call_text, re.DOTALL)
+                if args_m:
+                    args_text = args_m.group(1)
+                    # Match standalone z (not part of zfd, z_local, z_ref, ldz, etc)
+                    if re.search(r'(?<![a-z_])z(?:\s*,|\s*\)|\s*$)(?![a-z_\d])', args_text):
+                        fd_primal_line = i
+                        break
+
+        if fd_primal_line is None:
+            continue
+
+        # Check for a z save between AD call and FD primal call
+        has_save = False
+        for i in range(ad_line + 1, fd_primal_line):
+            lo = lines[i].lower().strip()
+            # Patterns: z_local = z, z_save = z, z_ref = z, z_orig = z
+            if re.search(r'z_(local|save|ref|orig|copy)\s*=\s*z\b', lo):
+                has_save = True
+                break
+            # Also check zfd = z or similar
+            if re.search(r'zfd\s*=\s*z\b', lo):
+                has_save = True
+                break
+
+        if not has_save:
+            n_issues += 1
+            issue("Z_OVERWRITE", filepath, fd_primal_line + 1,
+                  f"{basename}: FD primal call writes to z at line "
+                  f"{fd_primal_line + 1} but z is not saved after the AD "
+                  f"call — eigenvector comparison uses wrong z")
+
+    print(f"  Checked {n_checked} eigenvector test files")
+    if n_issues == 0:
+        print("  [PASS] All eigenvector tests save z before FD calls")
+    else:
+        print(f"  [FAIL] {n_issues} tests have z-overwrite risk")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
 # 6. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
 # ---------------------------------------------------------------------------
 def audit_calling_convention():
@@ -853,6 +976,7 @@ def main():
     n2b = audit_error_reporting()
     n_sig = audit_signatures()
     n_pre = audit_eigval_prechecks()
+    n_zov = audit_z_overwrite()
     n2c = 0
     n3 = 0
     if not skip_results:
@@ -864,7 +988,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n2c + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n_zov + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

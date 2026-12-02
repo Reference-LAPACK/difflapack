@@ -136,9 +136,9 @@ program test_zheevr_d
       stop 1
     end if
     
-    z = z_local
-    zd = zd_local
-    
+    z_local = z
+    zd_local = zd
+
     call check_derivatives()
     
   end do
@@ -182,10 +182,9 @@ contains
         end do
       end do
     end if
-    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
-    z_forward = z_local
+    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_forward, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
     w_forward = w
-    
+
     ! Backward perturbation
     a = a_orig
     if (uplo == 'L') then
@@ -201,23 +200,22 @@ contains
         end do
       end do
     end if
-    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
-    z_backward = z_local
+    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_backward, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
     w_backward = w
     
     ! Phase alignment
     do j = 1, n
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_forward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_forward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_forward(:,j) = z_forward(:,j) * conjg(dot_prod) / abs(dot_prod)
       end if
-      
+
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_backward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_backward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_backward(:,j) = z_backward(:,j) * conjg(dot_prod) / abs(dot_prod)
