@@ -23,6 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gfortran make ninja-build
+          pip install meson
 
       - name: Clone and build Reference-LAPACK
         run: |
