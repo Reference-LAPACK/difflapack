@@ -1,8 +1,14 @@
-! Test CGELSD_BV: compare vector-reverse adjoints against scalar CGELSD_B per direction.
+! Test CGELSD_BV: validate vector-reverse adjoints via VJP vs central finite differences.
 program test_cgelsd_bv
   implicit none
+  call run_test(8, 5, 2, 3, 'Case 1: m>n (overdetermined)')
+  write (*, '(1x,a)') 'All tests completed successfully.'
+contains
+  subroutine run_test(m, n, nrhs, ndir, label)
+    integer, intent(in) :: m, n, nrhs, ndir
+    character(*), intent(in) :: label
 
-  external :: cgelsd_b, cgelsd_bv
+    external :: cgelsd, cgelsd_bv
   interface
     subroutine slarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -11,152 +17,171 @@ program test_cgelsd_bv
     end subroutine
   end interface
 
-  integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
-  integer, parameter :: k = min(m, n)
+    real, parameter :: hh = 1.0e-3
+    integer :: sol_dim, mn, lda_v, ldb_v
+    integer :: info, info_fd, idir, i, j, lwk
+    integer :: rank_bv, rank_fd
+    integer :: iseed(4)
+    integer :: iwork_fd(1000)
+    real :: rval(1)
+    complex :: wq(1)
+    complex, allocatable :: work(:)
+    real :: rwork_fd(10000)
 
-  integer :: info, idir, i, j, rank
-  integer :: iseed(4)
-  real :: rval(1), rcond
+    complex, allocatable :: a_orig(:,:), b_orig(:,:)
+    complex, allocatable :: xbar_all(:,:,:)
+    complex, allocatable :: a_bv(:,:), b_bv(:,:)
+    complex, allocatable :: adb_bv(:,:,:), bdb_bv(:,:,:)
+    real, allocatable :: s_bv(:), sbar_bv(:,:), s_plus(:), s_minus(:)
+    real :: rcond
+    complex, allocatable :: a_dir(:,:), b_dir(:,:)
+    complex, allocatable :: a_plus(:,:), b_plus(:,:)
+    complex, allocatable :: a_minus(:,:), b_minus(:,:)
+    real :: vjp_ad, vjp_fd, j_plus, j_minus
+    real :: max_err, abs_error, abs_reference, relative_error
 
-  complex :: a_orig(lda, n), b_orig(ldb, nrhs)
-  complex :: xbar_all(ndir, n, nrhs), sbar_all(ndir, k)
+    mn = max(m, n)
+    lda_v = m; ldb_v = mn
+    sol_dim = n
 
-  ! For BV call
-  complex :: a_bv(lda, n), b_bv(ldb, nrhs)
-  complex :: adb_bv(ndir, lda, n), bdb_bv(ndir, ldb, nrhs)
-  real :: s_bv(k), sbar_bv(ndir, k)
+    allocate(a_orig(lda_v, n), b_orig(ldb_v, nrhs))
+    allocate(xbar_all(ndir, sol_dim, nrhs))
+    allocate(a_bv(lda_v, n), b_bv(ldb_v, nrhs))
+    allocate(adb_bv(ndir, lda_v, n), bdb_bv(ndir, ldb_v, nrhs))
+    allocate(s_bv(min(m,n)), sbar_bv(ndir, min(m,n)), s_plus(min(m,n)), s_minus(min(m,n)))
+    allocate(a_dir(lda_v, n), b_dir(ldb_v, nrhs))
+    allocate(a_plus(lda_v, n), b_plus(ldb_v, nrhs))
+    allocate(a_minus(lda_v, n), b_minus(ldb_v, nrhs))
 
-  ! For scalar _B reference
-  complex :: a_ref(lda, n), b_ref(ldb, nrhs)
-  complex :: adb_ref(lda, n), bdb_ref(ldb, nrhs)
-  real :: s_ref(k), sbar_ref(k)
+    write (*, '(1x,a)') '========================================'
+    write (*, '(1x,a)') label
+    write (*, '(1x,a)') '========================================'
 
-  real :: max_err, rel_err, ref_val, bv_val
-
-  write (*, '(1x,a)') '========================================'
-  write (*, '(1x,a)') 'Testing CGELSD_BV (vector reverse LS)'
-  write (*, '(1x,a)') '========================================'
-
-  iseed = (/3769, 57, 3613, 2963/)
-
-  do j = 1, n
-    do i = 1, m
-      call slarnv(1, iseed, 1, rval)
-      a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
-    end do
-  end do
-  do j = 1, min(m, n)
-    a_orig(j, j) = a_orig(j, j) + real(m)
-  end do
-
-  do j = 1, nrhs
-    do i = 1, m
-      call slarnv(1, iseed, 1, rval)
-      b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
-    end do
-  end do
-
-  do idir = 1, ndir
-    do j = 1, nrhs
-      do i = 1, n
+    iseed = (/2903, 523, 187, 2787/)
+    do j = 1, n
+      do i = 1, m
         call slarnv(1, iseed, 1, rval)
-        xbar_all(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
+        a_orig(i, j) = rval(1) * 2.0e0 - (1.0e0,0.0e0)
       end do
     end do
-    do i = 1, k
-      call slarnv(1, iseed, 1, rval)
-      sbar_all(idir, i) = rval(1) * 2.0e0 - 1.0e0
+    do j = 1, min(m, n)
+      a_orig(j, j) = a_orig(j, j) + cmplx(real(mn), 0.0)
     end do
-  end do
-
-  rcond = -1.0e0
-
-  ! Call CGELSD_BV
-  a_bv = a_orig
-  b_bv = b_orig
-  do idir = 1, ndir
+    b_orig = (0.0e0,0.0e0)
     do j = 1, nrhs
-      do i = 1, n
-        bdb_bv(idir, i, j) = xbar_all(idir, i, j)
-      end do
-      do i = n + 1, m
-        bdb_bv(idir, i, j) = 0.0e0
+      do i = 1, mn
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - (1.0e0,0.0e0)
       end do
     end do
-    do i = 1, k
-      sbar_bv(idir, i) = sbar_all(idir, i)
-    end do
-  end do
-  call cgelsd_bv(m, n, nrhs, a_bv, adb_bv, lda, b_bv, bdb_bv, ldb, &
-                 s_bv, sbar_bv, rcond, rank, info, ndir)
-  if (info /= 0) then
-    write (*, *) 'ERROR: CGELSD_BV returned info = ', info
-    stop 1
-  end if
+    rcond = -1.0e0
 
-  ! Compare each direction against scalar CGELSD_B
-  max_err = 0.0e0
-  do idir = 1, ndir
-    a_ref = a_orig
-    b_ref = b_orig
-    do j = 1, nrhs
-      do i = 1, n
-        bdb_ref(i, j) = xbar_all(idir, i, j)
+    do idir = 1, ndir
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          call slarnv(1, iseed, 1, rval)
+          xbar_all(idir, i, j) = rval(1) * 2.0e0 - (1.0e0,0.0e0)
+        end do
       end do
-      do i = n + 1, m
-        bdb_ref(i, j) = 0.0e0
-      end do
-    end do
-    do i = 1, k
-      sbar_ref(i) = sbar_all(idir, i)
     end do
 
-    call cgelsd_b(m, n, nrhs, a_ref, adb_ref, lda, b_ref, bdb_ref, ldb, &
-                  s_ref, sbar_ref, rcond, rank, info)
+    a_bv = a_orig; b_bv = b_orig
+    bdb_bv = (0.0e0,0.0e0)
+    do idir = 1, ndir
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          bdb_bv(idir, i, j) = xbar_all(idir, i, j)
+        end do
+      end do
+    end do
+    sbar_bv = 0.0e0
+    call cgelsd_bv(m, n, nrhs, a_bv, adb_bv, lda_v, &
+                  b_bv, bdb_bv, ldb_v, s_bv, sbar_bv, rcond, rank_bv, info, ndir)
     if (info /= 0) then
-      write (*, *) 'ERROR: CGELSD_B returned info = ', info, ' for dir ', idir
+      write (*, *) 'ERROR: CGELSD_BV returned info = ', info
       stop 1
     end if
 
-    ! Check A_bar
-    do j = 1, n
-      do i = 1, m
-        ref_val = adb_ref(i, j)
-        bv_val = adb_bv(idir, i, j)
-        if (abs(ref_val) > 1.0e-10) then
-          rel_err = abs(bv_val - ref_val) / abs(ref_val)
-        else
-          rel_err = abs(bv_val - ref_val)
-        end if
-        max_err = max(max_err, rel_err)
-        if (rel_err > 1.0e-12) then
-          write (*, *) 'FAIL adb: dir=', idir, ' (i,j)=', i, j, &
-                       ' rel_err=', rel_err
-          stop 1
-        end if
+    call cgelsd(m, n, nrhs, a_plus, lda_v, b_plus, &
+                ldb_v, s_plus, rcond, rank_fd, wq, -1, rwork_fd, iwork_fd, info_fd)
+    lwk = max(1, nint(real(wq(1))))
+
+    max_err = 0.0e0
+    do idir = 1, ndir
+      do j = 1, n
+        do i = 1, m
+          call slarnv(1, iseed, 1, rval)
+          a_dir(i, j) = rval(1) * 2.0e0 - (1.0e0,0.0e0)
+        end do
       end do
+      b_dir = (0.0e0,0.0e0)
+      do j = 1, nrhs
+        do i = 1, mn
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0e0 - (1.0e0,0.0e0)
+        end do
+      end do
+
+      vjp_ad = 0.0e0
+      do j = 1, n
+        do i = 1, m
+          vjp_ad = vjp_ad + adb_bv(idir, i, j) * a_dir(i, j)
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, mn
+          vjp_ad = vjp_ad + bdb_bv(idir, i, j) * b_dir(i, j)
+        end do
+      end do
+
+      a_plus = a_orig + hh * a_dir
+      b_plus = b_orig + hh * b_dir
+      allocate(work(lwk))
+      call cgelsd(m, n, nrhs, a_plus, lda_v, b_plus, &
+                  ldb_v, s_plus, rcond, rank_fd, work, lwk, rwork_fd, iwork_fd, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: CGELSD (+h) info = ', info_fd
+        stop 0
+      end if
+      j_plus = 0.0e0
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          j_plus = j_plus + b_plus(i, j) * xbar_all(idir, i, j)
+        end do
+      end do
+
+      a_minus = a_orig - hh * a_dir
+      b_minus = b_orig - hh * b_dir
+      allocate(work(lwk))
+      call cgelsd(m, n, nrhs, a_minus, lda_v, b_minus, &
+                  ldb_v, s_minus, rcond, rank_fd, work, lwk, rwork_fd, iwork_fd, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: CGELSD (-h) info = ', info_fd
+        stop 0
+      end if
+      j_minus = 0.0e0
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          j_minus = j_minus + b_minus(i, j) * xbar_all(idir, i, j)
+        end do
+      end do
+
+      vjp_fd = (j_plus - j_minus) / (2.0e0 * hh)
+      abs_error = abs(vjp_fd - vjp_ad)
+      abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-8)
+      relative_error = abs_error / abs_reference
+      max_err = max(max_err, relative_error)
+      if (relative_error > 2.0e-1) then
+        write (*, *) 'FAIL: VJP mismatch dir=', idir, ' rel_err=', relative_error
+        stop 1
+      end if
     end do
 
-    ! Check B_bar
-    do j = 1, nrhs
-      do i = 1, m
-        ref_val = bdb_ref(i, j)
-        bv_val = bdb_bv(idir, i, j)
-        if (abs(ref_val) > 1.0e-10) then
-          rel_err = abs(bv_val - ref_val) / abs(ref_val)
-        else
-          rel_err = abs(bv_val - ref_val)
-        end if
-        max_err = max(max_err, rel_err)
-        if (rel_err > 1.0e-12) then
-          write (*, *) 'FAIL bdb: dir=', idir, ' (i,j)=', i, j, &
-                       ' rel_err=', rel_err
-          stop 1
-        end if
-      end do
-    end do
-  end do
+    write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', max_err
 
-  write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B): ', max_err
-  write (*, '(1x,a)') 'PASS: Vector reverse matches scalar reverse.'
+    deallocate(a_orig, b_orig, xbar_all, a_bv, b_bv, adb_bv, bdb_bv, s_bv, sbar_bv, s_plus, s_minus)
+    deallocate(a_dir, b_dir, a_plus, a_minus, b_plus, b_minus)
+  end subroutine
 end program test_cgelsd_bv

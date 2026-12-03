@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Eight checks:
+Ten checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
   3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
@@ -10,13 +10,12 @@ Eight checks:
   4) CODE: Every test must print a numerical error value
   5) CODE: Static signature audit — argument count, ndir placement,
            cross-precision consistency, test CALL vs SUBROUTINE match
-  6) RESULTS: Calling convention — detects LAPACK's 'illegal value' message,
-              which means a test passes wrong arguments (type, count, or value)
-  7) RESULTS: DP tests must not have large errors; no test may have error >= 1.0
-  8) RESULTS: Primary (Rayleigh) vs FD divergence — flags when one check passes
-              but the other fails by >10x. "Primary fails, FD passes" is suspect
-              (derivative may coincidentally match FD); "FD fails, primary passes"
-              is expected for generalized banded problems.
+  6) CODE: Eigval prechecks — generalized eigenvalue tests have well-separation
+  7) CODE: z-overwrite — eigenvector tests save z before FD calls
+  8) CODE: COMPZ usage — tridiagonal tests with COMPZ='V' must initialize Z
+  9) RESULTS: Calling convention — detects LAPACK's 'illegal value' message
+ 10) RESULTS: Accuracy — DP error < 1e-1, no test >= 1.0, no zero error
+              (zero error means FD/AD comparison was skipped due to NaN/Inf)
 
 Run:  python3 audit.py [--skip-results]
 """
@@ -734,7 +733,62 @@ def audit_z_overwrite():
 
 
 # ---------------------------------------------------------------------------
-# 6. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
+# 6. CODE: compz usage — tridiagonal tests using COMPZ='V' must initialize Z
+# ---------------------------------------------------------------------------
+def audit_compz_usage():
+    """Flag tridiagonal eigenvalue tests that use COMPZ='V' without initializing Z.
+
+    COMPZ='V' tells SSTEDC/DSTEDC that Z already holds the orthogonal matrix
+    from a prior reduction. If Z is uninitialized, eigenvectors are garbage and
+    derivatives become Inf/NaN. The safe choice for standalone tridiagonal tests
+    is COMPZ='I' (compute eigenvectors from identity).
+    """
+    print("\n=== CODE: COMPZ usage audit (tridiagonal tests) ===")
+
+    stedc_routines = ['sstedc', 'dstedc', 'ssteqr', 'dsteqr',
+                      'sstegr', 'dstegr', 'sstemr', 'dstemr']
+    test_files = sorted(glob.glob("test/test_*ste*.f90"))
+
+    n_issues = 0
+    n_checked = 0
+
+    for fpath in test_files:
+        with open(fpath) as f:
+            src = f.read()
+
+        # Only check tests that set compz
+        compz_match = re.search(r"compz\s*=\s*'([VvIiNn])'", src)
+        if not compz_match:
+            continue
+
+        n_checked += 1
+        compz_val = compz_match.group(1).upper()
+
+        if compz_val != 'V':
+            continue
+
+        # compz='V' found — check if Z is initialized before the derivative call
+        # Look for Z = identity pattern or SLACPY/DLACPY into Z before the call
+        has_z_init = bool(re.search(
+            r'(?:z\s*=|call\s+[sd]lacpy.*z\s*,|do\s+.*z\s*\(.*\)\s*=)',
+            src, re.IGNORECASE))
+
+        if not has_z_init:
+            issue("COMPZ", fpath, None,
+                  f"Uses COMPZ='V' but Z is not initialized — eigenvectors will "
+                  f"be garbage. Use COMPZ='I' for standalone tridiagonal tests.")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} tridiagonal test files with compz setting")
+    if n_issues == 0:
+        print("  [PASS] No compz usage issues found")
+    else:
+        print(f"  [FAIL] {n_issues} tests use COMPZ='V' without initializing Z")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 7. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
 # ---------------------------------------------------------------------------
 def audit_calling_convention():
     """Run every test binary and check for LAPACK's 'illegal value' message.
@@ -836,18 +890,23 @@ def audit_results():
         max_err_fd = None
         max_err_primary = None
         has_fd_line = False
+        only_consistency = True  # True if all error lines are DV-vs-D or BV-vs-B
         for line in output.split('\n'):
             ll = line.strip().lower()
             if 'diagnostic' in ll or 'informational' in ll:
                 continue
             is_fd = 'finite' in ll or 'diff' in ll or 'fd' in ll
             is_primary = 'primary' in ll or 'rayleigh' in ll
+            is_consistency = ('vs d' in ll or 'vs b' in ll or 'dv vs' in ll
+                             or 'bv vs' in ll or 'adb' in ll or 'per entry' in ll)
             if is_fd:
                 has_fd_line = True
 
             has_err_kw = ('err' in ll and ('max' in ll or 'rel' in ll)) \
                 or ('rel' in ll and 'max' in ll)
             if has_err_kw:
+                if not is_consistency:
+                    only_consistency = False
                 nums = re.findall(r'[\d.]+[eEdD][+-]?\d+', line)
                 if not nums:
                     nums = re.findall(r'(?:^|[\s:=,])((?:0|[1-9]\d*)\.\d+)', line)
@@ -868,6 +927,8 @@ def audit_results():
 
             m_pass = re.search(r'max\b.*\berr\b.*?([\d.]+[eEdD][+-]?\d+|(?:0|[1-9]\d*)\.\d+)', line, re.IGNORECASE)
             if m_pass:
+                if not is_consistency:
+                    only_consistency = False
                 try:
                     val = float(m_pass.group(1).replace('d', 'e').replace('D', 'E'))
                     if is_primary:
@@ -914,6 +975,15 @@ def audit_results():
                         f"  {test_label}: primary={max_err_primary:.2e}, "
                         f"FD={max_err_fd:.2e}")
                     n_diverge_fd_noisy += 1
+
+        # Zero error is suspicious — FD vs AD should never match perfectly.
+        # Skip tests that only do DV-vs-D or BV-vs-B consistency checks
+        # (zero error is expected when vector mode wraps scalar mode).
+        if max_err == 0.0 and not only_consistency:
+            issue("RESULT", test_label, None,
+                  f"max_err is exactly 0.0 — FD vs AD should never be perfect; "
+                  f"likely all comparisons skipped (NaN/Inf derivatives?)")
+            n_issues += 1
 
         # DP: d/z must have error < 1e-1 (generous threshold for combined
         # eigenvalue+eigenvector max with FD noise in complex routines)
@@ -977,6 +1047,7 @@ def main():
     n_sig = audit_signatures()
     n_pre = audit_eigval_prechecks()
     n_zov = audit_z_overwrite()
+    n_compz = audit_compz_usage()
     n2c = 0
     n3 = 0
     if not skip_results:
@@ -988,7 +1059,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n_zov + n2c + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n_zov + n_compz + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")

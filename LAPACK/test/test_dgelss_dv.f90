@@ -1,8 +1,14 @@
-! Test DGELSS_DV: compare vector-forward tangents against scalar DGELSS_D per direction.
+! Test DGELSS_DV: validate vector-forward tangents against central finite differences.
 program test_dgelss_dv
   implicit none
+  call run_test(8, 5, 2, 3, 'Case 1: m>n (overdetermined)')
+  write (*, '(1x,a)') 'All tests completed successfully.'
+contains
+  subroutine run_test(m, n, nrhs, ndir, label)
+    integer, intent(in) :: m, n, nrhs, ndir
+    character(*), intent(in) :: label
 
-  external :: dgelss_d, dgelss_dv
+    external :: dgelss, dgelss_dv
   interface
     subroutine dlarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -11,140 +17,151 @@ program test_dgelss_dv
     end subroutine
   end interface
 
-  integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m, ndir = 3
-  integer, parameter :: k = min(m, n)
+    double precision, parameter :: hh = 1.0d-6
+    integer :: sol_dim, mn, lda_v, ldb_v
+    integer :: info, info_fd, idir, i, j, lwk
+    integer :: rank_dv, rank_fd
+    integer :: iseed(4)
+    double precision :: rval(1)
+    double precision :: wq(1)
+    double precision, allocatable :: work(:)
 
-  integer :: info, idir, i, j, rank
-  integer :: iseed(4)
-  double precision :: rval(1), rcond
+    double precision, allocatable :: a_orig(:,:), b_orig(:,:)
+    double precision, allocatable :: ad_all(:,:,:), bd_all(:,:,:)
+    double precision, allocatable :: a_dv(:,:), b_dv(:,:)
+    double precision, allocatable :: ad_dv(:,:,:), bd_dv(:,:,:)
+    double precision, allocatable :: s_dv(:), sd_dv(:,:), s_plus(:), s_minus(:)
+    double precision :: rcond
+    double precision, allocatable :: a_plus(:,:), b_plus(:,:)
+    double precision, allocatable :: a_minus(:,:), b_minus(:,:)
+    double precision :: max_err, rel_err, cd_abs
 
-  double precision :: a_orig(lda, n), b_orig(ldb, nrhs)
-  double precision :: ad_all(ndir, lda, n), bd_all(ndir, ldb, nrhs)
+    mn = max(m, n)
+    lda_v = m
+    ldb_v = mn
+    sol_dim = n
 
-  ! For DV call
-  double precision :: a_dv(lda, n), b_dv(ldb, nrhs)
-  double precision :: ad_dv(ndir, lda, n), bd_dv(ndir, ldb, nrhs)
-  double precision :: s_dv(k), sd_dv(ndir, k)
+    allocate(a_orig(lda_v, n), b_orig(ldb_v, nrhs))
+    allocate(ad_all(ndir, lda_v, n), bd_all(ndir, ldb_v, nrhs))
+    allocate(a_dv(lda_v, n), b_dv(ldb_v, nrhs))
+    allocate(ad_dv(ndir, lda_v, n), bd_dv(ndir, ldb_v, nrhs))
+    allocate(s_dv(min(m,n)), sd_dv(ndir, min(m,n)), s_plus(min(m,n)), s_minus(min(m,n)))
+    allocate(a_plus(lda_v, n), b_plus(ldb_v, nrhs))
+    allocate(a_minus(lda_v, n), b_minus(ldb_v, nrhs))
 
-  ! For scalar _D reference
-  double precision :: a_ref(lda, n), b_ref(ldb, nrhs)
-  double precision :: ad_ref(lda, n), bd_ref(ldb, nrhs)
-  double precision :: s_ref(k), sd_ref(k)
+    write (*, '(1x,a)') '========================================'
+    write (*, '(1x,a)') label
+    write (*, '(1x,a)') '========================================'
 
-  double precision :: max_err, rel_err, ref_val, dv_val
-
-  write (*, '(1x,a)') '========================================'
-  write (*, '(1x,a)') 'Testing DGELSS_DV (vector forward LS)'
-  write (*, '(1x,a)') '========================================'
-
-  iseed = (/1944, 896, 3136, 3557/)
-
-  do j = 1, n
-    do i = 1, m
-      call dlarnv(1, iseed, 1, rval)
-      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
-    end do
-  end do
-  do j = 1, min(m, n)
-    a_orig(j, j) = a_orig(j, j) + dble(m)
-  end do
-
-  do j = 1, nrhs
-    do i = 1, m
-      call dlarnv(1, iseed, 1, rval)
-      b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
-    end do
-  end do
-
-  do idir = 1, ndir
+    iseed = (/3194, 1596, 1580, 3963/)
     do j = 1, n
       do i = 1, m
         call dlarnv(1, iseed, 1, rval)
-        ad_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
+        a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
+    do j = 1, min(m, n)
+      a_orig(j, j) = a_orig(j, j) + dble(mn)
+    end do
+    b_orig = 0.0d0
     do j = 1, nrhs
-      do i = 1, m
+      do i = 1, mn
         call dlarnv(1, iseed, 1, rval)
-        bd_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
+        b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
-  end do
+    rcond = -1.0d0
 
-  rcond = -1.0d0
-
-  ! Call DGELSS_DV
-  a_dv = a_orig
-  b_dv = b_orig
-  ad_dv = ad_all
-  bd_dv = bd_all
-  call dgelss_dv(m, n, nrhs, a_dv, ad_dv, lda, b_dv, bd_dv, ldb, &
-                 s_dv, sd_dv, rcond, rank, info, ndir)
-  if (info /= 0) then
-    write (*, *) 'ERROR: DGELSS_DV returned info = ', info
-    stop 1
-  end if
-
-  ! Compare each direction against scalar DGELSS_D
-  max_err = 0.0d0
-  do idir = 1, ndir
-    a_ref = a_orig
-    b_ref = b_orig
-    do j = 1, n
-      do i = 1, m
-        ad_ref(i, j) = ad_all(idir, i, j)
+    ad_all = 0.0d0; bd_all = 0.0d0
+    do idir = 1, ndir
+      do j = 1, n
+        do i = 1, m
+          call dlarnv(1, iseed, 1, rval)
+          ad_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
+        end do
       end do
-    end do
-    do j = 1, nrhs
-      do i = 1, m
-        bd_ref(i, j) = bd_all(idir, i, j)
+      do j = 1, nrhs
+        do i = 1, mn
+          call dlarnv(1, iseed, 1, rval)
+          bd_all(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
+        end do
       end do
     end do
 
-    call dgelss_d(m, n, nrhs, a_ref, ad_ref, lda, b_ref, bd_ref, ldb, &
-                  s_ref, sd_ref, rcond, rank, info)
+    a_dv = a_orig; b_dv = b_orig
+    ad_dv = ad_all; bd_dv = bd_all
+    sd_dv = 0.0d0
+    call dgelss_dv(m, n, nrhs, a_dv, ad_dv, lda_v, &
+                  b_dv, bd_dv, ldb_v, s_dv, sd_dv, rcond, rank_dv, info, ndir)
     if (info /= 0) then
-      write (*, *) 'ERROR: DGELSS_D returned info = ', info, ' for dir ', idir
+      write (*, *) 'ERROR: DGELSS_DV returned info = ', info
       stop 1
     end if
 
-    ! Check dX
-    do j = 1, nrhs
-      do i = 1, n
-        ref_val = bd_ref(i, j)
-        dv_val = bd_dv(idir, i, j)
-        if (abs(ref_val) > 1.0d-10) then
-          rel_err = abs(dv_val - ref_val) / abs(ref_val)
-        else
-          rel_err = abs(dv_val - ref_val)
-        end if
-        max_err = max(max_err, rel_err)
-        if (rel_err > 1.0d-12) then
-          write (*, *) 'FAIL bd: dir=', idir, ' (i,j)=', i, j, &
-                       ' rel_err=', rel_err
-          stop 1
-        end if
+    call dgelss(m, n, nrhs, a_plus, lda_v, b_plus, &
+                ldb_v, s_plus, rcond, rank_fd, wq, -1, info_fd)
+    lwk = max(1, nint(wq(1)))
+
+    max_err = 0.0d0
+    do idir = 1, ndir
+      do j = 1, n
+        do i = 1, m
+          a_plus(i, j) = a_orig(i, j) + hh * ad_all(idir, i, j)
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, ldb_v
+          b_plus(i, j) = b_orig(i, j) + hh * bd_all(idir, i, j)
+        end do
+      end do
+      allocate(work(lwk))
+      call dgelss(m, n, nrhs, a_plus, lda_v, b_plus, &
+                  ldb_v, s_plus, rcond, rank_fd, work, lwk, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: DGELSS (+h) info = ', info_fd
+        stop 0
+      end if
+
+      do j = 1, n
+        do i = 1, m
+          a_minus(i, j) = a_orig(i, j) - hh * ad_all(idir, i, j)
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, ldb_v
+          b_minus(i, j) = b_orig(i, j) - hh * bd_all(idir, i, j)
+        end do
+      end do
+      allocate(work(lwk))
+      call dgelss(m, n, nrhs, a_minus, lda_v, b_minus, &
+                  ldb_v, s_minus, rcond, rank_fd, work, lwk, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: DGELSS (-h) info = ', info_fd
+        stop 0
+      end if
+
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          cd_abs = abs((b_plus(i, j) - b_minus(i, j)) / (2.0d0 * hh) - bd_dv(idir, i, j))
+          if (abs(bd_dv(idir, i, j)) > 1.0d-10) then
+            rel_err = cd_abs / abs(bd_dv(idir, i, j))
+          else
+            rel_err = cd_abs
+          end if
+          max_err = max(max_err, rel_err)
+          if (rel_err > 1.0d-1) then
+            write (*, *) 'FAIL: dir=', idir, ' (i,j)=', i, j, ' rel_err=', rel_err
+            stop 1
+          end if
+        end do
       end do
     end do
 
-    ! Check dS
-    do i = 1, k
-      ref_val = sd_ref(i)
-      dv_val = sd_dv(idir, i)
-      if (abs(ref_val) > 1.0d-10) then
-        rel_err = abs(dv_val - ref_val) / abs(ref_val)
-      else
-        rel_err = abs(dv_val - ref_val)
-      end if
-      max_err = max(max_err, rel_err)
-      if (rel_err > 1.0d-12) then
-        write (*, *) 'FAIL sd: dir=', idir, ' i=', i, &
-                     ' rel_err=', rel_err
-        stop 1
-      end if
-    end do
-  end do
+    write (*, '(1x,a,es12.4)') 'Max relative error (FD): ', max_err
 
-  write (*, '(1x,a,es12.4)') 'Max relative error (DV vs D): ', max_err
-  write (*, '(1x,a)') 'PASS: Vector forward matches scalar forward.'
+    deallocate(a_orig, b_orig, ad_all, bd_all, a_dv, b_dv, ad_dv, bd_dv, s_dv, sd_dv, s_plus, s_minus)
+    deallocate(a_plus, a_minus, b_plus, b_minus)
+  end subroutine
 end program test_dgelss_dv

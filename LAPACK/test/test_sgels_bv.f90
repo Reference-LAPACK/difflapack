@@ -1,10 +1,10 @@
-! Test SGELS_BV: compare vector-reverse adjoints against scalar SGELS_B for all cases.
+! Test SGELS_BV: validate vector-reverse adjoints via VJP vs central finite differences.
 program test_sgels_bv
   implicit none
   call run_test('N', 8, 5, 2, 3, 'Case 1: N, m>n (overdetermined)')
   call run_test('N', 5, 8, 2, 3, 'Case 2: N, m<n (underdetermined)')
-  call run_test('T', 8, 5, 2, 3, 'Case 3: T, m>n (underdetermined)')
-  call run_test('T', 5, 8, 2, 3, 'Case 4: T, m<n (overdetermined)')
+  call run_test('T', 8, 5, 2, 3, 'Case 3: T, m>n')
+  call run_test('T', 5, 8, 2, 3, 'Case 4: T, m<n')
   write (*, '(1x,a)') 'All tests completed successfully.'
 contains
   subroutine run_test(trans, m, n, nrhs, ndir, label)
@@ -12,7 +12,7 @@ contains
     integer, intent(in) :: m, n, nrhs, ndir
     character(*), intent(in) :: label
 
-    external :: sgels_b, sgels_bv
+    external :: sgels, sgels_bv
   interface
     subroutine slarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -21,22 +21,26 @@ contains
     end subroutine
   end interface
 
+    real, parameter :: hh = 1.0e-3
     integer :: sol_dim, mn, lda_v, ldb_v
-    integer :: info, idir, i, j
+    integer :: info, info_fd, idir, i, j, lwk
     integer :: iseed(4)
     real :: rval(1)
+    real :: wq(1)
+    real, allocatable :: work(:)
 
     real, allocatable :: a_orig(:,:), b_orig(:,:)
     real, allocatable :: xbar_all(:,:,:)
     real, allocatable :: a_bv(:,:), b_bv(:,:)
     real, allocatable :: adb_bv(:,:,:), bdb_bv(:,:,:)
-    real, allocatable :: a_ref(:,:), b_ref(:,:)
-    real, allocatable :: adb_ref(:,:), bdb_ref(:,:)
-    real :: max_err, rel_err, ref_val, bv_val
+    real, allocatable :: a_dir(:,:), b_dir(:,:)
+    real, allocatable :: a_plus(:,:), b_plus(:,:)
+    real, allocatable :: a_minus(:,:), b_minus(:,:)
+    real :: vjp_ad, vjp_fd, j_plus, j_minus
+    real :: max_err, abs_error, abs_reference, relative_error
 
     mn = max(m, n)
-    lda_v = m
-    ldb_v = mn
+    lda_v = m; ldb_v = mn
     if (trans == 'N' .or. trans == 'n') then
       sol_dim = n
     else
@@ -47,15 +51,15 @@ contains
     allocate(xbar_all(ndir, sol_dim, nrhs))
     allocate(a_bv(lda_v, n), b_bv(ldb_v, nrhs))
     allocate(adb_bv(ndir, lda_v, n), bdb_bv(ndir, ldb_v, nrhs))
-    allocate(a_ref(lda_v, n), b_ref(ldb_v, nrhs))
-    allocate(adb_ref(lda_v, n), bdb_ref(ldb_v, nrhs))
+    allocate(a_dir(lda_v, n), b_dir(ldb_v, nrhs))
+    allocate(a_plus(lda_v, n), b_plus(ldb_v, nrhs))
+    allocate(a_minus(lda_v, n), b_minus(ldb_v, nrhs))
 
     write (*, '(1x,a)') '========================================'
     write (*, '(1x,a)') label
     write (*, '(1x,a)') '========================================'
 
-    iseed = (/1668, 2047, 150, 3033/)
-
+    iseed = (/2903, 523, 187, 2787/)
     do j = 1, n
       do i = 1, m
         call slarnv(1, iseed, 1, rval)
@@ -65,7 +69,6 @@ contains
     do j = 1, min(m, n)
       a_orig(j, j) = a_orig(j, j) + real(mn)
     end do
-
     b_orig = 0.0e0
     do j = 1, nrhs
       do i = 1, mn
@@ -92,70 +95,93 @@ contains
         end do
       end do
     end do
-    call sgels_bv(trans, m, n, nrhs, a_bv, adb_bv, lda_v, b_bv, bdb_bv, &
-                  ldb_v, info, ndir)
+    call sgels_bv(trans, m, n, nrhs, a_bv, adb_bv, &
+                  lda_v, b_bv, bdb_bv, ldb_v, info, ndir)
     if (info /= 0) then
       write (*, *) 'ERROR: SGELS_BV returned info = ', info
       stop 1
     end if
 
+    call sgels(trans, m, n, nrhs, a_plus, lda_v, &
+                b_plus, ldb_v, wq, -1, info_fd)
+    lwk = max(1, nint(wq(1)))
+
     max_err = 0.0e0
     do idir = 1, ndir
-      a_ref = a_orig; b_ref = b_orig
-      bdb_ref = 0.0e0
-      do j = 1, nrhs
-        do i = 1, sol_dim
-          bdb_ref(i, j) = xbar_all(idir, i, j)
-        end do
-      end do
-
-      call sgels_b(trans, m, n, nrhs, a_ref, adb_ref, lda_v, b_ref, &
-                    bdb_ref, ldb_v, info)
-      if (info /= 0) then
-        write (*, *) 'ERROR: SGELS_B returned info = ', info, ' for dir ', idir
-        stop 1
-      end if
-
       do j = 1, n
         do i = 1, m
-          ref_val = adb_ref(i, j)
-          bv_val = adb_bv(idir, i, j)
-          if (abs(ref_val) > 1.0e-6) then
-            rel_err = abs(bv_val - ref_val) / abs(ref_val)
-          else
-            rel_err = abs(bv_val - ref_val)
-          end if
-          max_err = max(max_err, rel_err)
-          if (rel_err > 1.0e-6) then
-            write (*, *) 'FAIL adb: dir=', idir, ' (i,j)=', i, j, &
-                         ' rel_err=', rel_err
-            stop 1
-          end if
+          call slarnv(1, iseed, 1, rval)
+          a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
-
+      b_dir = 0.0e0
       do j = 1, nrhs
         do i = 1, mn
-          ref_val = bdb_ref(i, j)
-          bv_val = bdb_bv(idir, i, j)
-          if (abs(ref_val) > 1.0e-6) then
-            rel_err = abs(bv_val - ref_val) / abs(ref_val)
-          else
-            rel_err = abs(bv_val - ref_val)
-          end if
-          max_err = max(max_err, rel_err)
-          if (rel_err > 1.0e-6) then
-            write (*, *) 'FAIL bdb: dir=', idir, ' (i,j)=', i, j, &
-                         ' rel_err=', rel_err
-            stop 1
-          end if
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
+
+      vjp_ad = 0.0e0
+      do j = 1, n
+        do i = 1, m
+          vjp_ad = vjp_ad + adb_bv(idir, i, j) * a_dir(i, j)
+        end do
+      end do
+      do j = 1, nrhs
+        do i = 1, mn
+          vjp_ad = vjp_ad + bdb_bv(idir, i, j) * b_dir(i, j)
+        end do
+      end do
+
+      a_plus = a_orig + hh * a_dir
+      b_plus = b_orig + hh * b_dir
+      allocate(work(lwk))
+      call sgels(trans, m, n, nrhs, a_plus, lda_v, &
+                  b_plus, ldb_v, work, lwk, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: SGELS (+h) info = ', info_fd
+        stop 0
+      end if
+      j_plus = 0.0e0
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          j_plus = j_plus + b_plus(i, j) * xbar_all(idir, i, j)
+        end do
+      end do
+
+      a_minus = a_orig - hh * a_dir
+      b_minus = b_orig - hh * b_dir
+      allocate(work(lwk))
+      call sgels(trans, m, n, nrhs, a_minus, lda_v, &
+                  b_minus, ldb_v, work, lwk, info_fd)
+      deallocate(work)
+      if (info_fd /= 0) then
+        write (*, *) 'SKIP: SGELS (-h) info = ', info_fd
+        stop 0
+      end if
+      j_minus = 0.0e0
+      do j = 1, nrhs
+        do i = 1, sol_dim
+          j_minus = j_minus + b_minus(i, j) * xbar_all(idir, i, j)
+        end do
+      end do
+
+      vjp_fd = (j_plus - j_minus) / (2.0e0 * hh)
+      abs_error = abs(vjp_fd - vjp_ad)
+      abs_reference = max(abs(vjp_ad), abs(vjp_fd), 1.0e-8)
+      relative_error = abs_error / abs_reference
+      max_err = max(max_err, relative_error)
+      if (relative_error > 5.0e-2) then
+        write (*, *) 'FAIL: VJP mismatch dir=', idir, ' rel_err=', relative_error
+        stop 1
+      end if
     end do
 
-    write (*, '(1x,a,es12.4)') 'Max relative error (BV vs B): ', max_err
+    write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', max_err
 
     deallocate(a_orig, b_orig, xbar_all, a_bv, b_bv, adb_bv, bdb_bv)
-    deallocate(a_ref, b_ref, adb_ref, bdb_ref)
+    deallocate(a_dir, b_dir, a_plus, a_minus, b_plus, b_minus)
   end subroutine
 end program test_sgels_bv

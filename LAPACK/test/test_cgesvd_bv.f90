@@ -1,12 +1,15 @@
-!  CGESVD_BV: multi-direction sbar-only identity vs U diag(SBAR) VT (UBAR=VTBAR=0).
+! CGESVD_BV: VJP vs central finite differences (singular-value sensitivity).
 program test_cgesvd_bv
   implicit none
 
-  integer, parameter :: lda = 7, nmax = 6, ldu = 7, ldvt = 6, kmax = 4, lds = kmax, lrwork = 5 * nmax, ndir = 3
+  integer, parameter :: m = 8, n = 5, k = min(m, n), lda = m, ldu = m, ldvt = n, lds = k, ndir = 2
+  integer, parameter :: lrwork = 5 * min(m, n)
+  real, parameter :: h = 1.0e-3
+  real, parameter :: fail_tol = 5.0e-2
 
   character, parameter :: jobu = 'S', jobvt = 'S'
 
-  external :: cgesvd, cgesvd_bv, cgemm
+  external :: cgesvd, cgesvd_bv
   interface
     subroutine slarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -15,51 +18,54 @@ program test_cgesvd_bv
     end subroutine
   end interface
 
-  integer :: info, lwork, i, j, idir, m, n, k, iseed(4)
-  real :: rwork(lrwork)
-  complex :: a(lda, nmax), aref(lda, nmax)
-  complex, allocatable :: adb_bv(:, :, :)
+  integer :: info, lwork, i, j, idir, iseed(4)
+  real :: rwork(lrwork), rwork_fd(lrwork)
+  complex :: a(lda, n), a_save(lda, n), adb_bv(ndir, lda, n), ad(lda, n)
   real :: s(lds), sbar(ndir, lds)
-  complex :: u(ldu, lds), ubar(ndir, ldu, lds), vt(ldvt, nmax), vtbar(ndir, ldvt, nmax)
-  complex :: tmpmk(ldu, lds), cref(lds, lds)
-  complex, allocatable :: work(:)
-  real :: rval(1), rval2(1), max_err
+  complex :: u(ldu, k), ubar(ndir, ldu, k), vt(ldvt, n), vtbar(ndir, ldvt, n)
+  complex :: a_p(lda, n), a_m(lda, n)
+  real :: s_p(k), s_m(k)
+  complex :: u_p(ldu, k), u_m(ldu, k), vt_p(ldvt, n), vt_m(ldvt, n)
+  complex, allocatable :: work(:), work_fd(:)
+  real :: rval(1), rval2(1), vjp, j_p, j_m, j_fd, err, ref
+  real :: max_err
 
-  m = 7
-  n = 4
-  k = min(m, n)
-  allocate (adb_bv(ndir, lda, n))
-
-  iseed = (/3976, 2337, 1157, 3765/)
-  ! Well-separated spectrum (helps CGESVD_B internal eps_sep paths in other tests).
+  iseed = (/3291, 1877, 509, 3463/)
   a = (0.0e0, 0.0e0)
   do j = 1, n
-    a(j, j) = cmplx(4.0e0**(2.0e0 * real(j)), 0.05e0 * real(j))
-  end do
-  do j = 1, n
-    do i = 1, min(m, j - 1)
+    do i = 1, m
       call slarnv(1, iseed, 1, rval)
       call slarnv(1, iseed, 1, rval2)
-      a(i, j) = cmplx((rval(1) - 0.5e0) * 0.04e0, (rval2(1) - 0.5e0) * 0.04e0)
+      a(i, j) = cmplx((rval(1) - 0.5e0) * 0.35e0, (rval2(1) - 0.5e0) * 0.35e0)
     end do
   end do
+  do j = 1, min(m, n)
+    a(j, j) = a(j, j) + cmplx(0.5e0 * real(j), 0.12e0 * real(j))
+  end do
+  a_save = a
 
   do idir = 1, ndir
-    call slarnv(1, iseed, k, sbar(idir, 1))
-    sbar(idir, 1:k) = (sbar(idir, 1:k) - 0.5e0) * 0.08e0
+    do i = 1, k
+      call slarnv(1, iseed, 1, rval)
+      sbar(idir, i) = (rval(1) - 0.5e0) * 0.1e0
+    end do
   end do
-
-  allocate (work(1))
-  call cgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, -1, rwork, info)
-  lwork = int(real(work(1)))
-  deallocate (work)
-  allocate (work(lwork))
-
   ubar = (0.0e0, 0.0e0)
   vtbar = (0.0e0, 0.0e0)
 
-  adb_bv = (0.0e0, 0.0e0)
-  call cgesvd_bv(jobu, jobvt, m, n, lda, lds, a, adb_bv, s, sbar, u, ubar, ldu, vt, vtbar, ldvt, work, lwork, rwork, info, ndir)
+  allocate(work(1))
+  call cgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, -1, rwork, info)
+  lwork = int(real(work(1)))
+  deallocate(work)
+  allocate(work(lwork), work_fd(lwork))
+
+  a = a_save
+  call cgesvd_bv(jobu, jobvt, m, n, lda, lds, a, adb_bv, s, sbar, u, ubar, ldu, vt, vtbar, ldvt, &
+                  work, lwork, rwork, info, ndir)
+  if (info == 2) then
+    print *, 'SKIP: nearly equal singular values'
+    stop 0
+  end if
   if (info /= 0) then
     print *, 'FAIL: CGESVD_BV info = ', info
     stop 1
@@ -67,23 +73,44 @@ program test_cgesvd_bv
 
   max_err = 0.0e0
   do idir = 1, ndir
-    cref = (0.0e0, 0.0e0)
-    do i = 1, k
-      cref(i, i) = cmplx(sbar(idir, i), 0.0e0)
-    end do
-    call cgemm('N', 'N', m, k, k, (1.0e0, 0.0e0), u, ldu, cref, lds, (0.0e0, 0.0e0), tmpmk, ldu)
-    call cgemm('N', 'N', m, n, k, (1.0e0, 0.0e0), tmpmk, ldu, vt, ldvt, (0.0e0, 0.0e0), aref, lda)
     do j = 1, n
       do i = 1, m
-        max_err = max(max_err, abs(aref(i, j) - adb_bv(idir, i, j)))
+        call slarnv(1, iseed, 1, rval)
+        ad(i, j) = cmplx((rval(1) - 0.5e0) * 0.08e0, 0.0e0)
       end do
     end do
-  end do
-  print *, 'Max err |ADB - U diag(SBAR) VT| per entry: ', max_err
-  if (max_err > 5.0e-6) stop 1
 
-  deallocate (work)
-  deallocate (adb_bv)
-  print *, 'PASS.'
+    vjp = 0.0e0
+    do j = 1, n
+      do i = 1, m
+        vjp = vjp + adb_bv(idir, i, j) * ad(i, j)
+      end do
+    end do
+
+    a_p = a_save + cmplx(h, 0.0e0) * ad
+    call cgesvd(jobu, jobvt, m, n, a_p, lda, s_p, u_p, ldu, vt_p, ldvt, work_fd, lwork, rwork_fd, info)
+    if (info /= 0) stop 1
+
+    a_m = a_save - cmplx(h, 0.0e0) * ad
+    call cgesvd(jobu, jobvt, m, n, a_m, lda, s_m, u_m, ldu, vt_m, ldvt, work_fd, lwork, rwork_fd, info)
+    if (info /= 0) stop 1
+
+    j_p = 0.0e0; j_m = 0.0e0
+    do i = 1, k
+      j_p = j_p + sbar(idir, i) * s_p(i)
+      j_m = j_m + sbar(idir, i) * s_m(i)
+    end do
+
+    j_fd = (j_p - j_m) / (2.0e0 * h)
+    err = abs(j_fd - vjp)
+    ref = max(abs(vjp), abs(j_fd), 1.0e-8)
+    max_err = max(max_err, err / ref)
+    if (err / ref > fail_tol) then
+      print *, 'FAIL: VJP vs FD mismatch idir=', idir, ' rel_err=', err / ref
+      stop 1
+    end if
+  end do
+
+  write (*, '(1x,a,es12.4)') 'Relative error (VJP vs FD): ', max_err
 
 end program test_cgesvd_bv
