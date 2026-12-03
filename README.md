@@ -15,7 +15,9 @@ Use the library the same way the tests do:
 
 **Calling convention:**
 
-Each differentiated routine mirrors the primal LAPACK signature with companion (derivative) arrays interleaved after their corresponding primal arguments. For example, `DSYEVR` becomes:
+difflapack follows [Tapenade's calling convention](https://tapenade.gitlabpages.inria.fr/userdoc/build/html/tapenade/faq.html): each derivative array is placed directly after its primal argument, routines are suffixed `_d` (forward) / `_b` (reverse), and vector mode adds an extra leading dimension for directions with a trailing `ndir` parameter. difflapack uses `_dv` and `_bv` suffixes for the vector variants.
+
+For example, `DSYEVR` becomes:
 
 | Mode | Routine | Key additions |
 |------|---------|---------------|
