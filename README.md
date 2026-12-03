@@ -5,17 +5,24 @@ The derivative routines are implemented using analytic formulas (e.g. Giles, 200
 
 This work was inspired in part by a need to differentiate a Fortran code [HFBTHO](https://www.sciencedirect.com/science/article/abs/pii/S0010465525004564), that uses LAPACK and BLAS routines, and to use the differentiated application for gradient-based optimization. 
 
-## Using the pre-compiled library from your application
+## Using the library from your application
 
-Use the library the same way the tests do: 
-1. Call the differentiated routines from your application.
-2. Include the right header/module.
-3. Link your application with `libdifflapack` and the LAPACK (`liblapack`) and BLAS library (`librefblas`) libraries.
+After building (see below), link your application with `libdifflapack`, LAPACK, and BLAS:
+
+```bash
+gfortran myapp.f90 -L/path/to/builddir -ldifflapack -L$LAPACKDIR -llapack -lrefblas
+```
+
+In your Fortran source, declare the differentiated routines with `external` — no module is needed:
+
+```fortran
+external :: dsyevr, dsyevr_d
+```
 
 
 **Calling convention:**
 
-difflapack follows [Tapenade's calling convention](https://tapenade.gitlabpages.inria.fr/userdoc/build/html/tapenade/faq.html): each derivative array is placed directly after its primal argument, routines are suffixed `_d` (forward) / `_b` (reverse), and vector mode adds an extra leading dimension for directions with a trailing `ndir` parameter. difflapack uses `_dv` and `_bv` suffixes for the vector variants.
+difflapack follows [Tapenade's calling convention](https://tapenade.gitlabpages.inria.fr/userdoc/build/html/tapenade/faq.html#diffvarsinit): each derivative array is placed directly after its primal argument, routines are suffixed `_d` (forward) / `_b` (reverse), and vector mode adds an extra leading dimension for directions with a trailing `ndir` parameter. difflapack uses `_dv` and `_bv` suffixes for the vector variants.
 
 For example, `DSYEVR` becomes:
 
