@@ -35,7 +35,8 @@ Vector reverse (`_BV`) computes `ndir` adjoint (cotangent) projections simultane
 
 ### Example: forward-mode eigenvalue derivatives with `DSYEVR_D`
 
-Given a symmetric matrix `A` and a tangent perturbation `Ad`, compute the derivatives of eigenvalues (`wd`) and eigenvectors (`zd`):
+[`DSYEVR`](https://www.netlib.org/lapack/explore-html/d2/d8a/group__heevr_ga320e4e6e38df69bde1cbb86da4c3c46d.html) computes eigenvalues and (optionally) eigenvectors of a real symmetric matrix using the Relatively Robust Representations (RRR) algorithm.
+`DSYEVR_D` is its forward-mode derivative: given a symmetric matrix `A` and a tangent perturbation `Ad`, it computes the eigenvalues, eigenvectors, and their derivatives (`wd`, `zd`) in a single call:
 
 ```fortran
 program example_dsyevr_d
