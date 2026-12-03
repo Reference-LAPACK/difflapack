@@ -1,7 +1,7 @@
 # `difflapack`
 
-`difflapack` is a library that provides derivatives of LAPACK routines from their reference implementation in [lapack](https://github.com/Reference-LAPACK/lapack) using the automatic differentiation tool [Tapenade](https://gitlab.inria.fr/tapenade/tapenade) in four modes: forward (`_d`), vector forward (`_dv`), reverse (`_b`), and vector reverse (`_bv`).
-The compiled `libdifflapack` can be linked into applications that need derivatives of LAPACK operations for optimization, sensitivity analysis etc.
+`difflapack` is a library that provides derivatives of LAPACK routines from their reference implementation in [lapack](https://github.com/Reference-LAPACK/lapack) in four modes: forward (`_d`), vector forward (`_dv`), reverse (`_b`), and vector reverse (`_bv`).
+The derivative routines are implemented using analytic formulas (e.g. Giles, 2008 for eigenvalue/SVD derivatives) and can be linked into applications that need derivatives of LAPACK operations for optimization, sensitivity analysis, etc.
 
 This work was inspired in part by a need to differentiate a Fortran code [HFBTHO](https://www.sciencedirect.com/science/article/abs/pii/S0010465525004564), that uses LAPACK and BLAS routines, and to use the differentiated application for gradient-based optimization. 
 
@@ -33,9 +33,54 @@ Vector forward (`_DV`) computes `ndir` tangent directions simultaneously. Set `a
 
 Vector reverse (`_BV`) computes `ndir` adjoint (cotangent) projections simultaneously. Set `wd(idir, :)` and `zd(idir, :, :)` to the cotangent seeds; on return `ad(idir, :, :)` holds the adjoint of `a` for each direction.
 
+### Example: forward-mode eigenvalue derivatives with `DSYEVR_D`
+
+Given a symmetric matrix `A` and a tangent perturbation `Ad`, compute the derivatives of eigenvalues (`wd`) and eigenvectors (`zd`):
+
+```fortran
+program example_dsyevr_d
+  implicit none
+  integer, parameter :: n = 3, lda = n, ldz = n
+  double precision :: a(lda,n), ad(lda,n), w(n), wd(n), z(ldz,n), zd(ldz,n)
+  double precision, allocatable :: work(:), workd(:)
+  integer, allocatable :: iwork(:)
+  integer :: isuppz(2*n), info, lwork, liwork, m
+
+  ! Set up a symmetric matrix (lower triangle)
+  a = 0.0d0
+  a(1,1) = 2.0d0;  a(2,1) = 1.0d0;  a(3,1) = 0.0d0
+                    a(2,2) = 3.0d0;  a(3,2) = 1.0d0
+                                      a(3,3) = 4.0d0
+
+  ! Tangent direction: derivative of A w.r.t. some parameter
+  ad = 0.0d0
+  ad(1,1) = 1.0d0  ! dA/dp = perturbation in the (1,1) entry
+
+  ! Query workspace
+  lwork = -1; liwork = -1
+  allocate(work(1), iwork(1))
+  call dsyevr('V','A','L', n, a, lda, 0d0, 0d0, 0, 0, &
+              0d0, m, w, z, ldz, isuppz, work, lwork, iwork, liwork, info)
+  lwork = int(work(1)); liwork = iwork(1)
+  deallocate(work, iwork)
+  allocate(work(lwork), workd(lwork), iwork(liwork))
+
+  ! Compute eigenvalues, eigenvectors, AND their derivatives in one call
+  call dsyevr_d('V','A','L', n, a, ad, lda, 0d0, 0d0, 0, 0, &
+                0d0, m, w, wd, z, zd, ldz, isuppz, work, workd, lwork, &
+                iwork, liwork, info)
+
+  ! wd(i) = d(lambda_i)/dp,  zd(:,i) = d(z_i)/dp
+  print *, 'Eigenvalues:',   w(1:m)
+  print *, 'dEigenvalues/dp:', wd(1:m)
+end program
+```
+
+The reverse mode (`DSYEVR_B`) works similarly — set `wd` and `zd` to the adjoint seeds before the call; on return `ad` holds the adjoint of `A`.
+
 ## Building the library (and tests)
 
-You need **pre-generated** sources (from step 1). The build compiles them and links with a BLAS library and the Tapenade adStack runtime.
+The build compiles the derivative source files in `LAPACK/src/` and links them with a LAPACK and BLAS library.
 
 ### Build with Meson (library and tests)
 
@@ -43,8 +88,6 @@ You need **pre-generated** sources (from step 1). The build compiles them and li
 
 - **Fortran compiler** (e.g. gfortran, ifort, ifx) and **C compiler** (e.g. gcc).
 - **LAPACK installation** — a built Reference LAPACK (or compatible) providing BLAS (e.g. `librefblas.a` or `libblas.a`). Set **`LAPACKDIR`** (or equivalent) so Meson can find it (see below).
-- **Tapenade adStack** — the repo already contains `TAPENADE/adStack.c` and `TAPENADE/include/`; Meson compiles and links these automatically. No separate Tapenade install is required for the build.
-
 **Configure and build from the project root:**
 
 ```bash
