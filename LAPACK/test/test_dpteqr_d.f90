@@ -3,6 +3,13 @@
 program test_dpteqr_d
   implicit none
   external :: dpteqr, dpteqr_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, ldz = n
   character :: compz
@@ -18,19 +25,19 @@ program test_dpteqr_d
   double precision :: d_backward(n), e_backward(n-1), z_backward(ldz, n)
   double precision :: work_fd(4*n)
   integer :: info_fd, i
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   compz = 'I'  ! Compute eigenvectors from identity
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/3637, 213, 2713, 1215/)
   ! Generate positive definite tridiagonal matrix
   do i = 1, n
-    call random_number(d_orig(i)); d_orig(i) = d_orig(i) * 2.0d0 + 1.0d0  ! Positive diagonal
-    call random_number(dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, d_orig(i)); d_orig(i) = d_orig(i) * 2.0d0 + 1.0d0  ! Positive diagonal
+    call dlarnv(1, iseed, 1, dd_orig(i)); dd_orig(i) = dd_orig(i) * 2.0d0 - 1.0d0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i)); e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
-    call random_number(ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, e_orig(i)); e_orig(i) = e_orig(i) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, ed_orig(i)); ed_orig(i) = ed_orig(i) * 2.0d0 - 1.0d0
   end do
   
   write(*,*) '========================================'

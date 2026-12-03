@@ -1,17 +1,24 @@
 program test_dsteqr_b
   implicit none
   external :: dsteqr, dsteqr_b, dlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ne=n-1, ldz=n, lwork=max(1,2*n-2)
   character :: compz
-  integer :: info, i, j, seed_array(33)
+  integer :: info, i, j, iseed(4)
   double precision :: h, dotp
   double precision :: d(n), e(ne), z(ldz,n), w0(n), z0(ldz,n), wd(n), zd(ldz,n), dd(n), ed(ne)
   double precision :: ddir(n), edir(ne), d0(n), e0(ne), dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n), zp(ldz,n), zm(ldz,n)
   double precision :: work(lwork), workd(lwork), vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err
   compz='I'; h=1d-6
-  seed_array=42; call random_seed(put=seed_array)
-  do i=1,n; d(i)=dble(i); call random_number(ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0; call random_number(wd(i)); wd(i)=wd(i)*2d0-1d0; end do
-  do i=1,ne; call random_number(e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0; call random_number(edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0; end do
+  iseed = (/3120, 1869, 2243, 941/)
+  do i=1,n; d(i)=dble(i); call dlarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0; call dlarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2d0-1d0; end do
+  do i=1,ne; call dlarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0; call dlarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0; end do
   zd = 0.0d0
   d0=d; e0=e
   call dsteqr(compz,n,d,e,z,ldz,work,info); if(info/=0) then; write(*,*)'SKIP: LAPACK INFO=',info; stop 0; endif

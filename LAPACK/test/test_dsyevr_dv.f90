@@ -3,6 +3,13 @@
 program test_dsyevr_dv
   implicit none
   external :: dsyevr, dsyevr_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n, ndir = 2
   character :: jobz, range, uplo
@@ -36,7 +43,7 @@ program test_dsyevr_dv
   integer, allocatable :: iwork_fd(:)
   integer :: isuppz_fd(2*n), m_fd, info_fd
 
-  integer :: idir, i, j, seed_array(33)
+  integer :: idir, i, j, iseed(4)
 
   jobz = 'V'
   range = 'A'
@@ -70,8 +77,7 @@ program test_dsyevr_dv
       uplo = uplo_values(uplo_idx)
 
     ! Initialize test data with reproducible randomness
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/1699, 2328, 2351, 383/)
 
     a = 0.0d0
     ad = 0.0d0
@@ -84,14 +90,14 @@ program test_dsyevr_dv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1d0
         end do
       end do
       do idir = 1, ndir
         do j = 1, n
           do i = j, n
-            call random_number(ad(idir, i, j))
+            call dlarnv(1, iseed, 1, ad(idir, i, j))
             ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
           end do
         end do
@@ -99,14 +105,14 @@ program test_dsyevr_dv
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1d0
         end do
       end do
       do idir = 1, ndir
         do j = 1, n
           do i = 1, j
-            call random_number(ad(idir, i, j))
+            call dlarnv(1, iseed, 1, ad(idir, i, j))
             ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
           end do
         end do

@@ -4,10 +4,17 @@ program test_dsygvx_dv
   use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   external :: dsygvx, dsygvx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, ndir = 2
   integer, parameter :: il = 1, iu = n, lwork = 8*n
-  integer :: itype, info, m, idir, i, j, seed_array(33), iwork(5*n), ifail(n)
+  integer :: itype, info, m, idir, i, j, iseed(4), iwork(5*n), ifail(n)
   character :: jobz, range, uplo
   double precision :: a(lda, n), b(ldb, n), w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
   double precision :: ad(ndir, lda, n), bd(ndir, ldb, n)
@@ -27,12 +34,11 @@ program test_dsygvx_dv
   uplo = 'L'
   vl = 0.0d0
   vu = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/130, 2651, 3839, 2793/)
 
   do j = 1, n
     do i = j, n
-      call random_number(a(i, j))
+      call dlarnv(1, iseed, 1, a(i, j))
       a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1
       if (i == j) a(i, j) = 1.0d0 * i
       a(j, i) = a(i, j)
@@ -40,7 +46,7 @@ program test_dsygvx_dv
   end do
   do j = 1, n
     do i = j, n
-      call random_number(b(i, j))
+      call dlarnv(1, iseed, 1, b(i, j))
       b(i, j) = (b(i, j) * 2.0d0 - 1.0d0) * 0.01
       if (i == j) b(i, j) = 1.0d0 * i + 0.5
       b(j, i) = b(i, j)
@@ -49,14 +55,14 @@ program test_dsygvx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, n
-        call random_number(ad(idir, i, j))
+        call dlarnv(1, iseed, 1, ad(idir, i, j))
         ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
         ad(idir, j, i) = ad(idir, i, j)
       end do
     end do
     do j = 1, n
       do i = j, n
-        call random_number(bd(idir, i, j))
+        call dlarnv(1, iseed, 1, bd(idir, i, j))
         bd(idir, i, j) = bd(idir, i, j) * 2.0d0 - 1.0d0
         bd(idir, j, i) = bd(idir, i, j)
       end do

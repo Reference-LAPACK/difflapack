@@ -14,10 +14,17 @@ program test_chetrf_bv
   logical :: strict_ok
 
   external :: chetrf, CHETRF_B, CHETRF_BV
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, k, idir
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  real :: rr(1), ri(1)
   COMPLEX :: a(lda, n), a_orig(lda, n)
   ! Tapenade-style vector layout: leading dimension is direction
   COMPLEX :: adb_bv(ndir, lda, n), adb_ref(ndir, lda, n)
@@ -46,14 +53,13 @@ program test_chetrf_bv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1038, MOD(2111+(42 + strict_try - 1)*7, 4096), MOD(3098+(42 + strict_try - 1)*13, 4096), 2*MOD(977+(42 + strict_try - 1)*19, 2048)+1/)
 
       do j = 1, n
         do i = j + 1, n
-          call random_number(rr)
-          call random_number(ri)
-          a_orig(i, j) = cmplx((rr*2.0e0 - 1.0e0) * 0.25e0, (ri*2.0e0 - 1.0e0) * 0.25e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          call slarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1)*2.0e0 - 1.0e0) * 0.25e0, (ri(1)*2.0e0 - 1.0e0) * 0.25e0, 4)
           a_orig(j, i) = CONJG(a_orig(i, j))
         end do
         if (mod(j, 2) == 0) then
@@ -66,9 +72,9 @@ program test_chetrf_bv
       do idir = 1, ndir
         do j = 1, n
           do i = 1, j
-            call random_number(rr)
-            call random_number(ri)
-            fbar(idir, i, j) = cmplx(rr*2.0e0 - 1.0e0, ri*2.0e0 - 1.0e0, 4)
+            call slarnv(1, iseed, 1, rr)
+            call slarnv(1, iseed, 1, ri)
+            fbar(idir, i, j) = cmplx(rr(1)*2.0e0 - 1.0e0, ri(1)*2.0e0 - 1.0e0, 4)
           end do
         end do
         do j = 1, n
@@ -80,9 +86,9 @@ program test_chetrf_bv
 
       do j = 1, n
         do i = 1, n
-          call random_number(rr)
-          call random_number(ri)
-          a_dir(i, j) = cmplx(rr*2.0e0 - 1.0e0, ri*2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          call slarnv(1, iseed, 1, ri)
+          a_dir(i, j) = cmplx(rr(1)*2.0e0 - 1.0e0, ri(1)*2.0e0 - 1.0e0, 4)
         end do
       end do
       do j = 1, n

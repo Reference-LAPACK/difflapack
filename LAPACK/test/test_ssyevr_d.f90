@@ -5,6 +5,13 @@ program test_ssyevr_d
   implicit none
   
   external :: ssyevr, ssyevr_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4
   integer, parameter :: lda = n
@@ -35,7 +42,7 @@ program test_ssyevr_d
   integer :: info_fd, m_fd
   
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -59,12 +66,11 @@ program test_ssyevr_d
   allocate(work(lwork), workd(lwork), iwork(liwork))
   allocate(work_fd(lwork), iwork_fd(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/269, 1570, 1804, 2851/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(a_orig(i, j))
+      call slarnv(1, iseed, 1, a_orig(i, j))
       a_orig(i, j) = a_orig(i, j) * 2.0 - 1.0
     end do
   end do
@@ -77,7 +83,7 @@ program test_ssyevr_d
   
   do j = 1, n
     do i = 1, n
-      call random_number(ad_orig(i, j))
+      call slarnv(1, iseed, 1, ad_orig(i, j))
       ad_orig(i, j) = ad_orig(i, j) * 2.0 - 1.0
     end do
   end do

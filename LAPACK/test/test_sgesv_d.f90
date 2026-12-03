@@ -11,8 +11,8 @@ program test_sgesv_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
   real :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
   real :: a_orig(lda, n), b_orig(ldb, nrhs)
   real :: ad_orig(lda, n), bd_orig(ldb, nrhs)
@@ -20,6 +20,13 @@ program test_sgesv_d
   real :: b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   real :: x_plus(ldb, nrhs), x_minus(ldb, nrhs)
   real :: max_err, rel_err, central_diff
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing SGESV_D (forward implicit solve)'
@@ -27,35 +34,34 @@ program test_sgesv_d
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3439, MOD(1948+(42 + strict_try - 1)*7, 4096), MOD(1034+(42 + strict_try - 1)*13, 4096), 2*MOD(236+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.3e0
       end do
       a_orig(j, j) = a_orig(j, j) + real(n)
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ad_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        bd_orig(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        bd_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

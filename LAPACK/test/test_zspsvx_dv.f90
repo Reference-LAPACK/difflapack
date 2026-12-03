@@ -14,9 +14,9 @@ program test_zspsvx_dv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, kk, idir
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   logical :: strict_ok
-  double precision :: rr, ri, max_err, rel_err
+  double precision :: rr(1), ri(1), max_err, rel_err
   complex*16 :: ap(npack), afp(npack), ad(ndir, npack), b(ldb, nrhs), x(ldx, nrhs), bd(ndir, ldb, nrhs)
   complex*16 :: ap_orig(npack), ad_orig(ndir, npack), b_orig(ldb, nrhs), bd_orig(ndir, ldb, nrhs)
   double precision :: rwork(3 * n), ferr(nrhs), berr(nrhs), rcond
@@ -27,6 +27,13 @@ program test_zspsvx_dv
   complex*16 :: bd_chk(ldb, nrhs)
 
   external :: zspsvx, zspsvx_dv, zspsvx_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -36,8 +43,7 @@ program test_zspsvx_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2636, MOD(1817+(42 + strict_try - 1)*7, 4096), MOD(491+(42 + strict_try - 1)*13, 4096), 2*MOD(1939+(42 + strict_try - 1)*19, 2048)+1/)
       kk = 0
       do j = 1, n
         do i = j, n
@@ -49,8 +55,8 @@ program test_zspsvx_dv
               ap_orig(kk) = cmplx(2.5d0 * dble(n), 0.0d0, 8)
             end if
           else
-            call random_number(rr); call random_number(ri)
-            ap_orig(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            ap_orig(kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.25d0, (ri(1) * 2.0d0 - 1.0d0) * 0.25d0, 8)
           end if
         end do
       end do
@@ -59,26 +65,26 @@ program test_zspsvx_dv
         do j = 1, n
           do i = j, n
             kk = kk + 1
-            call random_number(rr); call random_number(ri)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
             if (i == j) then
-              ad_orig(idir, kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
+              ad_orig(idir, kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
             else
-              ad_orig(idir, kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+              ad_orig(idir, kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
             end if
           end do
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr); call random_number(ri)
-            bd_orig(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+            call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+            bd_orig(idir, i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
           end do
         end do
       end do

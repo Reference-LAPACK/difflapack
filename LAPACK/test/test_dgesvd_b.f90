@@ -9,14 +9,21 @@ program test_dgesvd_b
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: dgesvd, dgesvd_b, dgemm
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, icase, m, n, k, seed_array(33)
+  integer :: info, lwork, i, j, icase, m, n, k, iseed(4)
   double precision :: a(lda, nmax), adb(lda, nmax), ad(lda, nmax)
   double precision :: s(kmax), sbar(kmax), u(ldu, kmax), ubar(ldu, kmax), vt(ldvt, nmax), vtbar(ldvt, nmax)
   double precision :: a_p(lda, nmax), a_m(lda, nmax)
   double precision :: s_p(kmax), s_m(kmax), u_p(ldu, kmax), u_m(ldu, kmax), vt_p(ldvt, nmax), vt_m(ldvt, nmax)
   double precision, allocatable :: work(:)
-  double precision :: rval, j_p, j_m, j_fd, vjp, err, ref, s_only_err, dref(kmax, kmax), tmpmk(ldu, kmax)
+  double precision :: rval(1), j_p, j_m, j_fd, vjp, err, ref, s_only_err, dref(kmax, kmax), tmpmk(ldu, kmax)
 
   allocate (work(1))
 
@@ -30,20 +37,19 @@ program test_dgesvd_b
     end if
     k = min(m, n)
 
-    seed_array = 77 + icase
-    call random_seed(put=seed_array)
+    iseed = (/3381, MOD(3188+(77 + icase)*7, 4096), MOD(3287+(77 + icase)*13, 4096), 2*MOD(1459+(77 + icase)*19, 2048)+1/)
     a = 0.0d0
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        a(i, j) = (rval - 0.5d0) * 0.35d0
+        call dlarnv(1, iseed, 1, rval)
+        a(i, j) = (rval(1) - 0.5d0) * 0.35d0
       end do
     end do
     do j = 1, min(m, n)
       a(j, j) = a(j, j) + 0.5d0 * dble(j)
     end do
 
-    call random_number(sbar(1:k))
+    call dlarnv(1, iseed, k, sbar)
     sbar(1:k) = (sbar(1:k) - 0.5d0) * 0.1d0
     ubar = 0.0d0
     vtbar = 0.0d0
@@ -81,11 +87,15 @@ program test_dgesvd_b
       stop 1
     end if
 
-    call random_number(sbar(1:k))
+    call dlarnv(1, iseed, k, sbar)
     sbar(1:k) = (sbar(1:k) - 0.5d0) * 0.1d0
-    call random_number(ubar(:, 1:k))
+    do j = 1, k
+      call dlarnv(1, iseed, 8, ubar(1, j))
+    end do
     ubar(:, 1:k) = (ubar(:, 1:k) - 0.5d0) * 0.05d0
-    call random_number(vtbar(1:k, 1:n))
+    do j = 1, n
+      call dlarnv(1, iseed, k, vtbar(1, j))
+    end do
     vtbar(1:k, 1:n) = (vtbar(1:k, 1:n) - 0.5d0) * 0.05d0
 
     call dgesvd_b(jobu, jobvt, m, n, a, adb, lda, s, sbar, u, ubar, ldu, vt, vtbar, ldvt, work, lwork, info)
@@ -94,7 +104,9 @@ program test_dgesvd_b
       stop 1
     end if
 
-    call random_number(ad(:, :n))
+    do j = 1, n
+      call dlarnv(1, iseed, 8, ad(1, j))
+    end do
     ad(:, :n) = (ad(:, :n) - 0.5d0) * 0.08d0
     ad(:, n + 1:) = 0.0d0
     ad(m + 1:, :) = 0.0d0

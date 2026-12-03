@@ -4,11 +4,18 @@ program test_dsterf_bv
   implicit none
 
   external :: dsterf, dsterf_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 6, ne = n - 1
-  integer :: info, i, idir, it, n_checked, seed_array(33)
+  integer :: info, i, idir, it, n_checked, iseed(4)
   logical :: suite_ok
   double precision :: h
   double precision :: d(n), e(ne), dd(n), ed(ne), w(n), wd(n)
@@ -19,27 +26,26 @@ program test_dsterf_bv
   double precision :: dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n)
   double precision :: work(max(1, 2 * n - 2)), workd(max(1, 2 * n - 2))
   double precision :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err
-  double precision :: r1, Rw, fail_tol
+  double precision :: r1(1), Rw, fail_tol
 
   h = 1.0d-6
   fail_tol = 5.0d-2
   suite_ok = .true.
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/298, 4063, 1339, 3857/)
   do i = 1, n
     d(i) = dble(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call dlarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0d0 - 1.0d0) * 0.15d0
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(ddir_full(idir, i))
+      call dlarnv(1, iseed, 1, ddir_full(idir, i))
       ddir_full(idir, i) = (ddir_full(idir, i) * 2.0d0 - 1.0d0) * 0.12d0
     end do
     do i = 1, ne
-      call random_number(edir_full(idir, i))
+      call dlarnv(1, iseed, 1, edir_full(idir, i))
       edir_full(idir, i) = (edir_full(idir, i) * 2.0d0 - 1.0d0) * 0.1d0
     end do
   end do
@@ -57,7 +63,7 @@ program test_dsterf_bv
       suite_ok = .false.
     else
       do i = 1, n
-        call random_number(wd(i))
+        call dlarnv(1, iseed, 1, wd(i))
       end do
       max_rel_err = 0.0d0
       n_checked = 0
@@ -68,8 +74,8 @@ program test_dsterf_bv
           end do
         else
           do i = 1, n
-            call random_number(r1)
-            wd(i) = (r1 * 2.0d0 - 1.0d0) * 0.5d0
+            call dlarnv(1, iseed, 1, r1)
+            wd(i) = (r1(1) * 2.0d0 - 1.0d0) * 0.5d0
           end do
         end if
 

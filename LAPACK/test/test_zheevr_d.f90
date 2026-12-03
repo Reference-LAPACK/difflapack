@@ -32,9 +32,9 @@ program test_zheevr_d
   integer :: info_fd
   
   integer :: i, j, uplo_idx
-  integer :: seed_array(33)
+  integer :: iseed(4)
   character :: uplo_values(2)
-  double precision :: rval1, rval2
+  double precision :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -65,31 +65,30 @@ program test_zheevr_d
   
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/3867, MOD(470+(42 + uplo_idx)*7, 4096), MOD(1770+(42 + uplo_idx)*13, 4096), 2*MOD(115+(42 + uplo_idx)*19, 2048)+1/)
     
     a = (0.0d0, 0.0d0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            a(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            a(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
@@ -101,24 +100,24 @@ program test_zheevr_d
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, 0.0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, 0.0)
           else
-            ad(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+            ad(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
           end if
         end do
       end do
@@ -137,9 +136,9 @@ program test_zheevr_d
       stop 1
     end if
     
-    z = z_local
-    zd = zd_local
-    
+    z_local = z
+    zd_local = zd
+
     call check_derivatives()
     
   end do
@@ -156,6 +155,13 @@ contains
     complex*16 :: dot_prod
     integer :: i, j
     logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0
     max_error_z = 0.0
@@ -176,10 +182,9 @@ contains
         end do
       end do
     end if
-    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
-    z_forward = z_local
+    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_forward, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
     w_forward = w
-    
+
     ! Backward perturbation
     a = a_orig
     if (uplo == 'L') then
@@ -195,23 +200,22 @@ contains
         end do
       end do
     end if
-    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
-    z_backward = z_local
+    call zheevr(jobz, 'A', uplo, n, a, lda, vl, vu, il, iu, abstol, m, w, z_backward, ldz, isuppz, work, lwork, rwork, lrwork, iwork, liwork, info)
     w_backward = w
     
     ! Phase alignment
     do j = 1, n
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_forward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_forward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_forward(:,j) = z_forward(:,j) * conjg(dot_prod) / abs(dot_prod)
       end if
-      
+
       dot_prod = (0.0d0, 0.0d0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_backward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_backward(i,j)
       end do
       if (abs(dot_prod) > 1.0d-10) then
         z_backward(:,j) = z_backward(:,j) * conjg(dot_prod) / abs(dot_prod)

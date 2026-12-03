@@ -3,10 +3,17 @@
 program test_dstevx_dv
   implicit none
   external :: dstevx, dstevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, lwork = 5*n
   character :: jobz, range
-  integer :: info, m, idir, i, j, seed_array(33), il, iu
+  integer :: info, m, idir, i, j, iseed(4), il, iu
   integer :: iwork(5*n), ifail(n)
   double precision :: d(n), e(n-1), z(ldz, n), w(n)
   double precision :: dd(ndir, n), ed(ndir, n-1), zd(ndir, ldz, n), wd(ndir, n)
@@ -28,8 +35,7 @@ program test_dstevx_dv
   vl = 0.0d0
   vu = 0.0d0
   abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2075, 3099, 2368, 2907/)
 
   do i = 1, n
     d(i) = 1.0d0 * i
@@ -39,11 +45,11 @@ program test_dstevx_dv
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(dd(idir, i))
+      call dlarnv(1, iseed, 1, dd(idir, i))
       dd(idir, i) = dd(idir, i) * 2.0d0 - 1.0d0
     end do
     do i = 1, n-1
-      call random_number(ed(idir, i))
+      call dlarnv(1, iseed, 1, ed(idir, i))
       ed(idir, i) = ed(idir, i) * 2.0d0 - 1.0d0
     end do
   end do

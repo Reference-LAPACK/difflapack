@@ -1,15 +1,23 @@
 program test_zhbgv_dv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgv, zhbgv_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, kd = 1, ldab = kd + 1, ldbb = kd + 1, ldz = n, ndir = 2
   integer, parameter :: nwork = max(10*n, 3*n*n)
   double precision, parameter :: h = 1.0d-2, denom_tol = 1.0d-10, gap_tol = 5.0d-4
   double precision, parameter :: tol_primary = 2.0d-1, tol_fd = 5.0d-1, fd_floor = 1.0d-8
   character :: jobz, uplo
-  integer :: itype, info, info_pm, lwork, idir, i, j, row, k, seed_array(33)
+  integer :: itype, info, info_pm, lwork, idir, i, j, row, k, iseed(4)
   integer :: validated_primary, skipped_primary, failed_primary
   integer :: validated_fd, skipped_fd, failed_fd
-  double precision :: r1, r2, lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
+  double precision :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, gapl, gapr, mingap, fd_rel_err
   double precision :: max_err_primary, max_err_fd
   complex*16 :: ab(ldab, n), abd(ndir, ldab, n), bb(ldbb, n), bbd(ndir, ldbb, n)
   complex*16 :: ab0(ldab, n), abd0(ndir, ldab, n), bb0(ldbb, n), bbd0(ndir, ldbb, n)
@@ -24,17 +32,16 @@ program test_zhbgv_dv
   jobz = 'V'
   uplo = 'L'
   lwork = nwork
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1924, 639, 3462, 3767/)
   ab = (0.0d0, 0.0d0); bb = (0.0d0, 0.0d0)
   do j = 1, n
     do i = max(1, j-kd), j
       row = 1 + i - j
-      call random_number(r1); call random_number(r2)
-      ab(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.2d0, (2.0d0*r2-1.0d0)*0.2d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      ab(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
       if (i == j) ab(row,j) = dcmplx(dble(i), 0.0d0)
-      call random_number(r1); call random_number(r2)
-      bb(row,j) = dcmplx((2.0d0*r1-1.0d0)*0.08d0, (2.0d0*r2-1.0d0)*0.08d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      bb(row,j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
       if (i == j) bb(row,j) = bb(row,j) + dcmplx(2.0d0, 0.0d0)
     end do
   end do
@@ -42,15 +49,16 @@ program test_zhbgv_dv
     do j = 1, n
       do i = max(1, j-kd), j
         row = 1 + i - j
-        call random_number(r1); call random_number(r2)
-        abd(idir, row, j) = dcmplx((2.0d0*r1-1.0d0)*0.2d0, (2.0d0*r2-1.0d0)*0.2d0)
+        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+        abd(idir, row, j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.2d0, (2.0d0*r2(1)-1.0d0)*0.2d0)
         if (i == j) abd(idir, row, j) = dcmplx(dble(abd(idir, row, j)), 0.0d0)
-        call random_number(r1); call random_number(r2)
-        bbd(idir, row, j) = dcmplx((2.0d0*r1-1.0d0)*0.08d0, (2.0d0*r2-1.0d0)*0.08d0)
+        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+        bbd(idir, row, j) = dcmplx((2.0d0*r1(1)-1.0d0)*0.08d0, (2.0d0*r2(1)-1.0d0)*0.08d0)
         if (i == j) bbd(idir, row, j) = dcmplx(dble(bbd(idir, row, j)), 0.0d0)
       end do
     end do
   end do
+  call make_well_separated_banded_zp(ab, ldab, n, kd, uplo)
   ab0 = ab; abd0 = abd; bb0 = bb; bbd0 = bbd
   call zhbgv(jobz, uplo, n, kd, kd, ab0, ldab, bb0, ldbb, w_ref, z_ref, ldz, work, rwork, info)
   if (info /= 0) stop 1

@@ -8,14 +8,21 @@ program test_ctrtrs_dv
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idir, idiag
   character(len=1) :: uplo, trans, diag
   logical :: strict_ok
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  real :: rr(1), ri(1)
   complex :: a(lda, n), b(ldb, nrhs), ad(ndir, lda, n), bd(ndir, ldb, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
   complex :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   real :: max_err, rel_err
   complex :: central_diff
   external :: ctrtrs, ctrtrs_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   max_err = (0.0e0,0.0e0)
   write (*, '(1x,a)') '========================================'
@@ -37,26 +44,25 @@ program test_ctrtrs_dv
 
       strict_ok = .false.
       do strict_try = 1, strict_mat_max_try
-        seed_array = 42 + strict_try - 1 + iuplo * 17 + idiag * 29
-        call random_seed(put=seed_array)
+        iseed = (/1751, MOD(1204+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*7, 4096), MOD(721+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*13, 4096), 2*MOD(1846+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*19, 2048)+1/)
         if (uplo == 'L' .or. uplo == 'l') then
           do j = 1, n
             do i = 1, j - 1
               a_orig(i, j) = (0.0e0,0.0e0)
             end do
             do i = j, n
-              call random_number(rr)
-              call random_number(ri)
-              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0)
+              call slarnv(1, iseed, 1, rr)
+              call slarnv(1, iseed, 1, ri)
+              a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0)
             end do
             a_orig(j, j) = a_orig(j, j) + real(n)
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rr)
-              call random_number(ri)
-              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0)
+              call slarnv(1, iseed, 1, rr)
+              call slarnv(1, iseed, 1, ri)
+              a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0)
             end do
             do i = j + 1, n
               a_orig(i, j) = (0.0e0,0.0e0)
@@ -67,9 +73,9 @@ program test_ctrtrs_dv
 
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr)
-            call random_number(ri)
-            b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
+            call slarnv(1, iseed, 1, rr)
+            call slarnv(1, iseed, 1, ri)
+            b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0)
           end do
         end do
 
@@ -80,17 +86,17 @@ program test_ctrtrs_dv
                 ad_orig(idir, i, j) = (0.0e0,0.0e0)
               end do
               do i = j, n
-                call random_number(rr)
-                call random_number(ri)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
+                call slarnv(1, iseed, 1, rr)
+                call slarnv(1, iseed, 1, ri)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0)
               end do
             end do
           else
             do j = 1, n
               do i = 1, j
-                call random_number(rr)
-                call random_number(ri)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
+                call slarnv(1, iseed, 1, rr)
+                call slarnv(1, iseed, 1, ri)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0)
               end do
               do i = j + 1, n
                 ad_orig(idir, i, j) = (0.0e0,0.0e0)
@@ -99,9 +105,9 @@ program test_ctrtrs_dv
           end if
           do j = 1, nrhs
             do i = 1, n
-              call random_number(rr)
-              call random_number(ri)
-              bd_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0)
+              call slarnv(1, iseed, 1, rr)
+              call slarnv(1, iseed, 1, ri)
+              bd_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0)
             end do
           end do
         end do

@@ -1,5 +1,6 @@
 ! Test program for SSBGVD using SSBGVD_D
 program test_ssbgvd_d
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   
   integer, parameter :: n = 4
@@ -21,8 +22,8 @@ program test_ssbgvd_d
   REAL, allocatable :: z_fwd(:,:), z_bwd(:,:), z_ref(:,:), z_aligned(:,:)
   REAL :: w_base(n), w_ref(n)
   
-  integer :: i, j, seed_array(33), n_checked
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4), n_checked
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda, rayleigh_dot, gap, gap_tol
   REAL, external :: real_gen_rayleigh_dot
   logical :: pass
@@ -36,8 +37,7 @@ program test_ssbgvd_d
   write(*,*) 'Testing SSBGVD with SSBGVD_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3434, 3262, 2772, 617/)
   
   ! Generate simple, well-conditioned banded matrices
   ab_orig = 0.0e0
@@ -48,11 +48,11 @@ program test_ssbgvd_d
   bb_orig = 0.0e0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval*2-1)*0.1e0
+      call slarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval(1)*2-1)*0.1e0
       if (i == j) then
-        call random_number(rval)
-        bb_orig(1+i-j, j) = 4.0e0 + 0.2e0*real(i) + 0.1e0*rval
+        call slarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = 4.0e0 + 0.2e0*real(i) + 0.1e0*rval(1)
       else
         bb_orig(1+i-j, j) = 0.0e0
       end if
@@ -63,16 +63,17 @@ program test_ssbgvd_d
   bbd_orig = 0.0e0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      abd_orig(1+i-j, j) = (rval*2-1) * 0.001e0
+      call slarnv(1, iseed, 1, rval)
+      abd_orig(1+i-j, j) = (rval(1)*2-1) * 0.001e0
       if (i == j) then
-        call random_number(rval)
-        bbd_orig(1+i-j, j) = (rval*2-1) * 0.01e0
+        call slarnv(1, iseed, 1, rval)
+        bbd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01e0
       else
         bbd_orig(1+i-j, j) = 0.0e0
       end if
     end do
   end do
+    call make_well_separated_banded_sp(ab_orig, ldab, n, kd, 'L')
 ab = ab_orig
   bb = bb_orig
   abd = abd_orig
@@ -94,7 +95,7 @@ ab = ab_orig
     w_base(i) = w(i)
   end do
   
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   max_error = 0.0
   pass = .true.
   n_checked = 0
@@ -251,6 +252,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

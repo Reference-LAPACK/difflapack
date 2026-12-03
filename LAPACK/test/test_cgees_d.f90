@@ -18,9 +18,9 @@ program test_cgees_d
   COMPLEX :: central_w
   COMPLEX :: vs_dummy(ldvs, n)
   
-  integer :: i, j, k, seed_array(33)
+  integer :: i, j, k, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  REAL :: rval1, rval2, max_error, relative_error, h_val, eps_val, cluster_tol, sep_i, scale_i
+  REAL :: rval1(1), rval2(1), max_error, relative_error, h_val, eps_val, cluster_tol, sep_i, scale_i
   logical :: pass
   
   logical, external :: sel_dummy
@@ -32,17 +32,16 @@ program test_cgees_d
   write(*,*) 'Testing CGEES with CGEES_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3003, 931, 3847, 2751/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      call random_number(rval2)
-      a_orig(i,j) = cmplx(rval1*2-1, rval2*2-1)
-      call random_number(rval1)
-      call random_number(rval2)
-      ad_orig(i,j) = cmplx(rval1*2-1, rval2*2-1)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      a_orig(i,j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
+      call slarnv(1, iseed, 1, rval1)
+      call slarnv(1, iseed, 1, rval2)
+      ad_orig(i,j) = cmplx(rval1(1)*2-1, rval2(1)*2-1)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
@@ -149,6 +148,13 @@ contains
     real, intent(in) :: current_cost
     integer :: j
     real :: new_cost
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     if (current_cost >= best_cost) return
 

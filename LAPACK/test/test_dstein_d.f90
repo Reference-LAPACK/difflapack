@@ -20,10 +20,17 @@ program test_dstein_d
   
   integer :: info, m, nsplit, lwork, liwork
   integer :: iblock(n), isplit(n)
-  integer :: i, j, seed_array(33)
+  integer :: i, j, iseed(4)
   DOUBLE PRECISION :: z_fd, z_ad
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   h_val = 1.0d-8
   ! DSTEBZ: WORK(4*N), IWORK(3*N); DSTEIN: WORK(5*N), IWORK(N) — allocate maxima.
@@ -36,20 +43,19 @@ program test_dstein_d
   write(*,*) 'Testing DSTEIN with DSTEIN_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/714, 3673, 2596, 2089/)
   
   ! Structured symmetric tridiagonal (same family as test_sstein.f90): separated diagonal,
   ! mild off-diagonal; small random tangent directions dd, ed.
   do i = 1, n
     d_orig(i) = 2.0d0 + 0.5d0 * dble(i - 1)
-    call random_number(rval)
-    dd_orig(i) = 0.02d0 * (rval * 2.0d0 - 1.0d0)
+    call dlarnv(1, iseed, 1, rval)
+    dd_orig(i) = 0.02d0 * (rval(1) * 2.0d0 - 1.0d0)
   end do
   do i = 1, n-1
     e_orig(i) = 0.1d0
-    call random_number(rval)
-    ed_orig(i) = 0.02d0 * (rval * 2.0d0 - 1.0d0)
+    call dlarnv(1, iseed, 1, rval)
+    ed_orig(i) = 0.02d0 * (rval(1) * 2.0d0 - 1.0d0)
   end do
   
   ! First compute eigenvalues using DSTEBZ
@@ -63,8 +69,8 @@ program test_dstein_d
   
   ! Placeholder wd (not used in DSTEIN_D for dZ); API parity with driver.
   do i = 1, n
-    call random_number(rval)
-    wd_orig(i) = 0.02d0 * (rval * 2.0d0 - 1.0d0)
+    call dlarnv(1, iseed, 1, rval)
+    wd_orig(i) = 0.02d0 * (rval(1) * 2.0d0 - 1.0d0)
   end do
   
   ! Call derivative routine

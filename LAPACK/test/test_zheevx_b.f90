@@ -4,6 +4,13 @@ program test_zheevx_b
   implicit none
 
   external :: zheevx, zheevx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n
   integer, parameter :: lrwork = 7 * n
@@ -43,8 +50,8 @@ program test_zheevx_b
   double precision :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval1, rval2
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   jobz_values(1) = 'N'
   jobz_values(2) = 'V'
@@ -103,8 +110,7 @@ program test_zheevx_b
     write(*,*) 'Matrix size: ', n
     write(*,*) ''
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/1660, 2054, 3071, 2477/)
 
     a = (0.0d0, 0.0d0)
     do i = 1, n
@@ -114,17 +120,17 @@ program test_zheevx_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.1d0, (rval2 * 2.0d0 - 1.0d0) * 0.1d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          a(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.1d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.1d0)
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.1d0, (rval2 * 2.0d0 - 1.0d0) * 0.1d0)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
+          a(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.1d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.1d0)
         end do
       end do
     end if
@@ -160,14 +166,14 @@ program test_zheevx_b
     write(*,*) ''
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
       wd(i) = wd(i) * 2.0d0 - 1.0d0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = dcmplx(rval1 * 2.0d0 - 1.0d0, rval2 * 2.0d0 - 1.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        call dlarnv(1, iseed, 1, rval2)
+        zd(i, j) = dcmplx(rval1(1) * 2.0d0 - 1.0d0, rval2(1) * 2.0d0 - 1.0d0)
       end do
     end do
 
@@ -175,22 +181,22 @@ program test_zheevx_b
     do j = 1, n
       if (uplo == 'L') then
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, 0.0d0)
+            a_dir(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.2d0, 0.0d0)
           else
-            a_dir(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, (rval2 * 2.0d0 - 1.0d0) * 0.2d0)
+            a_dir(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.2d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.2d0)
           end if
         end do
       else
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call dlarnv(1, iseed, 1, rval1)
+          call dlarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, 0.0d0)
+            a_dir(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.2d0, 0.0d0)
           else
-            a_dir(i, j) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.2d0, (rval2 * 2.0d0 - 1.0d0) * 0.2d0)
+            a_dir(i, j) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.2d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.2d0)
           end if
         end do
       end if

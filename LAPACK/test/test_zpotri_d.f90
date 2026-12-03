@@ -12,8 +12,8 @@ program test_zpotri_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), ad(lda, n)
   complex*16 :: a_orig(lda, n), ad_orig(lda, n)
   complex*16 :: a_plus(lda, n), a_minus(lda, n)
@@ -22,6 +22,13 @@ program test_zpotri_d
   complex*16 :: central_diff
 
   external :: zpotrf, zpotri, zpotri_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing ZPOTRI_D (forward inverse tangent)'
@@ -29,18 +36,17 @@ program test_zpotri_d
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3499, MOD(1289+(42 + strict_try - 1)*7, 4096), MOD(3185+(42 + strict_try - 1)*13, 4096), 2*MOD(884+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          a_orig(i, j) = cmplx(real(n) + rr(1), 0.0e0, 8)
         else
-          call random_number(rr)
-          call random_number(ri)
-          a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
         end if
       end do
     end do
@@ -53,12 +59,12 @@ program test_zpotri_d
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rr)
-          ad_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, 0.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          ad_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, 0.0e0, 8)
         else
-          call random_number(rr)
-          call random_number(ri)
-          ad_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          ad_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
         end if
       end do
     end do

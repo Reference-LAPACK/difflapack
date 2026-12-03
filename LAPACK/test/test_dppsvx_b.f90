@@ -14,9 +14,9 @@ program test_dppsvx_b
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, kk
-  integer :: iwork(n), seed_array(33)
+  integer :: iwork(n), iseed(4)
   logical :: strict_ok
-  double precision :: rval, vjp_ad, vjp_fd, j_p, j_m, rel_err
+  double precision :: rval(1), vjp_ad, vjp_fd, j_p, j_m, rel_err
   double precision :: ap(npack), afp(npack), b(ldb, nrhs), x(ldx, nrhs)
   double precision :: adb(npack), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   double precision :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -27,6 +27,13 @@ program test_dppsvx_b
   character(len=1) :: equed
 
   external :: dppsvx, dppsvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -36,8 +43,7 @@ program test_dppsvx_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2672, MOD(1292+(42 + strict_try - 1)*7, 4096), MOD(2477+(42 + strict_try - 1)*13, 4096), 2*MOD(498+(42 + strict_try - 1)*19, 2048)+1/)
       kk = 0
       do j = 1, n
         do i = j, n
@@ -45,8 +51,8 @@ program test_dppsvx_b
           if (i == j) then
             ap_orig(kk) = 5.0d0 * dble(n)
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval * 2.0d0 - 1.0d0) * 0.25d0
+            call dlarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1) * 2.0d0 - 1.0d0) * 0.25d0
           end if
         end do
       end do
@@ -54,8 +60,8 @@ program test_dppsvx_b
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rval)
-          ap_dir(kk) = (rval * 2.0d0 - 1.0d0) * 0.08d0
+          call dlarnv(1, iseed, 1, rval)
+          ap_dir(kk) = (rval(1) * 2.0d0 - 1.0d0) * 0.08d0
         end do
       end do
       ! Convert ap_dir from L to U format if needed
@@ -70,20 +76,20 @@ program test_dppsvx_b
       end if
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          x_bar(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
     ! Convert packed storage from L to U format if needed

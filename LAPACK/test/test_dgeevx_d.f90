@@ -18,9 +18,16 @@ program test_dgeevx_d
   DOUBLE PRECISION :: wr_backward(n), wi_backward(n)
   DOUBLE PRECISION :: vl_dummy(ldvl, n), vr_dummy(ldvr, n)
   
-  integer :: i, j, seed_array(33)
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   lwork = 4*n
   allocate(work(lwork), workd(lwork))
@@ -29,15 +36,14 @@ program test_dgeevx_d
   write(*,*) 'Testing DGEEVX with DGEEVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/174, 1234, 1780, 2943/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      a_orig(i,j) = rval*2-1
-      call random_number(rval)
-      ad_orig(i,j) = rval*2-1
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i,j) = rval(1)*2-1
+      call dlarnv(1, iseed, 1, rval)
+      ad_orig(i,j) = rval(1)*2-1
     end do
   end do
   call make_well_separated_general_dp(a_orig, lda, n)

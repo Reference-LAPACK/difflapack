@@ -18,9 +18,16 @@ program test_sgeevx_d
   REAL :: wr_backward(n), wi_backward(n)
   REAL :: vl_dummy(ldvl, n), vr_dummy(ldvr, n)
   
-  integer :: i, j, seed_array(33)
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  REAL :: rval(1), max_error, relative_error, h_val
   logical :: pass
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   lwork = 4*n
   allocate(work(lwork), workd(lwork))
@@ -29,15 +36,14 @@ program test_sgeevx_d
   write(*,*) 'Testing SGEEVX with SGEEVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2003, 613, 1567, 1029/)
   
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      a_orig(i,j) = rval*2-1
-      call random_number(rval)
-      ad_orig(i,j) = rval*2-1
+      call slarnv(1, iseed, 1, rval)
+      a_orig(i,j) = rval(1)*2-1
+      call slarnv(1, iseed, 1, rval)
+      ad_orig(i,j) = rval(1)*2-1
     end do
   end do
   call make_well_separated_general_sp(a_orig, lda, n)

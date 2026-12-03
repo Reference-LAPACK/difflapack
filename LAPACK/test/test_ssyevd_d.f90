@@ -3,6 +3,13 @@
 program test_ssyevd_d
   implicit none
   external :: ssyevd, ssyevd_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, lda = n
   character :: jobz, uplo
@@ -19,7 +26,7 @@ program test_ssyevd_d
   real, allocatable :: work_fd(:)
   integer, allocatable :: iwork_fd(:)
   integer :: info_fd, i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   uplo_values(1) = 'L'; uplo_values(2) = 'U'
   jobz = 'V'
@@ -33,10 +40,10 @@ program test_ssyevd_d
   allocate(work(lwork), workd(lwork), iwork(liwork))
   allocate(work_fd(lwork), iwork_fd(liwork))
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/3852, 3068, 3846, 439/)
   do j = 1, n; do i = 1, n
-    call random_number(a_orig(i,j)); a_orig(i,j) = a_orig(i,j) * 2.0 - 1.0
-    call random_number(ad_orig(i,j)); ad_orig(i,j) = ad_orig(i,j) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, a_orig(i,j)); a_orig(i,j) = a_orig(i,j) * 2.0 - 1.0
+    call slarnv(1, iseed, 1, ad_orig(i,j)); ad_orig(i,j) = ad_orig(i,j) * 2.0 - 1.0
   end do; end do
   do j = 1, n; do i = j+1, n
     a_orig(j,i) = a_orig(i,j); ad_orig(j,i) = ad_orig(i,j)

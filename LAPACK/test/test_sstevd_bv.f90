@@ -4,6 +4,13 @@ program test_sstevd_bv
   implicit none
 
   external :: sstevd, sstevd_b, slacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
@@ -34,10 +41,10 @@ program test_sstevd_bv
   real, parameter :: h = 1.0e-3
   real :: vjp_ad, vjp_fd, dw, dz, dot_product_val
   real :: abs_error, abs_reference, rel_err, max_rel_err
-  real :: r1, fail_tol
+  real :: r1(1), fail_tol
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   fail_tol = 5.0e-2
@@ -53,14 +60,13 @@ program test_sstevd_bv
   allocate (work(lwork_opt), workd(lwork_opt), iwork(liwork_opt))
 
   write (*, *) 'SSTEVD reverse_vector, ndir=', ndir
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/35, 986, 124, 507/)
 
   do i = 1, n
     d(i) = real(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call slarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
   end do
 
@@ -84,21 +90,21 @@ program test_sstevd_bv
 
       do idir = 1, ndir
         do i = 1, n
-          call random_number(d_dir_full(idir, i))
+          call slarnv(1, iseed, 1, d_dir_full(idir, i))
           d_dir_full(idir, i) = (d_dir_full(idir, i) * 2.0e0 - 1.0e0) * 0.12e0
         end do
         do i = 1, ne
-          call random_number(e_dir_full(idir, i))
+          call slarnv(1, iseed, 1, e_dir_full(idir, i))
           e_dir_full(idir, i) = (e_dir_full(idir, i) * 2.0e0 - 1.0e0) * 0.1e0
         end do
       end do
 
       do i = 1, n
-        call random_number(wd(i))
+        call slarnv(1, iseed, 1, wd(i))
       end do
       do j = 1, n
         do i = 1, n
-          call random_number(zd(i, j))
+          call slarnv(1, iseed, 1, zd(i, j))
         end do
       end do
 
@@ -116,13 +122,13 @@ program test_sstevd_bv
           end do
         else
           do i = 1, n
-            call random_number(r1)
-            wd(i) = (r1 * 2.0e0 - 1.0e0)
+            call slarnv(1, iseed, 1, r1)
+            wd(i) = (r1(1) * 2.0e0 - 1.0e0)
           end do
           do j = 1, n
             do i = 1, n
-              call random_number(r1)
-              zd(i, j) = (r1 * 2.0e0 - 1.0e0)
+              call slarnv(1, iseed, 1, r1)
+              zd(i, j) = (r1(1) * 2.0e0 - 1.0e0)
             end do
           end do
         end if

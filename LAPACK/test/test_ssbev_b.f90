@@ -3,6 +3,13 @@ program test_ssbev_b
   implicit none
 
   external :: ssbev, ssbev_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n
   character :: jobz, uplo
@@ -25,19 +32,18 @@ program test_ssbev_b
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2608, 1118, 3154, 1757/)
 
   ab_orig = 0.0e0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_orig(i, j))
+      call slarnv(1, iseed, 1, ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0e0 - 1.0e0
     end do
     call make_well_separated_banded_sp(ab_orig, ldab, n, kd, uplo)
@@ -54,7 +60,7 @@ program test_ssbev_b
   ab_dir = 0.0e0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_dir(i, j))
+      call slarnv(1, iseed, 1, ab_dir(i, j))
       ab_dir(i, j) = (ab_dir(i, j) * 2.0e0 - 1.0e0) * 0.2e0
     end do
   end do
@@ -68,12 +74,12 @@ program test_ssbev_b
   end do
 
   do i = 1, n
-    call random_number(wd(i))
+    call slarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0e0 - 1.0e0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call slarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
     end do
   end do

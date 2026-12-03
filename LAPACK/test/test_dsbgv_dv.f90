@@ -1,8 +1,16 @@
 ! Test program for DSBGV vector forward mode (DSBGV_DV)
 ! Validates eigenvalue derivatives against central finite differences.
 program test_dsbgv_dv
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbgv, dsbgv_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ndir = 2
   integer :: info, lwork, itype
@@ -13,46 +21,44 @@ program test_dsbgv_dv
   double precision :: ab_fwd(ldab, n), bb_fwd(ldbb, n), ab_bwd(ldab, n), bb_bwd(ldbb, n)
   double precision :: w_fwd(n), w_bwd(n)
   double precision :: z_fwd(n, n), z_bwd(n, n)
-  integer :: idir, i, j, seed_array(33)
-  double precision :: rval, h_val, central, rel_err
-  double precision :: max_rel_err
+  integer :: idir, i, j, iseed(4)
+  double precision :: rval(1), h_val, central, rel_err
   logical :: pass
 
   lwork = 8*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/642, 945, 1276, 2629/)
   itype = 1
 
   ab_orig = 0.0d0
   bb_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval*2-1)*0.1d0
+      call dlarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval(1)*2-1)*0.1d0
       if (i == j) then
-        call random_number(rval)
-        bb_orig(1+i-j, j) = 3.0d0 + (rval*2-1)*0.1d0
+        call dlarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = 3.0d0 + (rval(1)*2-1)*0.1d0
       else
-        call random_number(rval)
-        bb_orig(1+i-j, j) = (rval*2-1)*0.05d0
+        call dlarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = (rval(1)*2-1)*0.05d0
       end if
     end do
   end do
   abd = 0.0d0
   bbd = 0.0d0
-  max_rel_err = 0.0d0
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
-        call random_number(rval)
-        abd(idir, 1+i-j, j) = (rval*2-1)*0.001
-        call random_number(rval)
-        bbd(idir, 1+i-j, j) = (rval*2-1)*0.001
+        call dlarnv(1, iseed, 1, rval)
+        abd(idir, 1+i-j, j) = (rval(1)*2-1)*0.001
+        call dlarnv(1, iseed, 1, rval)
+        bbd(idir, 1+i-j, j) = (rval(1)*2-1)*0.001
       end do
     end do
   end do
 
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   write(*,'(1x,a)') '========================================'
@@ -114,7 +120,6 @@ program test_dsbgv_dv
   end if
   write(*,'(1x,a)') 'All tests completed successfully!'
   write(*,'(1x,a)') '========================================'
-  write (*, '(1x,a,es22.14)') 'Max rel err: ', max_rel_err
   deallocate(work, workd)
 
 contains

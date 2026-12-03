@@ -11,24 +11,30 @@ program test_zgesdd_dv
   character, parameter :: jobz = 'S'
 
   external :: zgesdd, zgesdd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, i, j, idir, ii, seed_array(33)
+  integer :: info, info_fd, lwork, i, j, idir, ii, iseed(4)
   integer :: iwork(liwork)
   double precision :: rwork(lrwork)
   complex*16 :: a(lda, n), ad(ndir, lda, n), a_fd(lda, n)
   double precision :: s(lds), sd(ndir, lds), s_p(k), s_m(k)
   complex*16 :: u(ldu, k), du(ndir, ldu, k), vt(ldvt, n), dvt(ndir, ldvt, n)
   complex*16, allocatable :: work(:)
-  double precision :: rval, rval2, abs_err, abs_ref, rel_err, max_rel
+  double precision :: rval(1), rval2(1), abs_err, abs_ref, rel_err, max_rel
 
-  seed_array = 311
-  call random_seed(put=seed_array)
+  iseed = (/591, 1185, 3351, 3049/)
   a = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      call random_number(rval2)
-      a(i, j) = dcmplx((rval - 0.5d0) * 0.4d0, (rval2 - 0.5d0) * 0.4d0)
+      call dlarnv(1, iseed, 1, rval)
+      call dlarnv(1, iseed, 1, rval2)
+      a(i, j) = dcmplx((rval(1) - 0.5d0) * 0.4d0, (rval2(1) - 0.5d0) * 0.4d0)
     end do
     a(j, j) = a(j, j) + dcmplx(dble(j), 0.05d0 * dble(j))
   end do
@@ -36,9 +42,9 @@ program test_zgesdd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        ad(idir, i, j) = dcmplx((rval - 0.5d0) * 0.2d0, (rval2 - 0.5d0) * 0.2d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        ad(idir, i, j) = dcmplx((rval(1) - 0.5d0) * 0.2d0, (rval2(1) - 0.5d0) * 0.2d0)
       end do
     end do
   end do

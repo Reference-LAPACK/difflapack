@@ -13,9 +13,9 @@ program test_sgtsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rval, err_ddl, err_dd, err_ddu, err_b, max_ab, max_fd, vjp_ad, vjp_fd, j_p, j_m
+  real :: rval(1), err_ddl, err_dd, err_ddu, err_b, max_ab, max_fd, vjp_ad, vjp_fd, j_p, j_m
   real :: dl(nm1), d(n), du(nm1), dlf(nm1), df(n), duf(nm1), du2(nm2), b(ldb, nrhs), x(ldx, nrhs)
   real :: ddl_bv(ndir, nm1), dd_bv(ndir, n), ddu_bv(ndir, nm1)
   real :: ddl_r(nm1), dd_r(n), ddu_r(nm1), bdb(ndir, ldb, nrhs), b_wrk(ldb, nrhs)
@@ -26,33 +26,39 @@ program test_sgtsvx_bv
   real :: work(3 * n), ferr(nrhs), berr(nrhs), rcond, x_fd(ldx, nrhs)
 
   external :: sgtsvx, sgtsvx_b, sgtsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/649, MOD(1765+(42 + strict_try - 1)*7, 4096), MOD(441+(42 + strict_try - 1)*13, 4096), 2*MOD(1778+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 3.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      dl_o(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
-      call random_number(rval)
-      du_o(i) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      dl_o(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
+      call slarnv(1, iseed, 1, rval)
+      du_o(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
       d_o(i) = d_o(i) + abs(dl_o(i)) + abs(du_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(dl_o(i)) + abs(du_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_o(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_o(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
@@ -107,19 +113,19 @@ program test_sgtsvx_bv
   max_fd = 0.0e0
   do idir = 1, ndir
     do i = 1, nm1
-      call random_number(rval)
-      dl_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
-      call random_number(rval)
-      du_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      dl_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      du_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do i = 1, n
-      call random_number(rval)
-      d_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      d_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_d(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_d(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

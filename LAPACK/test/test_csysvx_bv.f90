@@ -13,9 +13,9 @@ program test_csysvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rr, ri, err_a, err_b, max_err_ab, max_err_fd
+  real :: rr(1), ri(1), err_a, err_b, max_err_ab, max_err_fd
   real :: vjp_ad, vjp_fd, j_p, j_m, abs_error, abs_reference, relative_error
   real :: rwork(3 * n), ferr(nrhs), berr(nrhs), rcond
   complex :: work(lwork)
@@ -27,6 +27,13 @@ program test_csysvx_bv
   complex :: af_w(ldaf, n), x_fd(ldx, nrhs)
 
   external :: csysvx, csysvx_b, csysvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -44,8 +51,7 @@ program test_csysvx_bv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2388, MOD(3434+(42 + strict_try - 1)*7, 4096), MOD(1862+(42 + strict_try - 1)*13, 4096), 2*MOD(796+(42 + strict_try - 1)*19, 2048)+1/)
       do j = 1, n
         do i = j, n
           if (i == j) then
@@ -55,8 +61,8 @@ program test_csysvx_bv
               a_orig(i, j) = cmplx(2.5e0 * real(n), 0.0e0, 4)
             end if
           else
-            call random_number(rr); call random_number(ri)
-            a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
           end if
         end do
       end do
@@ -67,15 +73,15 @@ program test_csysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr); call random_number(ri)
-            x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            x_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
           end do
         end do
       end do
@@ -120,11 +126,11 @@ program test_csysvx_bv
       do j = 1, n
         do i = j, n
           if (i == j) then
-            call random_number(rr)
-            a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
+            call slarnv(1, iseed, 1, rr)
+            a_dir(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
           else
-            call random_number(rr); call random_number(ri)
-            a_dir(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            a_dir(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
           end if
         end do
       end do
@@ -135,8 +141,8 @@ program test_csysvx_bv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
 

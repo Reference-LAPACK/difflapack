@@ -4,6 +4,13 @@ program test_ssytri_b
   implicit none
 
   external :: ssytrf, ssytri, ssytri_b, ssytrf_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, lda = n
   integer, parameter :: lwork = max(1, 128*n)
@@ -16,8 +23,8 @@ program test_ssytri_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, k
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  real :: rval(1)
   real :: a(lda, n), a_orig(lda, n), a_fac(lda, n), a_tmp(lda, n)
   real :: adb(lda, n), ybar(lda, n)
   real :: a_dir(lda, n)
@@ -43,13 +50,12 @@ program test_ssytri_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/157, MOD(2111+(42 + strict_try - 1)*7, 4096), MOD(3834+(42 + strict_try - 1)*13, 4096), 2*MOD(1034+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j + 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval*2.0e0 - 1.0e0) * 0.25e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1)*2.0e0 - 1.0e0) * 0.25e0
         a_orig(j, i) = a_orig(i, j)
       end do
       if (mod(j, 2) == 0) then
@@ -61,8 +67,8 @@ program test_ssytri_b
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        ybar(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        ybar(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, n
@@ -72,8 +78,8 @@ program test_ssytri_b
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_dir(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, n

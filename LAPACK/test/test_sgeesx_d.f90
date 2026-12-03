@@ -18,9 +18,9 @@ program test_sgeesx_d
   REAL :: wr_backward(n), wi_backward(n)
   REAL :: vs_dummy(ldvs, n)
 
-  integer :: i, j, k, seed_array(33)
+  integer :: i, j, k, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  REAL :: rval1, max_error, relative_error, h_val, eps_val
+  REAL :: rval1(1), max_error, relative_error, h_val, eps_val
   REAL :: cluster_tol, sep_i, scale_i, fd_wrd, fd_wid
   logical :: pass
 
@@ -34,8 +34,7 @@ program test_sgeesx_d
   write(*,*) 'Testing SGEESX with SGEESX_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/487, 2446, 2477, 3153/)
 
   a_orig = 0.0e0
   do i = 1, n
@@ -43,20 +42,20 @@ program test_sgeesx_d
   end do
   do j = 1, n
     do i = 1, j-1
-      call random_number(rval1)
-      a_orig(i, j) = 0.3e0 * (rval1 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      a_orig(i, j) = 0.3e0 * (rval1(1) * 2.0e0 - 1.0e0)
     end do
   end do
   do j = 1, n
     do i = j+1, n
-      call random_number(rval1)
-      a_orig(i, j) = 0.1e0 * (rval1 * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval1)
+      a_orig(i, j) = 0.1e0 * (rval1(1) * 2.0e0 - 1.0e0)
     end do
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      ad_orig(i, j) = rval1 * 2.0e0 - 1.0e0
+      call slarnv(1, iseed, 1, rval1)
+      ad_orig(i, j) = rval1(1) * 2.0e0 - 1.0e0
     end do
   end do
 
@@ -180,6 +179,13 @@ contains
     REAL, intent(in) :: current_cost
     integer :: j
     REAL :: new_cost
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
     if (current_cost >= best_cost) return
     if (level > n_in) then
       best_cost = current_cost

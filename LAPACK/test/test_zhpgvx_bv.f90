@@ -4,6 +4,13 @@ program test_zhpgvx_bv
   implicit none
 
   external :: zhpgvx, zhpgvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -46,8 +53,8 @@ program test_zhpgvx_bv
   double precision, parameter :: fail_tol = 1.0d-3
 
   integer :: i, j, k
-  integer :: seed_array(33)
-  double precision :: rval1, rval2, min_diag
+  integer :: iseed(4)
+  double precision :: rval1(1), rval2(1), min_diag
   complex*16 :: b_den(n, n)
 
   jobz = 'V'
@@ -71,21 +78,20 @@ program test_zhpgvx_bv
     write (*, *) 'ndir=', ndir
     write (*, *) '========================================'
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/999, MOD(1978+(42 + uplo_idx)*7, 4096), MOD(1630+(42 + uplo_idx)*13, 4096), 2*MOD(1749+(42 + uplo_idx)*19, 2048)+1/)
 
     k = 1
     if (uplo == 'U') then
       do j = 1, n
         do i = 1, j
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
-            call random_number(rval1)
-            bp_orig(k) = dcmplx(4.0d0 + 0.2d0 * dble(i) + 0.1d0 * rval1, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            bp_orig(k) = dcmplx(4.0d0 + 0.2d0 * dble(i) + 0.1d0 * rval1(1), 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.5d0, (rval2 * 2.0d0 - 1.0d0) * 0.5d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.5d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.5d0)
             bp_orig(k) = (0.0d0, 0.0d0)
           end if
           k = k + 1
@@ -95,13 +101,13 @@ program test_zhpgvx_bv
       do j = 1, n
         do i = j, n
           if (i == j) then
-            call random_number(rval1)
-            ap_orig(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
-            call random_number(rval1)
-            bp_orig(k) = dcmplx(4.0d0 + 0.2d0 * dble(i) + 0.1d0 * rval1, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
+            call dlarnv(1, iseed, 1, rval1)
+            bp_orig(k) = dcmplx(4.0d0 + 0.2d0 * dble(i) + 0.1d0 * rval1(1), 0.0d0)
           else
-            call random_number(rval1); call random_number(rval2)
-            ap_orig(k) = dcmplx((rval1 * 2.0d0 - 1.0d0) * 0.5d0, (rval2 * 2.0d0 - 1.0d0) * 0.5d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            ap_orig(k) = dcmplx((rval1(1) * 2.0d0 - 1.0d0) * 0.5d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.5d0)
             bp_orig(k) = (0.0d0, 0.0d0)
           end if
           k = k + 1
@@ -128,7 +134,7 @@ program test_zhpgvx_bv
 
     ! Legacy drew wd before building directions; consume RNG so packed tangents match.
     do i = 1, n
-      call random_number(rval1)
+      call dlarnv(1, iseed, 1, rval1)
     end do
 
     ap_dir_full = (0.0d0, 0.0d0)
@@ -139,13 +145,13 @@ program test_zhpgvx_bv
         do j = 1, n
           do i = 1, j
             if (i == j) then
-              call random_number(rval1)
-              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1 * 2.0d0 - 1.0d0), 0.0d0)
-              call random_number(rval1)
-              bp_dir_full(idir, k) = dcmplx(0.01d0 * (rval1 * 2.0d0 - 1.0d0), 0.0d0)
+              call dlarnv(1, iseed, 1, rval1)
+              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.0d0)
+              call dlarnv(1, iseed, 1, rval1)
+              bp_dir_full(idir, k) = dcmplx(0.01d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.0d0)
             else
-              call random_number(rval1); call random_number(rval2)
-              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1 * 2.0d0 - 1.0d0), 0.1d0 * (rval2 * 2.0d0 - 1.0d0))
+              call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.1d0 * (rval2(1) * 2.0d0 - 1.0d0))
               bp_dir_full(idir, k) = (0.0d0, 0.0d0)
             end if
             k = k + 1
@@ -155,13 +161,13 @@ program test_zhpgvx_bv
         do j = 1, n
           do i = j, n
             if (i == j) then
-              call random_number(rval1)
-              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1 * 2.0d0 - 1.0d0), 0.0d0)
-              call random_number(rval1)
-              bp_dir_full(idir, k) = dcmplx(0.01d0 * (rval1 * 2.0d0 - 1.0d0), 0.0d0)
+              call dlarnv(1, iseed, 1, rval1)
+              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.0d0)
+              call dlarnv(1, iseed, 1, rval1)
+              bp_dir_full(idir, k) = dcmplx(0.01d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.0d0)
             else
-              call random_number(rval1); call random_number(rval2)
-              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1 * 2.0d0 - 1.0d0), 0.1d0 * (rval2 * 2.0d0 - 1.0d0))
+              call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+              ap_dir_full(idir, k) = dcmplx(0.1d0 * (rval1(1) * 2.0d0 - 1.0d0), 0.1d0 * (rval2(1) * 2.0d0 - 1.0d0))
               bp_dir_full(idir, k) = (0.0d0, 0.0d0)
             end if
             k = k + 1
@@ -171,7 +177,7 @@ program test_zhpgvx_bv
     end do
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
 
     max_rel_err = 0.0d0
@@ -183,8 +189,8 @@ program test_zhpgvx_bv
         end do
       else
         do i = 1, n
-          call random_number(rval1)
-          wd(i) = rval1 * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval1)
+          wd(i) = rval1(1) * 2.0d0 - 1.0d0
         end do
       end if
 

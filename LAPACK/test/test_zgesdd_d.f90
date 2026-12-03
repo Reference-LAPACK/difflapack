@@ -10,15 +10,22 @@ program test_zgesdd_d
   character, parameter :: jobz = 'S'
 
   external :: zgesdd, zgesdd_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, i, j, ii, icase, m, n, k, seed_array(33)
+  integer :: info, info_fd, lwork, i, j, ii, icase, m, n, k, iseed(4)
   integer :: iwork(liwork)
   double precision :: rwork(lrwork)
   complex*16 :: a(lda, nmax), ad(lda, nmax), a_fd(lda, nmax)
   double precision :: s(kmax), sd(kmax), s_p(kmax), s_m(kmax)
   complex*16 :: u(ldu, kmax), du(ldu, kmax), vt(ldvt, nmax), dvt(ldvt, nmax)
   complex*16, allocatable :: work(:)
-  double precision :: rval, rval2, abs_err, abs_ref, rel_err, max_rel
+  double precision :: rval(1), rval2(1), abs_err, abs_ref, rel_err, max_rel
 
   allocate (work(1))
 
@@ -32,15 +39,14 @@ program test_zgesdd_d
     end if
     k = min(m, n)
 
-    seed_array = 310 + icase
-    call random_seed(put=seed_array)
+    iseed = (/2932, MOD(2288+(310 + icase)*7, 4096), MOD(3813+(310 + icase)*13, 4096), 2*MOD(1523+(310 + icase)*19, 2048)+1/)
     a = (0.0d0, 0.0d0)
     ad = (0.0d0, 0.0d0)
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        a(i, j) = dcmplx((rval - 0.5d0) * 0.35d0, (rval2 - 0.5d0) * 0.35d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        a(i, j) = dcmplx((rval(1) - 0.5d0) * 0.35d0, (rval2(1) - 0.5d0) * 0.35d0)
       end do
     end do
     do j = 1, min(m, n)
@@ -49,9 +55,9 @@ program test_zgesdd_d
 
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        ad(i, j) = dcmplx((rval - 0.5d0) * 0.15d0, (rval2 - 0.5d0) * 0.15d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        ad(i, j) = dcmplx((rval(1) - 0.5d0) * 0.15d0, (rval2(1) - 0.5d0) * 0.15d0)
       end do
     end do
 

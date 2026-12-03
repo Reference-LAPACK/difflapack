@@ -4,6 +4,13 @@ program test_dstevd_b
   implicit none
 
   external :: dstevd, dstevd_b, dlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: ne = n - 1
@@ -34,7 +41,7 @@ program test_dstevd_b
   double precision :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
 
@@ -53,14 +60,13 @@ program test_dstevd_b
   deallocate(work, iwork)
   allocate(work(lwork), workd(lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/308, 3653, 1005, 2373/)
 
   do i = 1, n
     d(i) = dble(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call dlarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0d0 - 1.0d0) * 0.15d0
   end do
 
@@ -84,22 +90,22 @@ program test_dstevd_b
   write(*,*) ''
 
   do i = 1, n
-    call random_number(wd(i))
+    call dlarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0d0 - 1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call dlarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
     end do
   end do
 
   do i = 1, n
-    call random_number(d_dir(i))
+    call dlarnv(1, iseed, 1, d_dir(i))
     d_dir(i) = (d_dir(i) * 2.0d0 - 1.0d0) * 0.12d0
   end do
   do i = 1, ne
-    call random_number(e_dir(i))
+    call dlarnv(1, iseed, 1, e_dir(i))
     e_dir(i) = (e_dir(i) * 2.0d0 - 1.0d0) * 0.1d0
   end do
 

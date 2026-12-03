@@ -2,6 +2,13 @@
 program test_zhbevd_bv
   implicit none
   external :: zhbevd, zhbevd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldz = n, ndir = 2
   integer, parameter :: lwork = 2*n*n + 10*n
@@ -10,8 +17,8 @@ program test_zhbevd_bv
   integer, parameter :: n_trials = 3
   character :: jobz, uplo
   character :: uplo_values(2)
-  integer :: uplo_idx, info, info_fd, idir, it, i, j, seed_array(33)
-  double precision :: rval1, rval2
+  integer :: uplo_idx, info, info_fd, idir, it, i, j, iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   complex*16 :: ab(ldab, n), z(ldz, n)
   double precision :: w(n)
@@ -46,14 +53,13 @@ program test_zhbevd_bv
     uplo_pass = .false.
     write(*,*) 'Testing ZHBEVD_BV UPLO=', uplo
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1820, MOD(2129+(42 + uplo_idx)*7, 4096), MOD(4008+(42 + uplo_idx)*13, 4096), 2*MOD(1120+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = (0.0d0, 0.0d0)
     do j = 1, n
       do i = 1, ldab
-        call random_number(rval1); call random_number(rval2)
-        ab_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        ab_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
       end do
       ab_orig(1, j) = dcmplx(dble(j)*3.0d0, 0.0d0)
     end do
@@ -61,8 +67,8 @@ program test_zhbevd_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, ldab
-          call random_number(rval1); call random_number(rval2)
-          ab_dir(idir, i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          ab_dir(idir, i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
         end do
         ab_dir(idir, 1, j) = dcmplx(dble(ab_dir(idir, 1, j)), 0.0d0)
       end do
@@ -77,13 +83,13 @@ program test_zhbevd_bv
     end if
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1*2.0d0-1.0d0
+      call dlarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1)*2.0d0-1.0d0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1); call random_number(rval2)
-        zd(i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        zd(i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
       end do
     end do
 
@@ -91,12 +97,12 @@ program test_zhbevd_bv
     do it = 1, n_trials
       if (it > 1) then
         do i = 1, n
-          call random_number(rval1); wd(i) = rval1*2.0d0-1.0d0
+          call dlarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0d0-1.0d0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(rval1); call random_number(rval2)
-            zd(i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+            call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+            zd(i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
           end do
         end do
       end if

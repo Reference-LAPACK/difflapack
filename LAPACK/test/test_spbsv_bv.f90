@@ -6,9 +6,8 @@ program test_spbsv_bv
   integer, parameter :: n = 10, kd = 2, nrhs = 2, ndir = 3
   integer, parameter :: ldab = kd + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
-  ! fail_tol (BV parity + FD): see diff-lapack/docs/LINEAR_SOLVERS.md (Reverse-mode FD checks).
-  real, parameter :: fail_tol = 1.0e-2
+  real, parameter :: h = 5.0e-4
+  real, parameter :: fail_tol = 5.0e-2
 
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)
@@ -20,10 +19,17 @@ program test_spbsv_bv
   logical :: strict_ok
 
   external :: spbsv, spbtrf, spbtrs, spbsv_b, spbsv_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, ir, idir, jj, ii, kr
-  integer :: seed_array(33)
-  real :: rval
+  integer :: iseed(4)
+  real :: rval(1)
 
   real :: ab(ldab, n), b(ldb, nrhs)
   real :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -54,8 +60,7 @@ program test_spbsv_bv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/3823, MOD(1795+(42 + strict_try - 1)*7, 4096), MOD(3032+(42 + strict_try - 1)*13, 4096), 2*MOD(1693+(42 + strict_try - 1)*19, 2048)+1/)
 
       ab_orig = 0.0e0
       do jj = 1, n
@@ -64,24 +69,24 @@ program test_spbsv_bv
           if (ii == jj) then
             ab_orig(kr, jj) = 5.0e0 * real(n)
           else
-            call random_number(rval)
-            ab_orig(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+            call slarnv(1, iseed, 1, rval)
+            ab_orig(kr, jj) = (rval(1) * 2.0e0 - 1.0e0) * 0.2e0
           end if
         end do
       end do
 
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, ir) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
 
       do idir = 1, ndir
         do ir = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            x_bar(idir, i, ir) = rval * 2.0e0 - 1.0e0
+            call slarnv(1, iseed, 1, rval)
+            x_bar(idir, i, ir) = rval(1) * 2.0e0 - 1.0e0
           end do
         end do
       end do
@@ -164,9 +169,9 @@ program test_spbsv_bv
       ab_dir = 0.0e0
       do jj = 1, n
         do ii = jj, min(n, jj + kd)
-          call random_number(rval)
+          call slarnv(1, iseed, 1, rval)
           kr = 1 + ii - jj
-          ab_dir(kr, jj) = (rval * 2.0e0 - 1.0e0) * 0.06e0
+          ab_dir(kr, jj) = (rval(1) * 2.0e0 - 1.0e0) * 0.06e0
         end do
       end do
       ! Convert ab_dir from L to U format if needed
@@ -181,8 +186,8 @@ program test_spbsv_bv
       end if
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, ir) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, ir) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
 

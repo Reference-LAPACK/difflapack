@@ -5,6 +5,13 @@ program test_dsbevd_d
   implicit none
   
   external :: dsbevd, dsbevd_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4
   integer, parameter :: kd = 2
@@ -28,7 +35,7 @@ program test_dsbevd_d
   integer, allocatable :: iwork_fd(:)
   
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -46,13 +53,12 @@ program test_dsbevd_d
   allocate(work(lwork), workd(lwork), iwork(liwork))
   allocate(work_fd(lwork), iwork_fd(liwork))
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/491, 187, 2441, 181/)
   
   ab_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(ab_orig(i, j))
+      call dlarnv(1, iseed, 1, ab_orig(i, j))
       ab_orig(i, j) = ab_orig(i, j) * 2.0d0 - 1.0d0
     end do
     call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
@@ -69,7 +75,7 @@ program test_dsbevd_d
   abd_orig = 0.0d0
   do j = 1, n
     do i = 1, ldab
-      call random_number(abd_orig(i, j))
+      call dlarnv(1, iseed, 1, abd_orig(i, j))
       abd_orig(i, j) = abd_orig(i, j) * 2.0d0 - 1.0d0
     end do
   end do

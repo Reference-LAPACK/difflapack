@@ -3,34 +3,40 @@ program test_zgeevx_dv
   use test_precheck_common, only: make_well_separated_general_zp
   implicit none
   external :: zgeevx, zgeevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, lda = n, ldvl = n, ldvr = n, ndir = 2
-  integer :: info, lwork, ilo, ihi, i, j, idir, k, seed_array(33), n_validated, n_skipped_cluster
+  integer :: info, lwork, ilo, ihi, i, j, idir, k, iseed(4), n_validated, n_skipped_cluster
   integer :: n_skipped_small_deriv, n_skipped_solver
   complex*16 :: a(lda,n), ad(ndir, lda, n), w(n), wd(ndir, n), vl(ldvl,n), vr(ldvr,n)
   complex*16 :: vld(ndir, ldvl, n), vrd(ndir, ldvr, n), a_orig(lda,n), a_fwd(lda,n), a_bwd(lda,n)
   complex*16 :: w_fwd(n), w_bwd(n), vl_dummy(ldvl,n), vr_dummy(ldvr,n)
   complex*16, allocatable :: work(:), workd(:,:)
   double precision :: rwork(2*n), rworkd(ndir, 2*n), scale(n), abnrm, rconde(n), rcondv(n)
-  double precision :: r1, r2, h_val, eps_val, cluster_tol, rel_err, max_rel_err, fail_tol, deriv_floor
+  double precision :: r1(1), r2(1), h_val, eps_val, cluster_tol, rel_err, max_rel_err, fail_tol, deriv_floor
   double precision :: sep_i, scale_i, dist_ik
   logical :: pass
 
   lwork = 2*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3236, 2742, 2425, 3829/)
   do j = 1, n
     do i = 1, n
-      call random_number(r1); call random_number(r2)
-      a_orig(i,j) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      a_orig(i,j) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0)
     end do
   end do
   call make_well_separated_general_zp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1); call random_number(r2)
-        ad(idir, i, j) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0) * 1.0d-3
+        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+        ad(idir, i, j) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0) * 1.0d-3
       end do
     end do
   end do

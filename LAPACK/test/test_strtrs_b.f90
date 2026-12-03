@@ -3,14 +3,21 @@ program test_strtrs_b
   use lapack_linear_test_helpers, only: lapack_strict_check_strtrs
   implicit none
   external :: strtrs, strtrs_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
   real, parameter :: h = 1.0e-4
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idiag
   character(len=1) :: uplo, trans, diag
   logical :: strict_ok
-  integer :: seed_array(33)
-  real :: rval
+  integer :: iseed(4)
+  real :: rval(1)
   real :: a(lda, n), b(ldb, nrhs)
   real :: a_orig(lda, n), b_orig(ldb, nrhs), adb(lda, n), bdb(ldb, nrhs)
   real :: x_bar(ldb, nrhs), a_dir(lda, n), b_dir(ldb, nrhs)
@@ -39,16 +46,15 @@ program test_strtrs_b
 
       strict_ok = .false.
       do strict_try = 1, strict_mat_max_try
-        seed_array = 42 + strict_try - 1 + iuplo * 17 + idiag * 29
-        call random_seed(put=seed_array)
+        iseed = (/3905, MOD(2677+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*7, 4096), MOD(3200+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*13, 4096), 2*MOD(1024+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*19, 2048)+1/)
         if (uplo == 'L' .or. uplo == 'l') then
           do j = 1, n
             do i = 1, j - 1
               a_orig(i, j) = 0.0e0
             end do
             do i = j, n
-              call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
+              call slarnv(1, iseed, 1, rval)
+              a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.3d0
             end do
             a_orig(j, j) = a_orig(j, j) + real(n)
           end do
@@ -57,15 +63,15 @@ program test_strtrs_b
               a_dir(i, j) = 0.0e0
             end do
             do i = j, n
-              call random_number(rval)
-              a_dir(i, j) = rval * 2.0e0 - 1.0e0
+              call slarnv(1, iseed, 1, rval)
+              a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
             end do
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3d0
+              call slarnv(1, iseed, 1, rval)
+              a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.3d0
             end do
             do i = j + 1, n
               a_orig(i, j) = 0.0e0
@@ -74,8 +80,8 @@ program test_strtrs_b
           end do
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              a_dir(i, j) = rval * 2.0e0 - 1.0e0
+              call slarnv(1, iseed, 1, rval)
+              a_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
             end do
             do i = j + 1, n
               a_dir(i, j) = 0.0e0
@@ -85,12 +91,12 @@ program test_strtrs_b
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0e0 - 1.0e0
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0e0 - 1.0e0
-          call random_number(rval)
-          x_bar(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
 

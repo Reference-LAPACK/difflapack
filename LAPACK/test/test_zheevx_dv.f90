@@ -1,6 +1,13 @@
 program test_zheevx_dv
   implicit none
   external :: zheevx, zheevx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 6, lda = n, ldz = n, ndir = 2
   double precision, parameter :: h = 1.0d-5, tiny_denom = 1.0d-12
   double precision, parameter :: cluster_tol = 5.0d-4, tol_primary = 1.0d-2, tol_fd = 5.0d-1
@@ -17,11 +24,11 @@ program test_zheevx_dv
   complex*16, allocatable :: work(:), workd(:,:)
   double precision, allocatable :: rwork(:), rworkd(:,:)
   integer, allocatable :: iwork(:)
-  integer :: seed_array(33)
+  integer :: iseed(4)
   integer :: validated_primary, skipped_primary, failed_primary
   integer :: validated_fd, skipped_fd, failed_fd
   double precision :: max_err_primary, max_err_fd
-  double precision :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
+  double precision :: r1(1), r2(1), denom, dlam_formula, dlam_fd, rel_err
   double precision :: gapl, gapr, mingap
   jobz_values(1) = 'N'
   jobz_values(2) = 'V'
@@ -45,30 +52,29 @@ program test_zheevx_dv
   lwork = max(1, int(dble(work(1))))
   deallocate(work, rwork, iwork)
   allocate(work(lwork), workd(ndir, lwork), rwork(7*n), rworkd(ndir, 7*n), iwork(5*n))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2720, 2201, 1997, 627/)
   a0 = (0.0d0, 0.0d0)
   do i = 1, n
     a0(i, i) = dcmplx(dble(i), 0.0d0)
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(r1)
-      call random_number(r2)
-      a0(i, j) = dcmplx((2.0d0*r1 - 1.0d0)*0.08d0, (2.0d0*r2 - 1.0d0)*0.08d0)
+      call dlarnv(1, iseed, 1, r1)
+      call dlarnv(1, iseed, 1, r2)
+      a0(i, j) = dcmplx((2.0d0*r1(1) - 1.0d0)*0.08d0, (2.0d0*r2(1) - 1.0d0)*0.08d0)
       a0(j, i) = dconjg(a0(i, j))
     end do
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(r1)
-      ad(idir, i, i) = dcmplx((2.0d0*r1 - 1.0d0)*0.25d0, 0.0d0)
+      call dlarnv(1, iseed, 1, r1)
+      ad(idir, i, i) = dcmplx((2.0d0*r1(1) - 1.0d0)*0.25d0, 0.0d0)
     end do
     do j = 1, n
       do i = j + 1, n
-        call random_number(r1)
-        call random_number(r2)
-        ad(idir, i, j) = dcmplx((2.0d0*r1 - 1.0d0)*0.20d0, (2.0d0*r2 - 1.0d0)*0.20d0)
+        call dlarnv(1, iseed, 1, r1)
+        call dlarnv(1, iseed, 1, r2)
+        ad(idir, i, j) = dcmplx((2.0d0*r1(1) - 1.0d0)*0.20d0, (2.0d0*r2(1) - 1.0d0)*0.20d0)
         ad(idir, j, i) = dconjg(ad(idir, i, j))
       end do
     end do

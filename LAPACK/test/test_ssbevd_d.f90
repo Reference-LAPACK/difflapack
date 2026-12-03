@@ -2,10 +2,17 @@
 program test_ssbevd_d
   implicit none
   external :: ssbevd, ssbevd_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n
   integer, parameter :: lwork = 1 + 5*n + 2*n*n, liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: info, i, j, seed_array(33), info_fd
+  integer :: info, i, j, iseed(4), info_fd
   real :: ab(ldab, n), abd(ldab, n), w(n), z(ldz, n), wd(n), zd(ldz, n)
   real :: work(lwork), workd(lwork)
   integer :: iwork(liwork)
@@ -18,20 +25,19 @@ program test_ssbevd_d
   logical :: fail
 
   jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2920, 1913, 2418, 2197/)
 
   ab = 0.0e0
   do j = 1, n
     do i = 1, min(ldab, 1 + n - j)
-      call random_number(ab(i, j))
+      call slarnv(1, iseed, 1, ab(i, j))
       ab(i, j) = (ab(i, j) * 2.0e0 - 1.0e0) * 0.1e0
     end do
     if (1 <= ldab) ab(1, j) = real(j)
   end do
   do j = 1, n
     do i = 1, ldab
-      call random_number(abd(i, j))
+      call slarnv(1, iseed, 1, abd(i, j))
       abd(i, j) = abd(i, j) * 2.0e0 - 1.0e0
     end do
   end do

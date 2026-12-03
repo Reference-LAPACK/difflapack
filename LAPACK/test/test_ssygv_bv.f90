@@ -8,6 +8,13 @@ program test_ssygv_bv
   integer, parameter :: n_trials = 3
   integer :: idir, it, n_checked
   external :: ssygv, ssygv_bv, dsygv, slacpy, dlacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1
@@ -38,7 +45,7 @@ program test_ssygv_bv
   logical :: fd_ok, suite_all, uplo_pass
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -75,8 +82,7 @@ program test_ssygv_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1508, MOD(1526+(42 + uplo_idx)*7, 4096), MOD(2716+(42 + uplo_idx)*13, 4096), 2*MOD(765+(42 + uplo_idx)*19, 2048)+1/)
 
     a = 0.0
     b = 0.0
@@ -88,18 +94,18 @@ program test_ssygv_bv
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(a(i, j))
+          call slarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call slarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(a(i, j))
+          call slarnv(1, iseed, 1, a(i, j))
           a(i, j) = (a(i, j) * 2.0 - 1.0) * 0.1
-          call random_number(b(i, j))
+          call slarnv(1, iseed, 1, b(i, j))
           b(i, j) = (b(i, j) * 2.0 - 1.0) * 0.08
         end do
       end do
@@ -119,11 +125,11 @@ program test_ssygv_bv
     call slacpy('A', n, n, a, lda, z_orig, ldz)
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call slarnv(1, iseed, 1, zd(i, j))
       end do
     end do
 
@@ -133,18 +139,18 @@ program test_ssygv_bv
       if (uplo == 'L') then
         do j = 1, n
           do i = j, n
-            call random_number(a_dir_full(idir, i, j))
+            call slarnv(1, iseed, 1, a_dir_full(idir, i, j))
             a_dir_full(idir, i, j) = (a_dir_full(idir, i, j) * 2.0 - 1.0) * 0.15
-            call random_number(b_dir_full(idir, i, j))
+            call slarnv(1, iseed, 1, b_dir_full(idir, i, j))
             b_dir_full(idir, i, j) = (b_dir_full(idir, i, j) * 2.0 - 1.0) * 0.12
           end do
         end do
       else
         do j = 1, n
           do i = 1, j
-            call random_number(a_dir_full(idir, i, j))
+            call slarnv(1, iseed, 1, a_dir_full(idir, i, j))
             a_dir_full(idir, i, j) = (a_dir_full(idir, i, j) * 2.0 - 1.0) * 0.15
-            call random_number(b_dir_full(idir, i, j))
+            call slarnv(1, iseed, 1, b_dir_full(idir, i, j))
             b_dir_full(idir, i, j) = (b_dir_full(idir, i, j) * 2.0 - 1.0) * 0.12
           end do
         end do
@@ -165,12 +171,12 @@ program test_ssygv_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call slarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0 - 1.0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(zd(i, j))
+            call slarnv(1, iseed, 1, zd(i, j))
             zd(i, j) = zd(i, j) * 2.0 - 1.0
           end do
         end do

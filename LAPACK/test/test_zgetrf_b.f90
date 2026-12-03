@@ -4,6 +4,13 @@ program test_zgetrf_b
   implicit none
 
   external :: zgetrf, zgetrf_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, lda = n
   double precision, parameter :: h = 1.0d-3
@@ -13,8 +20,8 @@ program test_zgetrf_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), a_orig(lda, n)
   complex*16 :: adb(lda, n), lu_bar(lda, n)
   complex*16 :: a_dir(lda, n)
@@ -31,31 +38,30 @@ program test_zgetrf_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3468, MOD(2992+(42 + strict_try - 1)*7, 4096), MOD(886+(42 + strict_try - 1)*13, 4096), 2*MOD(1773+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(real(n), 0.0e0, 8)
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        lu_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        lu_bar(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
 

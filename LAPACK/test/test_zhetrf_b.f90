@@ -5,6 +5,13 @@ program test_zhetrf_b
   implicit none
 
   external :: zhetrf, ZHETRF_B
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, lda = n
   integer, parameter :: lwork = max(1, 128*n)
@@ -16,8 +23,8 @@ program test_zhetrf_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, k
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   COMPLEX*16 :: a(lda, n), a_orig(lda, n)
   COMPLEX*16 :: adb(lda, n), fbar(lda, n)
   ! Symmetric pairing for vjp_ad: ZHETRF_B fills only the stored triangle; off-diagonal
@@ -44,14 +51,13 @@ program test_zhetrf_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2172, MOD(2205+(42 + strict_try - 1)*7, 4096), MOD(3310+(42 + strict_try - 1)*13, 4096), 2*MOD(626+(42 + strict_try - 1)*19, 2048)+1/)
 
       do j = 1, n
         do i = j + 1, n
-          call random_number(rr)
-          call random_number(ri)
-          a_orig(i, j) = cmplx((rr*2.0d0 - 1.0d0) * 0.25d0, (ri*2.0d0 - 1.0d0) * 0.25d0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          a_orig(i, j) = cmplx((rr(1)*2.0d0 - 1.0d0) * 0.25d0, (ri(1)*2.0d0 - 1.0d0) * 0.25d0, 8)
           a_orig(j, i) = DCONJG(a_orig(i, j))
         end do
         if (mod(j, 2) == 0) then
@@ -63,9 +69,9 @@ program test_zhetrf_b
 
       do j = 1, n
         do i = 1, j
-          call random_number(rr)
-          call random_number(ri)
-          fbar(i, j) = cmplx(rr*2.0d0 - 1.0d0, ri*2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          fbar(i, j) = cmplx(rr(1)*2.0d0 - 1.0d0, ri(1)*2.0d0 - 1.0d0, 8)
         end do
       end do
       do j = 1, n
@@ -75,9 +81,9 @@ program test_zhetrf_b
       end do
       do j = 1, n
         do i = 1, n
-          call random_number(rr)
-          call random_number(ri)
-          a_dir(i, j) = cmplx(rr*2.0d0 - 1.0d0, ri*2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          a_dir(i, j) = cmplx(rr(1)*2.0d0 - 1.0d0, ri(1)*2.0d0 - 1.0d0, 8)
         end do
       end do
       do j = 1, n

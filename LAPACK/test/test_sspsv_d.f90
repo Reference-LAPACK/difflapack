@@ -18,8 +18,8 @@ program test_sspsv_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, kk
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
   real :: ap(npack), dap(npack)
   real :: ap_orig(npack), dap_orig(npack)
   real :: b(ldb, nrhs), bd(ldb, nrhs)
@@ -29,6 +29,13 @@ program test_sspsv_d
   real :: max_err, rel_err, central_diff
 
   external :: sspsv, sspsv_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -42,8 +49,7 @@ program test_sspsv_d
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/252, MOD(669+(42 + strict_try - 1)*7, 4096), MOD(3935+(42 + strict_try - 1)*13, 4096), 2*MOD(1093+(42 + strict_try - 1)*19, 2048)+1/)
 
       kk = 0
       do j = 1, n
@@ -56,8 +62,8 @@ program test_sspsv_d
               ap_orig(kk) = 2.5e0*real(n)
             end if
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval*2.0e0 - 1.0e0)*0.25e0
+            call slarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1)*2.0e0 - 1.0e0)*0.25e0
           end if
         end do
       end do
@@ -66,22 +72,22 @@ program test_sspsv_d
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rval)
-          dap_orig(kk) = (rval*2.0e0 - 1.0e0)*0.08e0
+          call slarnv(1, iseed, 1, rval)
+          dap_orig(kk) = (rval(1)*2.0e0 - 1.0e0)*0.08e0
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval*2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1)*2.0e0 - 1.0e0
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          bd_orig(i, j) = rval*2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          bd_orig(i, j) = rval(1)*2.0e0 - 1.0e0
         end do
       end do
 

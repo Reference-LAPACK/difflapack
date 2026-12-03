@@ -4,6 +4,13 @@ program test_sspgvd_b
   implicit none
 
   external :: sspgvd, sspgvd_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -34,7 +41,7 @@ program test_sspgvd_b
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -58,24 +65,23 @@ program test_sspgvd_b
     write(*,*) 'Testing SSPGVD reverse with UPLO=', uplo
     write(*,*) '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3678, 2459, 761, 3619/)
 
     k = 1
     if (uplo == 'U') then
       do j = 1, n
         do i = 1, j
-          call random_number(ap_orig(k))
+          call slarnv(1, iseed, 1, ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
           if (i == j) then
             bp_orig(k) = real(n + 3 + i)
           else
-            call random_number(bp_orig(k))
+            call slarnv(1, iseed, 1, bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0e0 - 1.0e0) * 0.01e0
           end if
-          call random_number(ap_dir(k))
+          call slarnv(1, iseed, 1, ap_dir(k))
           ap_dir(k) = (ap_dir(k) * 2.0e0 - 1.0e0) * 0.15e0
-          call random_number(bp_dir(k))
+          call slarnv(1, iseed, 1, bp_dir(k))
           if (i == j) then
             bp_dir(k) = (bp_dir(k) * 2.0e0 - 1.0e0) * 0.01e0
           else
@@ -87,17 +93,17 @@ program test_sspgvd_b
     else
       do j = 1, n
         do i = j, n
-          call random_number(ap_orig(k))
+          call slarnv(1, iseed, 1, ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
           if (i == j) then
             bp_orig(k) = real(n + 3 + i)
           else
-            call random_number(bp_orig(k))
+            call slarnv(1, iseed, 1, bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0e0 - 1.0e0) * 0.01e0
           end if
-          call random_number(ap_dir(k))
+          call slarnv(1, iseed, 1, ap_dir(k))
           ap_dir(k) = (ap_dir(k) * 2.0e0 - 1.0e0) * 0.15e0
-          call random_number(bp_dir(k))
+          call slarnv(1, iseed, 1, bp_dir(k))
           if (i == j) then
             bp_dir(k) = (bp_dir(k) * 2.0e0 - 1.0e0) * 0.01e0
           else
@@ -117,12 +123,12 @@ program test_sspgvd_b
       stop 0
     end if
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
       wd(i) = wd(i) * 2.0e0 - 1.0e0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call slarnv(1, iseed, 1, zd(i, j))
         zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
       end do
     end do

@@ -13,8 +13,8 @@ program test_spotrf_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir
-  integer :: seed_array(33)
-  real :: rval
+  integer :: iseed(4)
+  real :: rval(1)
   real :: a(lda, n), ad(ndir, lda, n)
   real :: a_orig(lda, n), ad_orig(ndir, lda, n)
   real :: a_plus(lda, n), a_minus(lda, n)
@@ -23,6 +23,13 @@ program test_spotrf_dv
   real :: rel_err, max_err, central_diff
 
   external :: spotrf, spotrf_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing SPOTRF_DV (vector forward)'
@@ -38,13 +45,12 @@ program test_spotrf_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1038, MOD(1350+(42 + strict_try - 1)*7, 4096), MOD(1961+(42 + strict_try - 1)*13, 4096), 2*MOD(759+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, j
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0e0 - 1.0e0) * 0.3e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.3e0
       end do
     end do
     do j = 1, n
@@ -57,8 +63,8 @@ program test_spotrf_dv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, j
-          call random_number(rval)
-          ad_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          ad_orig(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
       do j = 1, n

@@ -7,9 +7,16 @@ program test_dgees_bv
   integer, parameter :: n = 4, lda = n, ldvs = n
   integer :: idir_loop, it, n_lambda, n_checked
   external :: dgees, dgees_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   logical, external :: sel_dummy_dgees
 
-  integer :: info, lwork, sdim, i, j, k, i0, seed_array(33)
+  integer :: info, lwork, sdim, i, j, k, i0, iseed(4)
   double precision :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   double precision :: wr(n), wi(n), wr_base(n), wi_base(n)
   double precision :: wr_p(n), wi_p(n), wr_m(n), wi_m(n)
@@ -17,7 +24,7 @@ program test_dgees_bv
   double precision :: vs(ldvs, n), vsd(ldvs, n)
   logical :: bwork(n)
   double precision, allocatable :: work(:), workd(:)
-  double precision :: h, r1, vjp_ad, vjp_fd, lp, lm
+  double precision :: h, r1(1), vjp_ad, vjp_fd, lp, lm
   double precision :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   double precision :: eps_val, cluster_tol, sep_i, scale_i
   logical :: valid(n)
@@ -38,13 +45,12 @@ program test_dgees_bv
   a_orig(3, 4) = -0.05d0
   a_orig(2, 1) = 0.03d0
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1126, 4076, 2828, 455/)
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        adir_full(idir_loop, i, j) = 1.0d-3 * (2.0d0 * r1 - 1.0d0)
+        call dlarnv(1, iseed, 1, r1)
+        adir_full(idir_loop, i, j) = 1.0d-3 * (2.0d0 * r1(1) - 1.0d0)
       end do
     end do
   end do
@@ -93,10 +99,10 @@ program test_dgees_bv
       do it = 1, n_trials
         wrd = 0.0d0
         wid = 0.0d0
-        call random_number(r1)
-        wrd(i0) = (2.0d0 * r1 - 1.0d0) * 0.5d0
-        call random_number(r1)
-        wid(i0) = (2.0d0 * r1 - 1.0d0) * 0.5d0
+        call dlarnv(1, iseed, 1, r1)
+        wrd(i0) = (2.0d0 * r1(1) - 1.0d0) * 0.5d0
+        call dlarnv(1, iseed, 1, r1)
+        wid(i0) = (2.0d0 * r1(1) - 1.0d0) * 0.5d0
 
         do idir_loop = 1, ndir
           a = a_orig

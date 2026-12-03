@@ -1,5 +1,6 @@
 ! Test program for ZHEGVX using ZHEGVX_D
 program test_zhegvx_d
+  use test_precheck_common, only: make_well_separated_herm_zp
   implicit none
   
   integer, parameter :: n = 10
@@ -24,8 +25,8 @@ program test_zhegvx_d
   COMPLEX*16 :: a_bwd(lda, n), b_bwd(ldb, n)
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
   
-  integer :: i, j, seed_array(33)
-  DOUBLE PRECISION :: rval, rval2, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  DOUBLE PRECISION :: rval(1), rval2(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda
   logical :: pass
   
@@ -44,8 +45,7 @@ program test_zhegvx_d
   write(*,*) 'Testing ZHEGVX with ZHEGVX_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4082, 1870, 3198, 487/)
   
   ! Generate simple, well-conditioned test matrices
   ! Use diagonal-dominant matrices for simplicity
@@ -77,12 +77,12 @@ program test_zhegvx_d
   ! Generate small perturbations
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      call random_number(rval2)
-      ad_orig(i,j) = CMPLX((rval*2-1) * 0.001d0, (rval2*2-1) * 0.001d0)
-      call random_number(rval)
-      call random_number(rval2)
-      bd_orig(i,j) = CMPLX((rval*2-1) * 0.001d0, (rval2*2-1) * 0.001d0)
+      call dlarnv(1, iseed, 1, rval)
+      call dlarnv(1, iseed, 1, rval2)
+      ad_orig(i,j) = CMPLX((rval(1)*2-1) * 0.001d0, (rval2(1)*2-1) * 0.001d0)
+      call dlarnv(1, iseed, 1, rval)
+      call dlarnv(1, iseed, 1, rval2)
+      bd_orig(i,j) = CMPLX((rval(1)*2-1) * 0.001d0, (rval2(1)*2-1) * 0.001d0)
     end do
   end do
 
@@ -100,6 +100,7 @@ program test_zhegvx_d
     end do
   end do
   
+  call make_well_separated_herm_zp(a_orig, lda, n, 'L')
   a = a_orig
   b = b_orig
   ad = ad_orig
@@ -206,6 +207,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

@@ -3,6 +3,13 @@ program test_dspev_d
   implicit none
 
   external :: dspev, dspev_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10
   integer, parameter :: npacked = n*(n+1)/2
@@ -15,8 +22,8 @@ program test_dspev_d
   DOUBLE PRECISION :: ap_fwd(npacked), ap_bwd(npacked)
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
 
-  integer :: info, i, j, k, seed_array(33)
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: info, i, j, k, iseed(4)
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda_fd, dlambda
   logical :: pass
 
@@ -26,21 +33,20 @@ program test_dspev_d
   write(*,*) 'Testing DSPEV with DSPEV_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/810, 746, 3477, 3581/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = (rval * 2.0d0 - 1.0d0) * 0.1d0
+      call dlarnv(1, iseed, 1, rval)
+      ap_orig(k) = (rval(1) * 2.0d0 - 1.0d0) * 0.1d0
       if (i == j) ap_orig(k) = real(j, kind=8)
       k = k + 1
     end do
   end do
   do k = 1, npacked
-    call random_number(rval)
-    apd_orig(k) = (rval * 2.0d0 - 1.0d0)
+    call dlarnv(1, iseed, 1, rval)
+    apd_orig(k) = (rval(1) * 2.0d0 - 1.0d0)
   end do
 
   ap = ap_orig

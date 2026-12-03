@@ -4,6 +4,13 @@ program test_chbgv_bv
   implicit none
 
   external :: chbgv, chbgv_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2
   integer, parameter :: ldab = kd + 1, ldbb = kd + 1, ldz = n
@@ -14,9 +21,9 @@ program test_chbgv_bv
   integer :: info
   integer :: ka, kb
 
-  integer :: i, j, uplo_idx, idir, it, n_checked, seed_array(33)
+  integer :: i, j, uplo_idx, idir, it, n_checked, iseed(4)
   logical :: suite_all, uplo_pass
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
   real, parameter :: h = 1.0e-3
 
   complex :: ab(ldab, n), bb(ldbb, n)
@@ -65,8 +72,7 @@ program test_chbgv_bv
     end if
     uplo_pass = .false.
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1842, MOD(1641+(42 + uplo_idx)*7, 4096), MOD(2398+(42 + uplo_idx)*13, 4096), 2*MOD(1283+(42 + uplo_idx)*19, 2048)+1/)
 
     ab_orig = (0.0e0, 0.0e0)
     bb_orig = (0.0e0, 0.0e0)
@@ -75,17 +81,17 @@ program test_chbgv_bv
       do j = 1, n
         do i = j, min(n, j + kd)
           if (i == j) then
-            call random_number(rval1)
-            ab_orig(1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, 0.0)
-            call random_number(rval1)
-            bb_orig(1 + i - j, j) = cmplx(3.0 + abs(rval1), 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            ab_orig(1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            bb_orig(1 + i - j, j) = cmplx(3.0 + abs(rval1(1)), 0.0)
           else
-            call random_number(rval1)
-            call random_number(rval2)
-            ab_orig(1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
-            call random_number(rval1)
-            call random_number(rval2)
-            bb_orig(1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.02, (rval2 * 2.0 - 1.0) * 0.02)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            ab_orig(1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            bb_orig(1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02, (rval2(1) * 2.0 - 1.0) * 0.02)
           end if
         end do
       end do
@@ -93,17 +99,17 @@ program test_chbgv_bv
       do j = 1, n
         do i = max(1, j - kd), j
           if (i == j) then
-            call random_number(rval1)
-            ab_orig(kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, 0.0)
-            call random_number(rval1)
-            bb_orig(kd + 1 + i - j, j) = cmplx(3.0 + abs(rval1), 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            ab_orig(kd + 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, 0.0)
+            call slarnv(1, iseed, 1, rval1)
+            bb_orig(kd + 1 + i - j, j) = cmplx(3.0 + abs(rval1(1)), 0.0)
           else
-            call random_number(rval1)
-            call random_number(rval2)
-            ab_orig(kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
-            call random_number(rval1)
-            call random_number(rval2)
-            bb_orig(kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.02, (rval2 * 2.0 - 1.0) * 0.02)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            ab_orig(kd + 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            bb_orig(kd + 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.02, (rval2(1) * 2.0 - 1.0) * 0.02)
           end if
         end do
       end do
@@ -129,42 +135,42 @@ program test_chbgv_bv
         do j = 1, n
           do i = j, min(n, j + kd)
             if (i == j) then
-              call random_number(rval1)
-              ab_dir_full(idir, 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              ab_dir_full(idir, 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
             else
-              call random_number(rval1)
-              call random_number(rval2)
-              ab_dir_full(idir, 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+              call slarnv(1, iseed, 1, rval1)
+              call slarnv(1, iseed, 1, rval2)
+              ab_dir_full(idir, 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
             end if
           end do
         end do
         do i = 1, n
-          call random_number(rval1)
-          bb_dir_full(idir, 1, i) = cmplx((rval1 * 2.0 - 1.0) * 0.01, 0.0)
+          call slarnv(1, iseed, 1, rval1)
+          bb_dir_full(idir, 1, i) = cmplx((rval1(1) * 2.0 - 1.0) * 0.01, 0.0)
         end do
       else
         do j = 1, n
           do i = max(1, j - kd), j
             if (i == j) then
-              call random_number(rval1)
-              ab_dir_full(idir, kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+              call slarnv(1, iseed, 1, rval1)
+              ab_dir_full(idir, kd + 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
             else
-              call random_number(rval1)
-              call random_number(rval2)
-              ab_dir_full(idir, kd + 1 + i - j, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+              call slarnv(1, iseed, 1, rval1)
+              call slarnv(1, iseed, 1, rval2)
+              ab_dir_full(idir, kd + 1 + i - j, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
             end if
           end do
         end do
         do i = 1, n
-          call random_number(rval1)
-          bb_dir_full(idir, kd + 1, i) = cmplx((rval1 * 2.0 - 1.0) * 0.01, 0.0)
+          call slarnv(1, iseed, 1, rval1)
+          bb_dir_full(idir, kd + 1, i) = cmplx((rval1(1) * 2.0 - 1.0) * 0.01, 0.0)
         end do
       end if
     end do
 
     zd = (0.0e0, 0.0e0)
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
 
     max_rel_err = 0.0e0
@@ -176,8 +182,8 @@ program test_chbgv_bv
         end do
       else
         do i = 1, n
-          call random_number(rval1)
-          wd(i) = rval1 * 2.0 - 1.0
+          call slarnv(1, iseed, 1, rval1)
+          wd(i) = rval1(1) * 2.0 - 1.0
         end do
       end if
 

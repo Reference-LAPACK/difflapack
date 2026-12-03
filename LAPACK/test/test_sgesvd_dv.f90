@@ -11,22 +11,28 @@ program test_sgesvd_dv
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: sgesvd, sgesvd_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, i, idir, seed_array(33)
+  integer :: info, info_fd, lwork, i, idir, iseed(4)
   integer :: j
   real :: a(lda, n), ad(ndir, lda, n), a_fd(lda, n)
   real :: s(lds), sd(ndir, lds), s_p(k), s_m(k)
   real :: u(ldu, k), du(ndir, ldu, k), vt(ldvt, n), dvt(ndir, ldvt, n)
   real, allocatable :: work(:)
-  real :: rval
+  real :: rval(1)
   double precision :: abs_err, abs_ref, rel_err, max_rel, fd_i, sd_i
 
-  seed_array = 101
-  call random_seed(put=seed_array)
+  iseed = (/1812, 3863, 3984, 3561/)
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a(i, j) = (rval - 0.5) * 0.4
+      call slarnv(1, iseed, 1, rval)
+      a(i, j) = (rval(1) - 0.5) * 0.4
     end do
     a(j, j) = a(j, j) + real(j)
   end do
@@ -34,8 +40,8 @@ program test_sgesvd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        ad(idir, i, j) = (rval - 0.5) * 0.2
+        call slarnv(1, iseed, 1, rval)
+        ad(idir, i, j) = (rval(1) - 0.5) * 0.2
       end do
     end do
   end do

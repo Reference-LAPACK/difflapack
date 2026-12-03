@@ -1,7 +1,15 @@
 ! Test ZHPGVD_DV: vector forward-mode generalized Hermitian packed D&C
 program test_zhpgvd_dv
+  use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpgvd, zhpgvd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, np = n*(n+1)/2
   integer, parameter :: ndir = 2
@@ -9,8 +17,8 @@ program test_zhpgvd_dv
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: itype, info, info_fd, idir, i, j, k, seed_array(33)
-  double precision :: rval1, rval2
+  integer :: itype, info, info_fd, idir, i, j, k, iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   complex*16 :: ap(np), bp(np), z(ldz, n)
   double precision :: w(n)
@@ -34,17 +42,16 @@ program test_zhpgvd_dv
   logical :: has_large_errors
 
   itype = 1; jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1601, 2504, 2870, 289/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(rval1); call random_number(rval2)
-      ap_orig(k) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-      call random_number(rval1); call random_number(rval2)
-      bp_orig(k) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ap_orig(k) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bp_orig(k) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
       if (i == j) then
         ap_orig(k) = dcmplx(dble(j)*3.0d0, 0.0d0)
         bp_orig(k) = dcmplx(2.0d0 + dble(j)*0.5d0, 0.0d0)
@@ -64,10 +71,10 @@ program test_zhpgvd_dv
 
   do idir = 1, ndir
     do k = 1, np
-      call random_number(rval1); call random_number(rval2)
-      apd_dir(idir, k) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
-      call random_number(rval1); call random_number(rval2)
-      bpd_dir(idir, k) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      apd_dir(idir, k) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bpd_dir(idir, k) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
     end do
     k = 0
     do j = 1, n
@@ -83,6 +90,7 @@ program test_zhpgvd_dv
 
   write(*,*) 'Testing ZHPGVD_DV'
 
+  call make_well_separated_packed_zp(ap_orig, n, uplo)
   ap = ap_orig; bp = bp_orig
   call zhpgvd(itype, jobz, uplo, n, ap, bp, w, z_orig, ldz, &
               work, lwork, rwork_fd, lrwork, iwork_fd, liwork, info)

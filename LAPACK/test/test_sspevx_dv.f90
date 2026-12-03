@@ -4,10 +4,17 @@ program test_sspevx_dv
   use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspevx, sspevx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n, ndir = 2, npack = n*(n+1)/2, lwork = 8*n
   character :: jobz, range, uplo
-  integer :: info, m, idir, i, j, k, seed_array(33), il, iu
+  integer :: info, m, idir, i, j, k, iseed(4), il, iu
   real :: vl, vu, abstol
   real :: ap(npack), apd(npack, ndir), w(n), z(ldz, n), wd(ndir, n), zd(ndir, ldz, n)
   real :: work(lwork), workd(ndir, lwork)
@@ -28,21 +35,20 @@ program test_sspevx_dv
   vl = 0.0e0
   vu = 0.0e0
   abstol = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1771, 692, 2085, 3483/)
 
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(ap(k))
+      call slarnv(1, iseed, 1, ap(k))
       if (i == j) ap(k) = real(i)
       if (i /= j) ap(k) = (ap(k) * 2.0e0 - 1.0e0) * 0.1
     end do
   end do
   do idir = 1, ndir
     do k = 1, npack
-      call random_number(apd(k, idir))
+      call slarnv(1, iseed, 1, apd(k, idir))
       apd(k, idir) = apd(k, idir) * 2.0e0 - 1.0e0
     end do
   end do

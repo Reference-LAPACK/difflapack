@@ -4,6 +4,13 @@ program test_dspevd_b
   implicit none
 
   external :: dspevd, dspevd_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -29,7 +36,7 @@ program test_dspevd_b
   double precision :: abs_error, abs_reference, relative_error
 
   integer :: i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo = 'L'
@@ -41,13 +48,12 @@ program test_dspevd_b
   write(*,*) 'Testing DSPEVD reverse with DSPEVD_B'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3801, 117, 97, 131/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(ap_orig(k))
+      call dlarnv(1, iseed, 1, ap_orig(k))
       ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
       if (i == j) ap_orig(k) = real(j, kind=8)
       k = k + 1
@@ -56,7 +62,7 @@ program test_dspevd_b
   call make_well_separated_packed_dp(ap_orig, n, uplo)
 
   do k = 1, np
-    call random_number(ap_dir(k))
+    call dlarnv(1, iseed, 1, ap_dir(k))
     ap_dir(k) = (ap_dir(k) * 2.0d0 - 1.0d0) * 0.15d0
   end do
 
@@ -68,12 +74,12 @@ program test_dspevd_b
   end if
 
   do i = 1, n
-    call random_number(wd(i))
+    call dlarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0d0 - 1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call dlarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
     end do
   end do

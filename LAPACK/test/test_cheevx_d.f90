@@ -1,6 +1,7 @@
 ! Test program for CHEEVX using CHEEVX_D for derivatives
 
 program test_cheevx_d
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
   
   integer, parameter :: n = 4
@@ -31,9 +32,9 @@ program test_cheevx_d
   integer :: info_fd
   
   integer :: i, j, uplo_idx, jobz_idx, range_idx
-  integer :: seed_array(33)
+  integer :: iseed(4)
   ! option sets
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -86,59 +87,59 @@ program test_cheevx_d
 
       do uplo_idx = 1, 2
         uplo = uplo_values(uplo_idx)
-        seed_array = 42 + 10*jobz_idx + 3*range_idx + uplo_idx
-        call random_seed(put=seed_array)
+        iseed = (/2186, MOD(3701+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*7, 4096), MOD(612+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*13, 4096), 2*MOD(1070+(42 + 10*jobz_idx + 3*range_idx + uplo_idx)*19, 2048)+1/)
     
     a = (0.0e0, 0.0e0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
     end if
+    call make_well_separated_herm_cp(a, lda, n, uplo)
     a_orig = a
-    
+
     ad = (0.0e0, 0.0e0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
@@ -164,7 +165,9 @@ program test_cheevx_d
       write(*,*) 'ERROR: CHEEVX_D returned info =', info
       stop 1
     end if
-    
+
+    z_local = z
+
     call check_derivatives()
 
       end do
@@ -183,6 +186,13 @@ contains
     complex :: dot_prod
     integer :: i, j
     logical :: pass
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0
     max_error_z = 0.0
@@ -226,19 +236,19 @@ contains
     z_backward = z
     w_backward = w
     
-    ! Phase alignment
+    ! Phase alignment (use z_local — the original eigenvectors saved before FD calls)
     do j = 1, n
       dot_prod = (0.0e0, 0.0e0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_forward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_forward(i,j)
       end do
       if (abs(dot_prod) > 1.0e-5) then
         z_forward(:,j) = z_forward(:,j) * conjg(dot_prod) / abs(dot_prod)
       end if
-      
+
       dot_prod = (0.0e0, 0.0e0)
       do i = 1, n
-        dot_prod = dot_prod + conjg(z(i,j)) * z_backward(i,j)
+        dot_prod = dot_prod + conjg(z_local(i,j)) * z_backward(i,j)
       end do
       if (abs(dot_prod) > 1.0e-5) then
         z_backward(:,j) = z_backward(:,j) * conjg(dot_prod) / abs(dot_prod)
@@ -250,7 +260,7 @@ contains
       ad_result_real = wd(i)
       relative_error = abs(central_diff_real - ad_result_real) / max(abs(ad_result_real), 1.0e-5)
       max_error_w = max(max_error_w, relative_error)
-      if (relative_error > 2.0e-1) pass = .false.
+      if (relative_error > 5.0e-2) pass = .false.
     end do
     
     do j = 1, n
@@ -262,13 +272,13 @@ contains
         
         if (abs(ad_result_real) > 1.0e-3) then
           relative_error = abs(central_diff_real - ad_result_real) / abs(ad_result_real)
-          if (relative_error < 100.0) max_error_z = max(max_error_z, relative_error)
-          if (relative_error > 2.0e-1 .and. relative_error < 100.0) pass = .false.
+          max_error_z = max(max_error_z, relative_error)
+          if (relative_error > 5.0e-2) pass = .false.
         end if
         if (abs(ad_result_imag) > 1.0e-3) then
           relative_error = abs(central_diff_imag - ad_result_imag) / abs(ad_result_imag)
-          if (relative_error < 100.0) max_error_z = max(max_error_z, relative_error)
-          if (relative_error > 2.0e-1 .and. relative_error < 100.0) pass = .false.
+          max_error_z = max(max_error_z, relative_error)
+          if (relative_error > 5.0e-2) pass = .false.
         end if
       end do
     end do

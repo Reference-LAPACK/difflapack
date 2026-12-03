@@ -4,14 +4,21 @@ program test_dgelss_b
   implicit none
 
   external :: dgelss, dgelss_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m
   double precision, parameter :: h = 1.0d-6
   integer, parameter :: k = min(m, n)
 
   integer :: info, info_fd, i, j, lwk, rank, rank_fd
-  integer :: seed_array(33)
-  double precision :: rval, wq(1), rcond
+  integer :: iseed(4)
+  double precision :: rval(1), wq(1), rcond
   double precision, allocatable :: work(:)
 
   double precision :: a(lda, n), b(ldb, nrhs)
@@ -33,13 +40,12 @@ program test_dgelss_b
   write (*, '(1x,a)') 'Testing DGELSS_B (reverse / adjoint LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1122, 3427, 3900, 1899/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   do j = 1, min(m, n)
@@ -48,35 +54,35 @@ program test_dgelss_b
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_dir(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_dir(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      b_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, n
-      call random_number(rval)
-      x_bar(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      x_bar(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do i = 1, k
-    call random_number(rval)
-    s_bar(i) = rval * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, rval)
+    s_bar(i) = rval(1) * 2.0d0 - 1.0d0
   end do
 
   rcond = -1.0d0

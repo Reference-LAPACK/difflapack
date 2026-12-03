@@ -1,7 +1,15 @@
 ! Vector derivative validation for CHEGVX_DV
 program test_chegvx_dv
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
   external :: chegvx, chegvx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, ndir = 2
   real, parameter :: h = 1.0e-3, denom_tol = 1.0e-6, gap_tol = 5.0e-4
   real, parameter :: rel_tol = 1.0e-2, fd_floor = 1.0e-5
@@ -18,8 +26,8 @@ program test_chegvx_dv
   complex, allocatable :: work(:), workd(:,:)
   real, allocatable :: rwork(:), rworkd(:,:)
   integer, allocatable :: iwork(:), iwork_fd(:)
-  integer :: i, j, idir, k, mfd, seed_array(33), validated, skipped, failed
-  real :: r1, r2, lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
+  integer :: i, j, idir, k, mfd, iseed(4), validated, skipped, failed
+  real :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
   complex :: numc, denc
   complex :: zfd(ldz,n)
   integer :: ifail_fd(n)
@@ -35,8 +43,7 @@ program test_chegvx_dv
   lwork = 2*n
   lrwork = 7*n
   allocate(work(lwork), workd(ndir, lwork), rwork(lrwork), rworkd(ndir, lrwork), iwork(5*n))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/266, 1090, 1812, 2719/)
   a = (0.0e0, 0.0e0)
   b = (0.0e0, 0.0e0)
   do i = 1, n
@@ -45,10 +52,10 @@ program test_chegvx_dv
   end do
   do j = 1, n
     do i = j+1, n
-      call random_number(r1); call random_number(r2)
-      a(i,j) = cmplx((r1*2-1)*0.05e0, (r2*2-1)*0.05e0)
-      call random_number(r1); call random_number(r2)
-      b(i,j) = cmplx((r1*2-1)*0.03e0, (r2*2-1)*0.03e0)
+      call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+      a(i,j) = cmplx((r1(1)*2-1)*0.05e0, (r2(1)*2-1)*0.05e0)
+      call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+      b(i,j) = cmplx((r1(1)*2-1)*0.03e0, (r2(1)*2-1)*0.03e0)
       a(j,i) = conjg(a(i,j))
       b(j,i) = conjg(b(i,j))
     end do
@@ -56,12 +63,12 @@ program test_chegvx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        call random_number(r2)
-        ad(idir, i, j) = cmplx(r1*2-1, r2*2-1)*0.001
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        ad(idir, i, j) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.001
         if (i == j) ad(idir, i, j) = cmplx(real(ad(idir, i, j)), 0.0e0)
-        call random_number(r1); call random_number(r2)
-        bd(idir, i, j) = cmplx(r1*2-1, r2*2-1)*0.001
+        call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+        bd(idir, i, j) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.001
         if (i == j) bd(idir, i, j) = cmplx(real(bd(idir, i, j)), 0.0e0)
       end do
     end do
@@ -73,6 +80,7 @@ program test_chegvx_dv
     end do
   end do
   allocate(iwork_fd(5*n))
+  call make_well_separated_herm_cp(a, lda, n, uplo)
   a0 = a; b0 = b; ad0 = ad; bd0 = bd
   call chegvx_dv(itype, jobz, range, uplo, n, a, ad, lda, b, bd, ldb, vl, vu, il, iu, &
     abstol, m, w, wd, z, zd, ldz, work, workd, lwork, rwork, rworkd, lrwork, iwork, ifail, info, ndir)

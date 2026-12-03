@@ -14,9 +14,9 @@ program test_sspsvx_dv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, kk, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok
-  real :: rval, max_err, rel_err, central_diff
+  real :: rval(1), max_err, rel_err, central_diff
   real :: ap(npack), afp(npack), ad(ndir, npack), b(ldb, nrhs), x(ldx, nrhs), bd(ndir, ldb, nrhs)
   real :: ap_orig(npack), ad_orig(ndir, npack), b_orig(ldb, nrhs), bd_orig(ndir, ldb, nrhs)
   real :: work(3 * n), ferr(nrhs), berr(nrhs), rcond
@@ -26,6 +26,13 @@ program test_sspsvx_dv
   real :: apdir(npack)
 
   external :: sspsvx, sspsvx_dv, sspsvx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -35,8 +42,7 @@ program test_sspsvx_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/831, MOD(1567+(42 + strict_try - 1)*7, 4096), MOD(2145+(42 + strict_try - 1)*13, 4096), 2*MOD(1038+(42 + strict_try - 1)*19, 2048)+1/)
       kk = 0
       do j = 1, n
         do i = j, n
@@ -48,8 +54,8 @@ program test_sspsvx_dv
               ap_orig(kk) = 2.5e0 * real(n)
             end if
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval * 2.0e0 - 1.0e0) * 0.25e0
+            call slarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1) * 2.0e0 - 1.0e0) * 0.25e0
           end if
         end do
       end do
@@ -58,22 +64,22 @@ program test_sspsvx_dv
         do j = 1, n
           do i = j, n
             kk = kk + 1
-            call random_number(rval)
-            ad_orig(idir, kk) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+            call slarnv(1, iseed, 1, rval)
+            ad_orig(idir, kk) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
           end do
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            bd_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+            call slarnv(1, iseed, 1, rval)
+            bd_orig(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
           end do
         end do
       end do

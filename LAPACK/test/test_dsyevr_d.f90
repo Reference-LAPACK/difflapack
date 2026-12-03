@@ -8,6 +8,13 @@ program test_dsyevr_d
   
   ! External procedures
   external :: dsyevr, dsyevr_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   ! Test parameters
   integer, parameter :: n = 4  ! Matrix size for test
@@ -81,7 +88,7 @@ program test_dsyevr_d
   
   ! Temporary variables
   integer :: i, j, uplo_idx, jobz_idx
-  integer :: seed_array(33)
+  integer :: iseed(4)
   character :: uplo_values(2)
   character :: jobz_values(2)
   
@@ -126,8 +133,7 @@ program test_dsyevr_d
     
     ! Initialize test data with random numbers (like JAX)
     ! Initialize random seed for reproducible results (same seed for both tests)
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/514, 3451, 509, 4079/)
     
     ! Initialize symmetric matrix A based on UPLO
     a = 0.0d0
@@ -135,7 +141,7 @@ program test_dsyevr_d
       ! Lower triangle
       do j = 1, n
         do i = j, n
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = a(i, j) * 2.0 - 1.0  ! Scale to [-1,1]
         end do
       end do
@@ -143,7 +149,7 @@ program test_dsyevr_d
       ! Upper triangle
       do j = 1, n
         do i = 1, j
-          call random_number(a(i, j))
+          call dlarnv(1, iseed, 1, a(i, j))
           a(i, j) = a(i, j) * 2.0 - 1.0  ! Scale to [-1,1]
         end do
       end do
@@ -169,14 +175,14 @@ program test_dsyevr_d
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(ad(i, j))
+          call dlarnv(1, iseed, 1, ad(i, j))
           ad(i, j) = ad(i, j) * 2.0 - 1.0  ! Scale to [-1,1]
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(ad(i, j))
+          call dlarnv(1, iseed, 1, ad(i, j))
           ad(i, j) = ad(i, j) * 2.0 - 1.0  ! Scale to [-1,1]
         end do
       end do

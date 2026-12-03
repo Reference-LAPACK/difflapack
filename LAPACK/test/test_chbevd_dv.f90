@@ -2,14 +2,21 @@
 program test_chbevd_dv
   implicit none
   external :: chbevd, chbevd_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldz = n, ndir = 2
   integer, parameter :: lwork = 2*n*n + 10*n
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: info, info_fd, idir, i, j, seed_array(33)
-  real :: rval1, rval2
+  integer :: info, info_fd, idir, i, j, iseed(4)
+  real :: rval1(1), rval2(1)
 
   complex :: ab(ldab, n), abd(ndir, ldab, n)
   real :: w(n), wd(ndir, n)
@@ -32,22 +39,21 @@ program test_chbevd_dv
   logical :: has_large_errors
 
   jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/861, 4058, 329, 1711/)
 
   ab = (0.0E0, 0.0E0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab(i, j) = cmplx((rval1*2.0E0-1.0E0)*0.1E0, (rval2*2.0E0-1.0E0)*0.1E0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ab(i, j) = cmplx((rval1(1)*2.0E0-1.0E0)*0.1E0, (rval2(1)*2.0E0-1.0E0)*0.1E0)
     end do
     ab(1, j) = cmplx(real(j)*3.0E0, 0.0E0)
   end do
   do idir = 1, ndir
     do j = 1, n
       do i = 1, ldab
-        call random_number(rval1); call random_number(rval2)
-        abd(idir, i, j) = cmplx(rval1*2.0E0-1.0E0, rval2*2.0E0-1.0E0)
+        call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+        abd(idir, i, j) = cmplx(rval1(1)*2.0E0-1.0E0, rval2(1)*2.0E0-1.0E0)
       end do
       abd(idir, 1, j) = cmplx(real(abd(idir, 1, j)), 0.0E0)
     end do

@@ -12,8 +12,8 @@ program test_cgetrs_d
 
   integer :: info, info_fd, i, j, itrans
   character(len=1) :: trans
-  integer :: ipiv(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  real :: rr(1), ri(1)
   complex :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
   complex :: a_orig(lda, n), b_orig(ldb, nrhs)
   complex :: ad_orig(lda, n), bd_orig(ldb, nrhs)
@@ -24,34 +24,40 @@ program test_cgetrs_d
   real :: max_err, rel_err
 
   external :: cgetrf, cgetrs, cgetrs_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2846, MOD(1433+(42 + strict_try - 1)*7, 4096), MOD(2661+(42 + strict_try - 1)*13, 4096), 2*MOD(1834+(42 + strict_try - 1)*19, 2048)+1/)
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 4)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(real(n), 0.0e0, 4)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        ad_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        ad_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        bd_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        bd_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
     strict_ok = lapack_strict_check_cgesv(n, a_orig, lda)

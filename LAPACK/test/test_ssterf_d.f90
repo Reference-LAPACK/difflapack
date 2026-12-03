@@ -6,6 +6,13 @@ program test_ssterf_d
   implicit none
   
   external :: ssterf, ssterf_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4
   
@@ -21,29 +28,28 @@ program test_ssterf_d
   real :: d_backward(n), e_backward(n-1)
   
   integer :: i
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2513, 225, 3425, 2895/)
   
   ! Initialize random tridiagonal matrix
   do i = 1, n
-    call random_number(d_orig(i))
+    call slarnv(1, iseed, 1, d_orig(i))
     d_orig(i) = d_orig(i) * 2.0e0 - 1.0e0
   end do
   do i = 1, n-1
-    call random_number(e_orig(i))
+    call slarnv(1, iseed, 1, e_orig(i))
     e_orig(i) = e_orig(i) * 2.0e0 - 1.0e0
   end do
   call make_well_separated_tridiag_sp(d_orig, e_orig, n)
   
   ! Initialize random perturbation direction
   do i = 1, n
-    call random_number(dd_orig(i))
+    call slarnv(1, iseed, 1, dd_orig(i))
     dd_orig(i) = dd_orig(i) * 2.0e0 - 1.0e0
   end do
   do i = 1, n-1
-    call random_number(ed_orig(i))
+    call slarnv(1, iseed, 1, ed_orig(i))
     ed_orig(i) = ed_orig(i) * 2.0e0 - 1.0e0
   end do
   

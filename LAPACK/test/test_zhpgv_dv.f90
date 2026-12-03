@@ -1,9 +1,15 @@
 ! ZHPGV_DV vector test — aligned with test_zhpgv.f90 (scalar forward).
 program test_zhpgv_dv
   use test_precheck_common, only: make_well_separated_packed_zp
-  use test_forward_setup_common, only: test_forward_rng_init_default
   implicit none
   external :: zhpgv, zhpgv_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4
   integer, parameter :: npacked = n * (n + 1) / 2
@@ -22,11 +28,12 @@ program test_zhpgv_dv
   complex*16 :: ap_fwd(npacked), bp_fwd(npacked), ap_bwd(npacked), bp_bwd(npacked)
   double precision :: w_fwd(n), w_bwd(n)
 
-  integer :: info, lwork, lrwork, i, j, k, idir, seed_array(33)
-  double precision :: rval, rval2, max_error, relative_error, h_val
+  integer :: info, lwork, lrwork, i, j, k, idir, iseed(4)
+  double precision :: rval(1), rval2(1), max_error, relative_error, h_val
   double precision :: lambda, lambda_fd, dlambda
   logical :: pass
 
+  iseed = (/1722, 523, 1235, 2667/)
   h_val = 1.0d-8
   lwork = 8 * n
   lrwork = 8 * n
@@ -37,23 +44,22 @@ program test_zhpgv_dv
   write (*, *) 'Testing ZHPGV_DV (aligned with test_zhpgv.f90)'
   write (*, *) '========================================'
 
-  call test_forward_rng_init_default(seed_array)
 
   k = 1
   do j = 1, n
     do i = j, n
       if (i == j) then
-        call random_number(rval)
-        ap_orig(k) = dcmplx((rval * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
-        call random_number(rval)
-        bp_orig(k) = dcmplx(4.0d0 + dble(i) + abs(rval), 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        ap_orig(k) = dcmplx((rval(1) * 2.0d0 - 1.0d0) * 0.5d0, 0.0d0)
+        call dlarnv(1, iseed, 1, rval)
+        bp_orig(k) = dcmplx(4.0d0 + dble(i) + abs(rval(1)), 0.0d0)
       else
-        call random_number(rval)
-        call random_number(rval2)
-        ap_orig(k) = dcmplx((rval * 2.0d0 - 1.0d0) * 0.5d0, (rval2 * 2.0d0 - 1.0d0) * 0.5d0)
-        call random_number(rval)
-        call random_number(rval2)
-        bp_orig(k) = dcmplx((rval * 2 - 1) * 0.05d0, (rval2 * 2 - 1) * 0.05d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        ap_orig(k) = dcmplx((rval(1) * 2.0d0 - 1.0d0) * 0.5d0, (rval2(1) * 2.0d0 - 1.0d0) * 0.5d0)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        bp_orig(k) = dcmplx((rval(1) * 2 - 1) * 0.05d0, (rval2(1) * 2 - 1) * 0.05d0)
       end if
       k = k + 1
     end do
@@ -65,17 +71,17 @@ program test_zhpgv_dv
     do j = 1, n
       do i = j, n
         if (i == j) then
-          call random_number(rval)
-          apd(idir, k) = dcmplx(0.1d0 * (rval * 2.0d0 - 1.0d0), 0.0d0)
-          call random_number(rval)
-          bpd(idir, k) = dcmplx(0.05d0 * (rval * 2.0d0 - 1.0d0), 0.0d0)
+          call dlarnv(1, iseed, 1, rval)
+          apd(idir, k) = dcmplx(0.1d0 * (rval(1) * 2.0d0 - 1.0d0), 0.0d0)
+          call dlarnv(1, iseed, 1, rval)
+          bpd(idir, k) = dcmplx(0.05d0 * (rval(1) * 2.0d0 - 1.0d0), 0.0d0)
         else
-          call random_number(rval)
-          call random_number(rval2)
-          apd(idir, k) = dcmplx(0.1d0 * (rval * 2.0d0 - 1.0d0), 0.1d0 * (rval2 * 2.0d0 - 1.0d0))
-          call random_number(rval)
-          call random_number(rval2)
-          bpd(idir, k) = dcmplx(0.05d0 * (rval * 2.0d0 - 1.0d0), 0.05d0 * (rval2 * 2.0d0 - 1.0d0))
+          call dlarnv(1, iseed, 1, rval)
+          call dlarnv(1, iseed, 1, rval2)
+          apd(idir, k) = dcmplx(0.1d0 * (rval(1) * 2.0d0 - 1.0d0), 0.1d0 * (rval2(1) * 2.0d0 - 1.0d0))
+          call dlarnv(1, iseed, 1, rval)
+          call dlarnv(1, iseed, 1, rval2)
+          bpd(idir, k) = dcmplx(0.05d0 * (rval(1) * 2.0d0 - 1.0d0), 0.05d0 * (rval2(1) * 2.0d0 - 1.0d0))
         end if
         k = k + 1
       end do

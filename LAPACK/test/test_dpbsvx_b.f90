@@ -14,9 +14,9 @@ program test_dpbsvx_b
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, jj, ii, kr
-  integer :: iwork(n), seed_array(33)
+  integer :: iwork(n), iseed(4)
   logical :: strict_ok
-  double precision :: rval, vjp_ad, vjp_fd, j_p, j_m, rel_err
+  double precision :: rval(1), vjp_ad, vjp_fd, j_p, j_m, rel_err
   double precision :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
   double precision :: adb(ldab, n), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   double precision :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -27,6 +27,13 @@ program test_dpbsvx_b
   character(len=1) :: equed
 
   external :: dpbsvx, dpbsvx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -36,8 +43,7 @@ program test_dpbsvx_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1256, MOD(1042+(42 + strict_try - 1)*7, 4096), MOD(689+(42 + strict_try - 1)*13, 4096), 2*MOD(1159+(42 + strict_try - 1)*19, 2048)+1/)
       ab_orig = 0.0d0
       do jj = 1, n
         do ii = jj, min(n, jj + kd)
@@ -45,17 +51,17 @@ program test_dpbsvx_b
           if (ii == jj) then
             ab_orig(kr, jj) = 5.0d0 * dble(n)
           else
-            call random_number(rval)
-            ab_orig(kr, jj) = (rval * 2.0d0 - 1.0d0) * 0.2d0
+            call dlarnv(1, iseed, 1, rval)
+            ab_orig(kr, jj) = (rval(1) * 2.0d0 - 1.0d0) * 0.2d0
           end if
         end do
       end do
       ab_dir = 0.0d0
       do jj = 1, n
         do ii = jj, min(n, jj + kd)
-          call random_number(rval)
+          call dlarnv(1, iseed, 1, rval)
           kr = 1 + ii - jj
-          ab_dir(kr, jj) = (rval * 2.0d0 - 1.0d0) * 0.06d0
+          ab_dir(kr, jj) = (rval(1) * 2.0d0 - 1.0d0) * 0.06d0
         end do
       end do
       ! Convert ab_dir from L to U format if needed
@@ -70,20 +76,20 @@ program test_dpbsvx_b
       end if
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_dir(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          x_bar(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
     ! Convert banded storage from L to U format if needed

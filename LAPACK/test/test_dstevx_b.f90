@@ -1,6 +1,13 @@
 program test_dstevx_b
   implicit none
   external :: dstevx, dstevx_b, dlacpy
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ne=n-1, ldz=n
   character :: jobz, range
   integer :: info, m, i, j
@@ -8,11 +15,11 @@ program test_dstevx_b
   double precision :: d(n), e(ne), z(ldz,n), w(n), wd(n), zd(ldz,n), dd(n), ed(ne)
   double precision :: d0(n), e0(ne), ddir(n), edir(ne), dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n), z0(ldz,n), zp(ldz,n), zm(ldz,n)
   double precision :: work(7*n), workd(7*n), vjp_ad, vjp_fd, dw, dz, abs_err, abs_ref, rel_err
-  integer :: iwork(5*n), ifail(n), seed_array(33)
+  integer :: iwork(5*n), ifail(n), iseed(4)
   jobz='V'; range='A'; vl=0d0; vu=0d0; abstol=0d0; h=1d-6
-  seed_array=42; call random_seed(put=seed_array)
-  do i=1,n; d(i)=dble(i); call random_number(ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0; call random_number(wd(i)); wd(i)=wd(i)*2d0-1d0; end do
-  do i=1,ne; call random_number(e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0; call random_number(edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0; end do
+  iseed = (/1630, 1418, 891, 3201/)
+  do i=1,n; d(i)=dble(i); call dlarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2d0-1d0)*0.12d0; call dlarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2d0-1d0; end do
+  do i=1,ne; call dlarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2d0-1d0)*0.15d0; call dlarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2d0-1d0)*0.1d0; end do
   zd = 0.0d0
   d0=d; e0=e
   call dstevx(jobz,range,n,d,e,vl,vu,0,0,abstol,m,w,z,ldz,work,iwork,ifail,info); if(info/=0 .or. m/=n) stop 0

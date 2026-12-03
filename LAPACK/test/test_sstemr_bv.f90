@@ -4,11 +4,18 @@ program test_sstemr_bv
   implicit none
 
   external :: sstemr, sstemr_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 4, ldz = n
-  integer :: info, i, idir, it, n_checked, m, lwork_opt, liwork_opt, lw, liw, seed_array(33), il, iu, nzc
+  integer :: info, i, idir, it, n_checked, m, lwork_opt, liwork_opt, lw, liw, iseed(4), il, iu, nzc
   integer :: isuppz(2 * n)
   character :: jobz, range
   logical :: tryrac, suite_ok, workspace_ok
@@ -21,7 +28,7 @@ program test_sstemr_bv
   real, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:)
   real :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err
-  real :: w_ref(n), r1, fail_tol
+  real :: w_ref(n), r1(1), fail_tol
 
   h = 1.0e-3
   jobz = 'V'
@@ -54,23 +61,22 @@ program test_sstemr_bv
   end if
 
   if (workspace_ok) then
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3925, 2894, 2950, 841/)
     do i = 1, n
       d(i) = real(i)
     end do
     do i = 1, n - 1
-      call random_number(e(i))
+      call slarnv(1, iseed, 1, e(i))
       e(i) = (e(i) * 2.0e0 - 1.0e0) * 0.15e0
     end do
     e(n) = 0.0e0
     do idir = 1, ndir
       do i = 1, n
-        call random_number(ddir_full(idir, i))
+        call slarnv(1, iseed, 1, ddir_full(idir, i))
         ddir_full(idir, i) = (ddir_full(idir, i) * 2.0e0 - 1.0e0) * 0.12e0
       end do
       do i = 1, n
-        call random_number(edir_full(idir, i))
+        call slarnv(1, iseed, 1, edir_full(idir, i))
         edir_full(idir, i) = (edir_full(idir, i) * 2.0e0 - 1.0e0) * 0.1e0
       end do
       edir_full(idir, n) = 0.0e0
@@ -91,7 +97,7 @@ program test_sstemr_bv
         suite_ok = .false.
       else
         do i = 1, n
-          call random_number(wd(i))
+          call slarnv(1, iseed, 1, wd(i))
         end do
         max_rel_err = 0.0e0
         n_checked = 0
@@ -102,8 +108,8 @@ program test_sstemr_bv
             end do
           else
             do i = 1, n
-              call random_number(r1)
-              wd(i) = (r1 * 2.0e0 - 1.0e0)
+              call slarnv(1, iseed, 1, r1)
+              wd(i) = (r1(1) * 2.0e0 - 1.0e0)
             end do
           end if
 

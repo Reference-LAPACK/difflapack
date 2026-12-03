@@ -1,8 +1,16 @@
 ! Scalar reverse-mode test for CHEGV (itype=1), full spectrum.
 program test_chegv_b
+  use test_precheck_common, only: make_well_separated_herm_cp
   implicit none
 
   external :: chegv, chegv_b, clacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n
   integer, parameter :: itype = 1
@@ -29,10 +37,10 @@ program test_chegv_b
 
   real :: vjp_ad, vjp_fd
   real :: abs_error, abs_reference, relative_error
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
 
   integer :: i, j
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -48,8 +56,7 @@ program test_chegv_b
     write(*,*) 'Testing CHEGV_B (itype=1) with UPLO=', uplo
     write(*,*) '========================================'
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/3997, 1209, 78, 1193/)
 
     a = (0.0E0, 0.0E0)
     b = (0.0E0, 0.0E0)
@@ -61,23 +68,23 @@ program test_chegv_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
-          call random_number(rval1)
-          call random_number(rval2)
-          b(i, j) = cmplx((rval1*2-1)*0.08E0, (rval2*2-1)*0.08E0)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1)*2-1)*0.1E0, (rval2(1)*2-1)*0.1E0)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          b(i, j) = cmplx((rval1(1)*2-1)*0.08E0, (rval2(1)*2-1)*0.08E0)
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1*2-1)*0.1E0, (rval2*2-1)*0.1E0)
-          call random_number(rval1)
-          call random_number(rval2)
-          b(i, j) = cmplx((rval1*2-1)*0.08E0, (rval2*2-1)*0.08E0)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1)*2-1)*0.1E0, (rval2(1)*2-1)*0.1E0)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          b(i, j) = cmplx((rval1(1)*2-1)*0.08E0, (rval2(1)*2-1)*0.08E0)
         end do
       end do
     end if
@@ -85,6 +92,7 @@ program test_chegv_b
     a_orig = a
     b_orig = b
 
+    call make_well_separated_herm_cp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     call chegv(itype, jobz, uplo, n, a, lda, b, ldb, w_orig, work, lwork, rwork, info)
@@ -95,14 +103,14 @@ program test_chegv_b
     call clacpy('A', n, n, a, lda, z_orig, ldz)
 
     do i = 1, n
-      call random_number(rval1)
-      wd(i) = rval1 * 2.0E0 - 1.0E0
+      call slarnv(1, iseed, 1, rval1)
+      wd(i) = rval1(1) * 2.0E0 - 1.0E0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = cmplx(rval1 * 2.0E0 - 1.0E0, rval2 * 2.0E0 - 1.0E0)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1) * 2.0E0 - 1.0E0, rval2(1) * 2.0E0 - 1.0E0)
       end do
     end do
 
@@ -111,32 +119,32 @@ program test_chegv_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = cmplx((rval1*2-1)*0.15E0, 0.0E0)
-            b_dir(i, j) = cmplx((rval2*2-1)*0.12E0, 0.0E0)
+            a_dir(i, j) = cmplx((rval1(1)*2-1)*0.15E0, 0.0E0)
+            b_dir(i, j) = cmplx((rval2(1)*2-1)*0.12E0, 0.0E0)
           else
-            a_dir(i, j) = cmplx((rval1*2-1)*0.15E0, (rval2*2-1)*0.15E0)
-            call random_number(rval1)
-            call random_number(rval2)
-            b_dir(i, j) = cmplx((rval1*2-1)*0.12E0, (rval2*2-1)*0.12E0)
+            a_dir(i, j) = cmplx((rval1(1)*2-1)*0.15E0, (rval2(1)*2-1)*0.15E0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            b_dir(i, j) = cmplx((rval1(1)*2-1)*0.12E0, (rval2(1)*2-1)*0.12E0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = cmplx((rval1*2-1)*0.15E0, 0.0E0)
-            b_dir(i, j) = cmplx((rval2*2-1)*0.12E0, 0.0E0)
+            a_dir(i, j) = cmplx((rval1(1)*2-1)*0.15E0, 0.0E0)
+            b_dir(i, j) = cmplx((rval2(1)*2-1)*0.12E0, 0.0E0)
           else
-            a_dir(i, j) = cmplx((rval1*2-1)*0.15E0, (rval2*2-1)*0.15E0)
-            call random_number(rval1)
-            call random_number(rval2)
-            b_dir(i, j) = cmplx((rval1*2-1)*0.12E0, (rval2*2-1)*0.12E0)
+            a_dir(i, j) = cmplx((rval1(1)*2-1)*0.15E0, (rval2(1)*2-1)*0.15E0)
+            call slarnv(1, iseed, 1, rval1)
+            call slarnv(1, iseed, 1, rval2)
+            b_dir(i, j) = cmplx((rval1(1)*2-1)*0.12E0, (rval2(1)*2-1)*0.12E0)
           end if
         end do
       end do

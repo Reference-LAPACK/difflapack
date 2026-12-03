@@ -1,6 +1,7 @@
 ! Test program for SSPGVD using SSPGVD_D
 ! Packed generalized eigenvalue problem
 program test_sspgvd_d
+  use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   
   integer, parameter :: n = 4
@@ -22,12 +23,12 @@ program test_sspgvd_d
   REAL :: w_forward(n), w_backward(n)
   
   integer :: info, lwork, liwork
-  integer :: i, j, k, seed_array(33)
-  REAL :: rval, max_error, relative_error, h_val
+  integer :: i, j, k, iseed(4)
+  REAL :: rval(1), max_error, relative_error, h_val
   REAL :: lambda, lambda_fd, dlambda
   logical :: pass
   
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   ! SSPGVD workspace requirements for JOBZ='V', N>1:
   !   LWORK >= 1 + 6*N + 2*N**2, LIWORK >= 3 + 5*N
   ! For N=4: LWORK >= 57, LIWORK >= 23
@@ -42,32 +43,32 @@ program test_sspgvd_d
   write(*,*) 'Testing SSPGVD with SSPGVD_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/4088, 2925, 3041, 3827/)
   
   ! Generate symmetric matrices in packed format (lower triangular)
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = rval * 2.0 - 1.0
+      call slarnv(1, iseed, 1, rval)
+      ap_orig(k) = rval(1) * 2.0 - 1.0
       if (i == j) then
         ! Make diagonal elements positive and large enough for positive definiteness
-        call random_number(rval)
-        bp_orig(k) = 1.0 + 0.5 * real(i) + (rval*2-1) * 0.1
+        call slarnv(1, iseed, 1, rval)
+        bp_orig(k) = 1.0 + 0.5 * real(i) + (rval(1)*2-1) * 0.1
       else
-        call random_number(rval)
-        bp_orig(k) = (rval*2-1) * 0.05
+        call slarnv(1, iseed, 1, rval)
+        bp_orig(k) = (rval(1)*2-1) * 0.05
       end if
-      call random_number(rval)
-      apd_orig(k) = 0.1 * (rval * 2.0 - 1.0)
-      call random_number(rval)
-      bpd_orig(k) = 0.05 * (rval * 2.0 - 1.0)
+      call slarnv(1, iseed, 1, rval)
+      apd_orig(k) = 0.1 * (rval(1) * 2.0 - 1.0)
+      call slarnv(1, iseed, 1, rval)
+      bpd_orig(k) = 0.05 * (rval(1) * 2.0 - 1.0)
       k = k + 1
     end do
   end do
   
   ! Call derivative routine
+  call make_well_separated_packed_sp(ap_orig, n, 'L')
   ap = ap_orig
   bp = bp_orig
   apd = apd_orig
@@ -153,6 +154,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   REAL :: w_temp(n_in)
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

@@ -11,8 +11,8 @@ program test_dgetrf_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir, ii, jj
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  double precision :: rval
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rval(1)
   ! Tapenade-style vector layout: leading dimension is direction
   double precision :: a(lda, n), ad(ndir, lda, n)
   double precision :: a_orig(lda, n), ad_orig(ndir, lda, n)
@@ -21,6 +21,13 @@ program test_dgetrf_dv
   double precision :: rel_err, max_err, central_diff
 
   external :: dgetrf, dgetrf_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing DGETRF_DV (vector forward)'
@@ -28,13 +35,12 @@ program test_dgetrf_dv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3200, MOD(1224+(42 + strict_try - 1)*7, 4096), MOD(1626+(42 + strict_try - 1)*13, 4096), 2*MOD(1423+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+        call dlarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
       end do
       a_orig(j, j) = a_orig(j, j) + dble(n)
     end do
@@ -42,8 +48,8 @@ program test_dgetrf_dv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rval)
-          ad_orig(idir, i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          ad_orig(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
     end do

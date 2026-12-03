@@ -1,6 +1,7 @@
 ! Test program for CHBGVD using CHBGVD_D
 ! Generalized Hermitian banded eigenvalue with divide-and-conquer.
 program test_chbgvd_d
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
 
   integer, parameter :: n = 4
@@ -24,12 +25,19 @@ program test_chbgvd_d
   real :: w_forward(n), w_backward(n), w_base(n), w_ref(n)
   complex, allocatable :: z_ref(:,:), z_fwd(:,:), z_bwd(:,:)
 
-  integer :: i, j, seed_array(33), n_checked
-  real :: rval1, rval2, max_error, relative_error, h_val
+  integer :: i, j, iseed(4), n_checked
+  real :: rval1(1), rval2(1), max_error, relative_error, h_val
   real :: lambda, lambda_fd, dlambda, gap, gap_tol
   logical :: pass
 
   external :: chbgvd, chbgvd_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   lwork = -1; liwork = -1; lrwork = -1
   allocate(work(1), rwork(1), iwork(1))
@@ -51,19 +59,18 @@ program test_chbgvd_d
   write(*,*) 'Testing CHBGVD with CHBGVD_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3837, 1745, 2000, 1953/)
 
   ab_orig = (0.0e0, 0.0e0)
   bb_orig = (0.0e0, 0.0e0)
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(1+i-j, j) = cmplx((rval1*2.0e0-1.0e0)*0.1e0, (rval2*2.0e0-1.0e0)*0.1e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ab_orig(1+i-j, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.1e0, (rval2(1)*2.0e0-1.0e0)*0.1e0)
       if (i == j) then
         ab_orig(1, j) = cmplx(1.0e0 + real(i)*0.5e0, 0.0e0)
-        call random_number(rval1)
-        bb_orig(1, j) = cmplx(4.0e0 + 0.2e0*real(i) + 0.1e0*rval1, 0.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        bb_orig(1, j) = cmplx(4.0e0 + 0.2e0*real(i) + 0.1e0*rval1(1), 0.0e0)
       else
         bb_orig(1+i-j, j) = (0.0e0, 0.0e0)
       end if
@@ -74,16 +81,17 @@ program test_chbgvd_d
   bbd_orig = (0.0e0, 0.0e0)
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval1); call random_number(rval2)
-      abd_orig(1+i-j, j) = cmplx((rval1*2.0e0-1.0e0)*0.001e0, (rval2*2.0e0-1.0e0)*0.001e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      abd_orig(1+i-j, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.001e0, (rval2(1)*2.0e0-1.0e0)*0.001e0)
       if (i == j) then
         abd_orig(1, j) = cmplx(real(abd_orig(1, j)), 0.0e0)
-        call random_number(rval1)
-        bbd_orig(1, j) = cmplx((rval1*2.0e0-1.0e0)*0.01e0, 0.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        bbd_orig(1, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.01e0, 0.0e0)
       end if
     end do
   end do
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig; bb = bb_orig; abd = abd_orig; bbd = bbd_orig
   call chbgvd_d(itype, 'V', 'L', n, kd, ab, abd, ldab, bb, bbd, ldbb, w, wd, &
                 work, workd, lwork, iwork, iworkd, liwork, info)

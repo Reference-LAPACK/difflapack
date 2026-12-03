@@ -1,10 +1,18 @@
 program test_ssygvd_b
+  use test_precheck_common, only: make_well_separated_sym_sp
   implicit none
   external :: ssygvd, ssygvd_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, lda=n, ldb=n, ldz=n, itype=1
   character :: jobz, uplo
-  integer :: info, lwork, liwork, i, j, uplo_idx, seed_array(33)
-  real :: h, r
+  integer :: info, lwork, liwork, i, j, uplo_idx, iseed(4)
+  real :: h, r(1)
   real :: a(lda,n), b(ldb,n), ad(lda,n), bd(ldb,n), w(n), wd(n), z(ldz,n), zd(ldz,n)
   real :: a0(lda,n), b0(ldb,n), adir(lda,n), bdir(ldb,n), ap(lda,n), am(lda,n), bp(ldb,n), bm(ldb,n)
   real :: wp(n), wm(n), vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err
@@ -16,26 +24,27 @@ program test_ssygvd_b
   lwork=max(1,int(work(1))); liwork=max(1,iwork(1)); deallocate(work,iwork); allocate(work(lwork),workd(lwork),iwork(liwork))
   do uplo_idx=1,2
     if(uplo_idx==1) then; uplo='L'; else; uplo='U'; end if
-    seed_array=42+uplo_idx; call random_seed(put=seed_array)
+    iseed = (/666, MOD(1486+(42+uplo_idx)*7, 4096), MOD(1278+(42+uplo_idx)*13, 4096), 2*MOD(1900+(42+uplo_idx)*19, 2048)+1/)
     a0=0.0; b0=0.0; adir=0.0; bdir=0.0
-    do i=1,n; a0(i,i)=real(i); b0(i,i)=real(n+3+i); call random_number(r); wd(i)=r*2.0-1.0; end do
+    do i=1,n; a0(i,i)=real(i); b0(i,i)=real(n+3+i); call slarnv(1, iseed, 1, r); wd(i)=r(1)*2.0-1.0; end do
     if (uplo=='L') then
       do j=1,n; do i=j+1,n
-        call random_number(r); a0(i,j)=(r*2.0-1.0)*0.1
-        call random_number(r); b0(i,j)=(r*2.0-1.0)*0.08
-        call random_number(r); adir(i,j)=(r*2.0-1.0)*0.15
-        call random_number(r); bdir(i,j)=(r*2.0-1.0)*0.12
+        call slarnv(1, iseed, 1, r); a0(i,j)=(r(1)*2.0-1.0)*0.1
+        call slarnv(1, iseed, 1, r); b0(i,j)=(r(1)*2.0-1.0)*0.08
+        call slarnv(1, iseed, 1, r); adir(i,j)=(r(1)*2.0-1.0)*0.15
+        call slarnv(1, iseed, 1, r); bdir(i,j)=(r(1)*2.0-1.0)*0.12
       end do; end do
-      do i=1,n; call random_number(r); adir(i,i)=(r*2.0-1.0)*0.15; call random_number(r); bdir(i,i)=(r*2.0-1.0)*0.05; end do
+      do i=1,n; call slarnv(1, iseed, 1, r); adir(i,i)=(r(1)*2.0-1.0)*0.15; call slarnv(1, iseed, 1, r); bdir(i,i)=(r(1)*2.0-1.0)*0.05; end do
     else
       do j=1,n; do i=1,j-1
-        call random_number(r); a0(i,j)=(r*2.0-1.0)*0.1
-        call random_number(r); b0(i,j)=(r*2.0-1.0)*0.08
-        call random_number(r); adir(i,j)=(r*2.0-1.0)*0.15
-        call random_number(r); bdir(i,j)=(r*2.0-1.0)*0.12
+        call slarnv(1, iseed, 1, r); a0(i,j)=(r(1)*2.0-1.0)*0.1
+        call slarnv(1, iseed, 1, r); b0(i,j)=(r(1)*2.0-1.0)*0.08
+        call slarnv(1, iseed, 1, r); adir(i,j)=(r(1)*2.0-1.0)*0.15
+        call slarnv(1, iseed, 1, r); bdir(i,j)=(r(1)*2.0-1.0)*0.12
       end do; end do
-      do i=1,n; call random_number(r); adir(i,i)=(r*2.0-1.0)*0.15; call random_number(r); bdir(i,i)=(r*2.0-1.0)*0.05; end do
+      do i=1,n; call slarnv(1, iseed, 1, r); adir(i,i)=(r(1)*2.0-1.0)*0.15; call slarnv(1, iseed, 1, r); bdir(i,i)=(r(1)*2.0-1.0)*0.05; end do
     end if
+    call make_well_separated_sym_sp(a0, lda, n, uplo)
     a=a0; b=b0; ad=0.0; bd=0.0; workd=0.0
     call ssygvd_b(itype,jobz,uplo,n,a,ad,lda,b,bd,ldb,w,wd,z,zd,ldz,work,workd,lwork,iwork,liwork,info); if(info/=0) then; write(*,*)'SKIP: LAPACK INFO=',info; stop 0; endif
     vjp_ad=0.0

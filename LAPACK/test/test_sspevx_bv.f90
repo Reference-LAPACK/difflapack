@@ -4,6 +4,13 @@ program test_sspevx_bv
   implicit none
 
   external :: sspevx, sspevx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -37,7 +44,7 @@ program test_sspevx_bv
   logical :: suite_all, uplo_pass
 
   integer :: i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   range = 'A'
@@ -62,11 +69,10 @@ program test_sspevx_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1541, MOD(3919+(42 + uplo_idx)*7, 4096), MOD(1412+(42 + uplo_idx)*13, 4096), 2*MOD(501+(42 + uplo_idx)*19, 2048)+1/)
 
     do k = 1, np
-      call random_number(ap_orig(k))
+      call slarnv(1, iseed, 1, ap_orig(k))
       ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
     end do
     call make_well_separated_packed_sp(ap_orig, n, uplo)
@@ -74,7 +80,7 @@ program test_sspevx_bv
     ap_dir_full = 0.0e0
     do idir = 1, ndir
       do k = 1, np
-        call random_number(ap_dir_full(idir, k))
+        call slarnv(1, iseed, 1, ap_dir_full(idir, k))
         ap_dir_full(idir, k) = (ap_dir_full(idir, k) * 2.0e0 - 1.0e0) * 0.2e0
       end do
     end do
@@ -90,11 +96,11 @@ program test_sspevx_bv
     else
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call slarnv(1, iseed, 1, zd(i, j))
       end do
     end do
 
@@ -112,12 +118,12 @@ program test_sspevx_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call slarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0e0 - 1.0e0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(zd(i, j))
+            call slarnv(1, iseed, 1, zd(i, j))
             zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
           end do
         end do

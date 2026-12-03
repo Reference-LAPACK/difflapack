@@ -13,8 +13,8 @@ program test_cpotrf_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  real :: rr(1), ri(1)
   complex :: a(lda, n), ad(ndir, lda, n)
   complex :: a_orig(lda, n), ad_orig(ndir, lda, n)
   complex :: a_plus(lda, n), a_minus(lda, n)
@@ -24,6 +24,13 @@ program test_cpotrf_dv
   complex :: central_diff
 
   external :: cpotrf, cpotrf_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing CPOTRF_DV (vector forward)'
@@ -39,19 +46,18 @@ program test_cpotrf_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1723, MOD(2101+(42 + strict_try - 1)*7, 4096), MOD(91+(42 + strict_try - 1)*13, 4096), 2*MOD(518+(42 + strict_try - 1)*19, 2048)+1/)
 
       if (uplo == 'L' .or. uplo == 'l') then
         do j = 1, n
           do i = j, n
             if (i == j) then
-              call random_number(rr)
-              a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 4)
+              call slarnv(1, iseed, 1, rr)
+              a_orig(i, j) = cmplx(real(n) + rr(1), 0.0e0, 4)
             else
-              call random_number(rr)
-              call random_number(ri)
-              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
+              call slarnv(1, iseed, 1, rr)
+              call slarnv(1, iseed, 1, ri)
+              a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 4)
             end if
           end do
         end do
@@ -64,12 +70,12 @@ program test_cpotrf_dv
         do j = 1, n
           do i = 1, j
             if (i == j) then
-              call random_number(rr)
-              a_orig(i, j) = cmplx(real(n) + rr, 0.0e0, 4)
+              call slarnv(1, iseed, 1, rr)
+              a_orig(i, j) = cmplx(real(n) + rr(1), 0.0e0, 4)
             else
-              call random_number(rr)
-              call random_number(ri)
-              a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 4)
+              call slarnv(1, iseed, 1, rr)
+              call slarnv(1, iseed, 1, ri)
+              a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 4)
             end if
           end do
         end do
@@ -85,12 +91,12 @@ program test_cpotrf_dv
           do j = 1, n
             do i = j, n
               if (i == j) then
-                call random_number(rr)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, 0.0e0, 4)
+                call slarnv(1, iseed, 1, rr)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, 0.0e0, 4)
               else
-                call random_number(rr)
-                call random_number(ri)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+                call slarnv(1, iseed, 1, rr)
+                call slarnv(1, iseed, 1, ri)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
               end if
             end do
           end do
@@ -103,12 +109,12 @@ program test_cpotrf_dv
           do j = 1, n
             do i = 1, j
               if (i == j) then
-                call random_number(rr)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, 0.0e0, 4)
+                call slarnv(1, iseed, 1, rr)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, 0.0e0, 4)
               else
-                call random_number(rr)
-                call random_number(ri)
-                ad_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+                call slarnv(1, iseed, 1, rr)
+                call slarnv(1, iseed, 1, ri)
+                ad_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
               end if
             end do
           end do

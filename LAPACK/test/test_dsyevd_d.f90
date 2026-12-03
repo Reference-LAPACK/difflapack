@@ -8,6 +8,13 @@ program test_dsyevd_d
   
   ! External procedures
   external :: dsyevd, dsyevd_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   ! Test parameters
   integer, parameter :: n = 4  ! Matrix size for test
@@ -46,7 +53,7 @@ program test_dsyevd_d
   
   ! Temporary variables
   integer :: i, j, m
-  integer :: seed_array(33)
+  integer :: iseed(4)
   
   ! Initialize test parameters
   uplo_values(1) = 'L'
@@ -71,13 +78,12 @@ program test_dsyevd_d
   allocate(work_fd(lwork), iwork_fd(liwork))
 
   ! Initialize random seed for reproducible results
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/807, 8, 2150, 1201/)
   
   ! Initialize symmetric matrix A (full matrix for flexibility)
   do j = 1, n
     do i = 1, n
-      call random_number(a_orig(i, j))
+      call dlarnv(1, iseed, 1, a_orig(i, j))
       a_orig(i, j) = a_orig(i, j) * 2.0d0 - 1.0d0
     end do
   end do
@@ -92,7 +98,7 @@ program test_dsyevd_d
   ! Initialize input derivative directions
   do j = 1, n
     do i = 1, n
-      call random_number(ad_orig(i, j))
+      call dlarnv(1, iseed, 1, ad_orig(i, j))
       ad_orig(i, j) = ad_orig(i, j) * 2.0d0 - 1.0d0
     end do
   end do

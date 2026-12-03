@@ -4,11 +4,18 @@ program test_ssbevx_dv
   use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbevx, ssbevx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldq = n, ldz = n, ndir = 2
   integer, parameter :: il = 1, iu = n, lwork = 7*n
   character :: jobz, range, uplo
-  integer :: info, m, idir, i, j, seed_array(33), ifail(n), iwork(5*n)
+  integer :: info, m, idir, i, j, iseed(4), ifail(n), iwork(5*n)
   real :: ab(ldab, n), abd(ndir, ldab, n), q(ldq, n), qd(ndir, ldq, n)
   real :: w(n), wd(ndir, n), z(ldz, n), zd(ndir, ldz, n)
   real :: work(lwork), workd(ndir, lwork)
@@ -26,13 +33,12 @@ program test_ssbevx_dv
   uplo = 'L'
   vl = 0.0e0
   vu = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/708, 2088, 1536, 381/)
 
   ab = 0.0e0
   do j = 1, n
     do i = 1, min(ldab, 1 + n - j)
-      call random_number(ab(i, j))
+      call slarnv(1, iseed, 1, ab(i, j))
       ab(i, j) = (ab(i, j) * 2.0e0 - 1.0e0) * 0.1
     end do
     if (1 <= ldab) ab(1, j) = 1.0e0 * j
@@ -40,7 +46,7 @@ program test_ssbevx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, ldab
-        call random_number(abd(idir, i, j))
+        call slarnv(1, iseed, 1, abd(idir, i, j))
         abd(idir, i, j) = abd(idir, i, j) * 2.0e0 - 1.0e0
       end do
     end do

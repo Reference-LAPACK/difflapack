@@ -7,9 +7,16 @@ program test_sgees_bv
   integer, parameter :: n = 4, lda = n, ldvs = n
   integer :: idir_loop, it, n_lambda, n_checked
   external :: sgees, sgees_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   logical, external :: sel_dummy_sgees
 
-  integer :: info, lwork, sdim, i, j, k, i0, seed_array(33)
+  integer :: info, lwork, sdim, i, j, k, i0, iseed(4)
   real :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   real :: wr(n), wi(n), wr_base(n), wi_base(n)
   real :: wr_p(n), wi_p(n), wr_m(n), wi_m(n)
@@ -17,7 +24,7 @@ program test_sgees_bv
   real :: vs(ldvs, n), vsd(ldvs, n)
   logical :: bwork(n)
   real, allocatable :: work(:), workd(:)
-  real :: h, r1, vjp_ad, vjp_fd, lp, lm
+  real :: h, r1(1), vjp_ad, vjp_fd, lp, lm
   real :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   real :: eps_val, cluster_tol, sep_i, scale_i
   logical :: valid(n)
@@ -38,13 +45,12 @@ program test_sgees_bv
   a_orig(3, 4) = -0.05e0
   a_orig(2, 1) = 0.03e0
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/435, 2699, 1124, 1297/)
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        adir_full(idir_loop, i, j) = (2.0e0 * r1 - 1.0e0)
+        call slarnv(1, iseed, 1, r1)
+        adir_full(idir_loop, i, j) = (2.0e0 * r1(1) - 1.0e0)
       end do
     end do
   end do
@@ -93,10 +99,10 @@ program test_sgees_bv
       do it = 1, n_trials
         wrd = 0.0e0
         wid = 0.0e0
-        call random_number(r1)
-        wrd(i0) = (2.0e0 * r1 - 1.0e0) * 0.5e0
-        call random_number(r1)
-        wid(i0) = (2.0e0 * r1 - 1.0e0) * 0.5e0
+        call slarnv(1, iseed, 1, r1)
+        wrd(i0) = (2.0e0 * r1(1) - 1.0e0) * 0.5e0
+        call slarnv(1, iseed, 1, r1)
+        wid(i0) = (2.0e0 * r1(1) - 1.0e0) * 0.5e0
 
         do idir_loop = 1, ndir
           a = a_orig

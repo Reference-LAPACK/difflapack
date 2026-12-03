@@ -14,8 +14,8 @@ program test_ssytri_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, k, idir, ii, jj
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  real :: rval(1)
   ! Tapenade-style vector layout: leading dimension is direction
   real :: a(lda, n), ad(ndir, lda, n)
   real :: a_orig(lda, n), ad_orig(ndir, lda, n)
@@ -25,6 +25,13 @@ program test_ssytri_dv
   real :: rel_err, max_err, central_diff
 
   external :: ssytrf, ssytrf_dv, ssytri, ssytri_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing SSYTRI_DV (vector forward)'
@@ -40,13 +47,12 @@ program test_ssytri_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/556, MOD(3981+(42 + strict_try - 1)*7, 4096), MOD(819+(42 + strict_try - 1)*13, 4096), 2*MOD(1341+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j + 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval*2.0e0 - 1.0e0) * 0.25e0
+        call slarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1)*2.0e0 - 1.0e0) * 0.25e0
         a_orig(j, i) = a_orig(i, j)
       end do
       if (mod(j, 2) == 0) then
@@ -59,8 +65,8 @@ program test_ssytri_dv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, j
-          call random_number(rval)
-          ad_orig(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          ad_orig(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
       do j = 1, n

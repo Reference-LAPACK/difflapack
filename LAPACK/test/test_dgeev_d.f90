@@ -24,8 +24,8 @@ program test_dgeev_d
   double precision :: vl_dummy(ldvl, n)
   
   integer :: i, j
-  integer :: seed_array(33)
-  double precision :: rval
+  integer :: iseed(4)
+  double precision :: rval(1)
   
   lwork = 4*n
   allocate(work(lwork), workd(lwork), work_fd(lwork))
@@ -35,14 +35,13 @@ program test_dgeev_d
   write(*,*) '========================================'
   write(*,*) 'Matrix size:', n
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2398, 2019, 360, 2429/)
   
   ! Initialize random general real matrix (NOT symmetric)
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   call make_well_separated_general_dp(a_orig, lda, n)
@@ -50,8 +49,8 @@ program test_dgeev_d
   ! Initialize random derivative direction
   do j = 1, n
     do i = 1, n
-      call random_number(rval)
-      ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   
@@ -90,6 +89,13 @@ contains
     double precision :: central_diff
     integer :: ii, jj
     logical :: pass
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0d0
     max_error_v = 0.0d0

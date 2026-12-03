@@ -3,6 +3,13 @@ program test_chpgv_dv
   use test_precheck_common, only: make_well_separated_packed_cp
   implicit none
   external :: chpgv, chpgv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, ldz = n, ndir = 2
   integer, parameter :: npack = n*(n+1)/2
   real, parameter :: h = 1.0e-3, denom_tol = 1.0e-6, gap_tol = 5.0e-4
@@ -19,23 +26,22 @@ program test_chpgv_dv
   complex :: work(2*n), workd(ndir, 2*n)
   real :: rwork(3*n-2)
   complex :: af(n,n), bf(n,n), adf(n,n), bdf(n,n), numc, denc
-  integer :: seed_array(33)
-  real :: r1, r2, lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
+  integer :: iseed(4)
+  real :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
   itype = 1
   jobz = 'V'
   uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3288, 2582, 2238, 871/)
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(r1)
-      call random_number(r2)
-      ap(k) = cmplx(r1*2-1, r2*2-1)*0.5
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      ap(k) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.5
       if (i == j) ap(k) = cmplx(real(ap(k)), 0.0e0)
-      call random_number(r1); call random_number(r2)
-      bp(k) = cmplx(r1*2-1, r2*2-1)*0.2
+      call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+      bp(k) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.2
       if (i == j) bp(k) = bp(k) + (1.5e0, 0.0e0)
     end do
   end do
@@ -45,12 +51,12 @@ program test_chpgv_dv
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(r1)
-        call random_number(r2)
-        apd(idir, k) = cmplx(r1*2-1, r2*2-1)*0.001
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        apd(idir, k) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.001
         if (i == j) apd(idir, k) = cmplx(real(apd(idir, k)), 0.0e0)
-        call random_number(r1); call random_number(r2)
-        bpd(idir, k) = cmplx(r1*2-1, r2*2-1)*0.001
+        call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+        bpd(idir, k) = cmplx(r1(1)*2-1, r2(1)*2-1)*0.001
         if (i == j) bpd(idir, k) = cmplx(real(bpd(idir, k)), 0.0e0)
       end do
     end do

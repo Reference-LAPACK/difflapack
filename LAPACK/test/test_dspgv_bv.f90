@@ -4,6 +4,13 @@ program test_dspgv_bv
   implicit none
 
   external :: dspgv, dspgv_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -38,7 +45,7 @@ program test_dspgv_bv
   logical :: suite_all, uplo_pass
 
   integer :: i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -57,19 +64,18 @@ program test_dspgv_bv
     write (*, *) 'Directions (ndir): ', ndir
     write (*, *) ''
 
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/1330, MOD(1337+(42 + uplo_idx)*7, 4096), MOD(3952+(42 + uplo_idx)*13, 4096), 2*MOD(740+(42 + uplo_idx)*19, 2048)+1/)
 
     k = 1
     if (uplo == 'U') then
       do j = 1, n
         do i = 1, j
-          call random_number(ap_orig(k))
+          call dlarnv(1, iseed, 1, ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
             bp_orig(k) = real(n + 3)
           else
-            call random_number(bp_orig(k))
+            call dlarnv(1, iseed, 1, bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
           end if
           k = k + 1
@@ -78,12 +84,12 @@ program test_dspgv_bv
     else
       do j = 1, n
         do i = j, n
-          call random_number(ap_orig(k))
+          call dlarnv(1, iseed, 1, ap_orig(k))
           ap_orig(k) = (ap_orig(k) * 2.0d0 - 1.0d0) * 0.1d0
           if (i == j) then
             bp_orig(k) = real(n + 3)
           else
-            call random_number(bp_orig(k))
+            call dlarnv(1, iseed, 1, bp_orig(k))
             bp_orig(k) = (bp_orig(k) * 2.0d0 - 1.0d0) * 0.01d0
           end if
           k = k + 1
@@ -105,19 +111,19 @@ program test_dspgv_bv
     bp_dir_full = 0.0d0
     do idir = 1, ndir
       do k = 1, np
-        call random_number(ap_dir_full(idir, k))
+        call dlarnv(1, iseed, 1, ap_dir_full(idir, k))
         ap_dir_full(idir, k) = (ap_dir_full(idir, k) * 2.0d0 - 1.0d0) * 0.15d0
-        call random_number(bp_dir_full(idir, k))
+        call dlarnv(1, iseed, 1, bp_dir_full(idir, k))
         bp_dir_full(idir, k) = (bp_dir_full(idir, k) * 2.0d0 - 1.0d0) * 0.02d0
       end do
     end do
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(zd(i, j))
+        call dlarnv(1, iseed, 1, zd(i, j))
       end do
     end do
 
@@ -135,12 +141,12 @@ program test_dspgv_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call dlarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0d0 - 1.0d0
         end do
         do j = 1, n
           do i = 1, n
-            call random_number(zd(i, j))
+            call dlarnv(1, iseed, 1, zd(i, j))
             zd(i, j) = zd(i, j) * 2.0d0 - 1.0d0
           end do
         end do

@@ -8,13 +8,20 @@ program test_dtrtrs_d
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idiag
   character(len=1) :: uplo, trans, diag
   logical :: strict_ok
-  integer :: seed_array(33)
-  double precision :: rval
+  integer :: iseed(4)
+  double precision :: rval(1)
   double precision :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
   double precision :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(lda, n), bd_orig(ldb, nrhs)
   double precision :: a_plus(lda, n), a_minus(lda, n), b_plus(ldb, nrhs), b_minus(ldb, nrhs)
   double precision :: max_err, rel_err, central_diff
   external :: dtrtrs, dtrtrs_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   max_err = 0.0d0
   write (*, '(1x,a)') '========================================'
@@ -36,24 +43,23 @@ program test_dtrtrs_d
 
       strict_ok = .false.
       do strict_try = 1, strict_mat_max_try
-        seed_array = 42 + strict_try - 1 + iuplo * 17 + idiag * 29
-        call random_seed(put=seed_array)
+        iseed = (/441, MOD(834+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*7, 4096), MOD(2672+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*13, 4096), 2*MOD(1384+(42 + strict_try - 1 + iuplo * 17 + idiag * 29)*19, 2048)+1/)
         if (uplo == 'L' .or. uplo == 'l') then
           do j = 1, n
             do i = 1, j - 1
               a_orig(i, j) = 0.0d0
             end do
             do i = j, n
-              call random_number(rval)
-              a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+              call dlarnv(1, iseed, 1, rval)
+              a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
             end do
             a_orig(j, j) = a_orig(j, j) + dble(n)
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+              call dlarnv(1, iseed, 1, rval)
+              a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
             end do
             do i = j + 1, n
               a_orig(i, j) = 0.0d0
@@ -64,8 +70,8 @@ program test_dtrtrs_d
 
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            b_orig(i, j) = rval * 2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
           end do
         end do
 
@@ -75,15 +81,15 @@ program test_dtrtrs_d
               ad_orig(i, j) = 0.0d0
             end do
             do i = j, n
-              call random_number(rval)
-              ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+              call dlarnv(1, iseed, 1, rval)
+              ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
             end do
           end do
         else
           do j = 1, n
             do i = 1, j
-              call random_number(rval)
-              ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+              call dlarnv(1, iseed, 1, rval)
+              ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
             end do
             do i = j + 1, n
               ad_orig(i, j) = 0.0d0
@@ -93,8 +99,8 @@ program test_dtrtrs_d
 
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            bd_orig(i, j) = rval * 2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            bd_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
           end do
         end do
 

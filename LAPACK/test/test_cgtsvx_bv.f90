@@ -13,9 +13,9 @@ program test_cgtsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: ipiv(n), seed_array(33)
+  integer :: ipiv(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rr, ri, err_ddl, err_dd, err_ddu, err_b, max_ab, max_fd, vjp_ad, vjp_fd, j_p, j_m
+  real :: rr(1), ri(1), err_ddl, err_dd, err_ddu, err_b, max_ab, max_fd, vjp_ad, vjp_fd, j_p, j_m
   complex :: dl(nm1), d(n), du(nm1), dlf(nm1), df(n), duf(nm1), du2(nm2), b(ldb, nrhs), x(ldx, nrhs)
   complex :: ddl_bv(ndir, nm1), dd_bv(ndir, n), ddu_bv(ndir, nm1)
   complex :: ddl_r(nm1), dd_r(n), ddu_r(nm1), bdb(ndir, ldb, nrhs), b_wrk(ldb, nrhs)
@@ -28,33 +28,39 @@ program test_cgtsvx_bv
   complex :: x_fd(ldx, nrhs)
 
   external :: cgtsvx, cgtsvx_b, cgtsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/890, MOD(3654+(42 + strict_try - 1)*7, 4096), MOD(3731+(42 + strict_try - 1)*13, 4096), 2*MOD(386+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = cmplx(3.0e0 * real(n), 0.0e0, 4)
     end do
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      dl_o(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
-      call random_number(rr); call random_number(ri)
-      du_o(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      dl_o(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      du_o(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
       d_o(i) = d_o(i) + cmplx(abs(dl_o(i)) + abs(du_o(i)), 0.0e0, 4)
       d_o(i + 1) = d_o(i + 1) + cmplx(abs(dl_o(i)) + abs(du_o(i)), 0.0e0, 4)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_o(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_o(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          x_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
     end do
@@ -110,19 +116,19 @@ program test_cgtsvx_bv
   max_fd = 0.0e0
   do idir = 1, ndir
     do i = 1, nm1
-      call random_number(rr); call random_number(ri)
-      dl_d(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
-      call random_number(rr); call random_number(ri)
-      du_d(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      dl_d(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      du_d(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
     end do
     do i = 1, n
-      call random_number(rr); call random_number(ri)
-      d_d(i) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+      call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+      d_d(i) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_d(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+        b_d(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 

@@ -1,5 +1,6 @@
 ! Test program for DSBGV using DSBGV_D
 program test_dsbgv_d
+  use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   
   integer, parameter :: n = 4
@@ -22,8 +23,8 @@ program test_dsbgv_d
   DOUBLE PRECISION, allocatable :: z_ref(:,:), z_aligned(:,:)
   DOUBLE PRECISION :: w_base(n), w_ref(n)
   
-  integer :: i, j, seed_array(33), n_checked
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4), n_checked
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda, rayleigh_dot, gap, gap_tol
   DOUBLE PRECISION, external :: real_gen_rayleigh_dot
   logical :: pass
@@ -35,8 +36,7 @@ program test_dsbgv_d
   write(*,*) 'Testing DSBGV with DSBGV_D'
   write(*,*) '========================================'
   
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2617, 1768, 651, 203/)
   
   ! Generate simple, well-conditioned banded matrices
   ! Initialize banded storage (lower triangular)
@@ -44,11 +44,11 @@ program test_dsbgv_d
   bb_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval*2-1)*0.1d0
+      call dlarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0d0 + (i-1)*0.5d0 + (rval(1)*2-1)*0.1d0
       if (i == j) then
-        call random_number(rval)
-        bb_orig(1+i-j, j) = 4.0d0 + 0.2d0*dble(i) + 0.1d0*rval
+        call dlarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = 4.0d0 + 0.2d0*dble(i) + 0.1d0*rval(1)
       else
         bb_orig(1+i-j, j) = 0.0d0
       end if
@@ -60,17 +60,18 @@ program test_dsbgv_d
   bbd_orig = 0.0d0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      abd_orig(1+i-j, j) = (rval*2-1) * 0.001d0
+      call dlarnv(1, iseed, 1, rval)
+      abd_orig(1+i-j, j) = (rval(1)*2-1) * 0.001d0
       if (i == j) then
-        call random_number(rval)
-        bbd_orig(1+i-j, j) = (rval*2-1) * 0.01d0
+        call dlarnv(1, iseed, 1, rval)
+        bbd_orig(1+i-j, j) = (rval(1)*2-1) * 0.01d0
       else
         bbd_orig(1+i-j, j) = 0.0d0
       end if
     end do
   end do
   
+  call make_well_separated_banded_dp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   abd = abd_orig
@@ -252,6 +253,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

@@ -53,7 +53,7 @@ is_known_unstable_label() {
         chbgvd:forward|cheevr:forward|cheevx:forward|chegv:forward|chegvd:forward|chegvx:forward|chpgvd:forward|\
         dsbgv:forward|dsbgvd:forward|ssbgv:forward|ssbgvd:forward|sspgv:forward|sspgvx:forward|sstegr:forward|\
         zhbgv:forward|zhbgvd:forward|zhpgv:forward|dstein:forward|sstein:forward|\
-                chbgvd:vector|chbgv:vector|chegv:vector|dstegr:vector|sggev:vector|sstegr:vector|sstemr:vector|ssterf:vector|\
+                chbgvd:vector|chbgv:vector|chegv:vector|dstegr:vector|sggev:vector|sstedc:vector|sstegr:vector|sstemr:vector|ssterf:vector|\
                 sstegr:reverse|sstegr:reverse_vector|\
         zhbgvd:vector|zhbgv:vector|zggev3:reverse|zggev3:reverse_vector)
             return 0

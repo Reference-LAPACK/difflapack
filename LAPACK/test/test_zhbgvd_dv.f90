@@ -1,10 +1,18 @@
 program test_zhbgvd_dv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgvd, zhbgvd_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ndir = 2
-  integer :: info, lwork, liwork, lrwork, itype, idir, i, j, seed_array(33)
-  double precision :: rval1, rval2
+  integer :: info, lwork, liwork, lrwork, itype, idir, i, j, iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   complex*16 :: ab(ldab, n), bb(ldbb, n)
   complex*16 :: abd(ndir, ldab, n), bbd(ndir, ldbb, n)
@@ -43,17 +51,16 @@ program test_zhbgvd_dv
   write(*,*) 'Testing ZHBGVD_DV'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1639, 2580, 2262, 1605/)
   ab_orig = (0.0d0, 0.0d0); bb_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab_orig(1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
       if (i == j) then
         ab_orig(1, j) = dcmplx(1.0d0 + dble(i)*0.5d0, 0.0d0)
-        call random_number(rval1)
-        bb_orig(1, j) = dcmplx(4.0d0 + 0.2d0*dble(i) + 0.1d0*rval1, 0.0d0)
+        call dlarnv(1, iseed, 1, rval1)
+        bb_orig(1, j) = dcmplx(4.0d0 + 0.2d0*dble(i) + 0.1d0*rval1(1), 0.0d0)
       else
         bb_orig(1+i-j, j) = (0.0d0, 0.0d0)
       end if
@@ -64,17 +71,18 @@ program test_zhbgvd_dv
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
-        call random_number(rval1); call random_number(rval2)
-        abd(idir, 1+i-j, j) = dcmplx((rval1*2.0d0-1.0d0)*0.001d0, (rval2*2.0d0-1.0d0)*0.001d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        abd(idir, 1+i-j, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.001d0, (rval2(1)*2.0d0-1.0d0)*0.001d0)
         if (i == j) then
           abd(idir, 1, j) = dcmplx(dble(abd(idir, 1, j)), 0.0d0)
-          call random_number(rval1)
-          bbd(idir, 1, j) = dcmplx((rval1*2.0d0-1.0d0)*0.01d0, 0.0d0)
+          call dlarnv(1, iseed, 1, rval1)
+          bbd(idir, 1, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.01d0, 0.0d0)
         end if
       end do
     end do
   end do
 
+  call make_well_separated_banded_zp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig; bb = bb_orig
   call zhbgvd('V', 'L', n, kd, kd, ab, ldab, bb, ldbb, w_ref, z_ref, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)

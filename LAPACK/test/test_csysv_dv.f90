@@ -15,8 +15,8 @@ program test_csysv_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir
-  integer :: ipiv(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  real :: rr(1), ri(1)
   complex :: work(lwork)
 
   complex :: a(lda, n), b(ldb, nrhs)
@@ -29,6 +29,13 @@ program test_csysv_dv
   real :: rel_err, max_err
 
   external :: csysv, csysv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -45,8 +52,7 @@ program test_csysv_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1290, MOD(2148+(42 + strict_try - 1)*7, 4096), MOD(978+(42 + strict_try - 1)*13, 4096), 2*MOD(373+(42 + strict_try - 1)*19, 2048)+1/)
 
       do j = 1, n
         do i = j, n
@@ -57,8 +63,8 @@ program test_csysv_dv
               a_orig(i, j) = cmplx(2.5e0 * real(n), 0.0e0, 4)
             end if
           else
-            call random_number(rr); call random_number(ri)
-            a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
           end if
         end do
       end do
@@ -70,8 +76,8 @@ program test_csysv_dv
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
 
@@ -79,11 +85,11 @@ program test_csysv_dv
         do j = 1, n
           do i = j, n
             if (i == j) then
-              call random_number(rr)
-              ad_orig(idir, i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
+              call slarnv(1, iseed, 1, rr)
+              ad_orig(idir, i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
             else
-              call random_number(rr); call random_number(ri)
-              ad_orig(idir, i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+              call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+              ad_orig(idir, i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
             end if
           end do
         end do
@@ -94,8 +100,8 @@ program test_csysv_dv
         end do
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rr); call random_number(ri)
-            bd_orig(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            bd_orig(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
           end do
         end do
       end do

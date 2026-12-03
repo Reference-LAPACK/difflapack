@@ -13,8 +13,8 @@ program test_sgbsv_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, ir, idir, ilo, ihi, kd
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
 
   real :: ab(ldab, n), b(ldb, nrhs)
   real :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -25,6 +25,13 @@ program test_sgbsv_dv
   real :: central_diff, rel_err, max_err
 
   external :: sgbsv, sgbsv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing SGBSV_DV (vector forward)'
@@ -32,8 +39,7 @@ program test_sgbsv_dv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2999, MOD(1045+(42 + strict_try - 1)*7, 4096), MOD(3481+(42 + strict_try - 1)*13, 4096), 2*MOD(1652+(42 + strict_try - 1)*19, 2048)+1/)
 
     ab_orig = 0.0e0
     do j = 1, n
@@ -41,9 +47,9 @@ program test_sgbsv_dv
       ihi = min(n, j + kl)
       do i = ilo, ihi
         if (i /= j) then
-          call random_number(rval)
+          call slarnv(1, iseed, 1, rval)
           kd = kl + ku + 1 + i - j
-          ab_orig(kd, j) = (rval * 2.0e0 - 1.0e0) * 0.15e0
+          ab_orig(kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.15e0
         end if
       end do
       kd = kl + ku + 1
@@ -56,23 +62,23 @@ program test_sgbsv_dv
         ilo = max(1, j - ku)
         ihi = min(n, j + kl)
         do i = ilo, ihi
-          call random_number(rval)
+          call slarnv(1, iseed, 1, rval)
           kd = kl + ku + 1 + i - j
-          dab_orig(idir, kd, j) = (rval * 2.0e0 - 1.0e0) * 0.05e0
+          dab_orig(idir, kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.05e0
         end do
       end do
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          bd_orig(idir, i, ir) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          bd_orig(idir, i, ir) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
 
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, ir) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

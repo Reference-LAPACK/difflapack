@@ -3,15 +3,22 @@ program test_dgelss_d
   implicit none
 
   external :: dgelss, dgelss_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: m = 8, n = 5, nrhs = 2, lda = m, ldb = m
   double precision, parameter :: h = 1.0d-6
   integer, parameter :: k = min(m, n)
 
   integer :: info, info_fd, i, j, lwk, rank, rank_fd
-  integer :: seed_array(33)
+  integer :: iseed(4)
   integer, allocatable :: iwork(:)
-  double precision :: rval, wq(1), rcond
+  double precision :: rval(1), wq(1), rcond
   double precision, allocatable :: work(:)
 
   double precision :: a(lda, n), b(ldb, nrhs), ad(lda, n), bd(ldb, nrhs)
@@ -27,13 +34,12 @@ program test_dgelss_d
   write (*, '(1x,a)') 'Testing DGELSS_D (forward SVD LS)'
   write (*, '(1x,a)') '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3695, 1649, 3331, 3787/)
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      a_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      a_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
   do j = 1, min(m, n)
@@ -42,22 +48,22 @@ program test_dgelss_d
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      b_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do j = 1, n
     do i = 1, m
-      call random_number(rval)
-      ad_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      ad_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 
   do j = 1, nrhs
     do i = 1, m
-      call random_number(rval)
-      bd_orig(i, j) = rval * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval)
+      bd_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
     end do
   end do
 

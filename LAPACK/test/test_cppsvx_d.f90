@@ -16,8 +16,8 @@ program test_cppsvx_d
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, kk
-  integer :: seed_array(33)
-  real :: rr, ri
+  integer :: iseed(4)
+  real :: rr(1), ri(1)
   complex :: ap(npack), afp(npack), b(ldb, nrhs), x(ldx, nrhs)
   complex :: dap(npack), bd(ldb, nrhs)
   complex :: ap_orig(npack), dap_orig(npack), b_orig(ldb, nrhs), bd_orig(ldb, nrhs)
@@ -30,6 +30,13 @@ program test_cppsvx_d
   complex :: central_diff
 
   external :: cppsvx, cppsvx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -39,19 +46,18 @@ program test_cppsvx_d
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1980, MOD(271+(42 + strict_try - 1)*7, 4096), MOD(3715+(42 + strict_try - 1)*13, 4096), 2*MOD(919+(42 + strict_try - 1)*19, 2048)+1/)
 
       kk = 0
       do j = 1, n
         do i = j, n
           kk = kk + 1
           if (i == j) then
-            call random_number(rr)
-            ap_orig(kk) = cmplx(5.0e0 * real(n) + rr * 0.1e0, 0.0e0, 4)
+            call slarnv(1, iseed, 1, rr)
+            ap_orig(kk) = cmplx(5.0e0 * real(n) + rr(1) * 0.1e0, 0.0e0, 4)
           else
-            call random_number(rr); call random_number(ri)
-            ap_orig(kk) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+            call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+            ap_orig(kk) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
           end if
         end do
       end do
@@ -60,26 +66,26 @@ program test_cppsvx_d
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rr); call random_number(ri)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
           if (i == j) then
-            dap_orig(kk) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
+            dap_orig(kk) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, 0.0e0, 4)
           else
-            dap_orig(kk) = cmplx((rr * 2.0e0 - 1.0e0) * 0.08e0, (ri * 2.0e0 - 1.0e0) * 0.08e0, 4)
+            dap_orig(kk) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.08e0, (ri(1) * 2.0e0 - 1.0e0) * 0.08e0, 4)
           end if
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          b_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          b_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          bd_orig(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr); call slarnv(1, iseed, 1, ri)
+          bd_orig(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
 

@@ -1,5 +1,6 @@
 ! Test program for DSYGVD using DSYGVD_D
 program test_dsygvd_d
+  use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   
   integer, parameter :: n = 4
@@ -18,8 +19,8 @@ program test_dsygvd_d
   DOUBLE PRECISION :: a_bwd(lda, n), b_bwd(ldb, n)
   DOUBLE PRECISION :: w_forward(n), w_backward(n)
   
-  integer :: i, j, seed_array(33)
-  DOUBLE PRECISION :: rval, max_error, relative_error, h_val
+  integer :: i, j, iseed(4)
+  DOUBLE PRECISION :: rval(1), max_error, relative_error, h_val
   DOUBLE PRECISION :: lambda, lambda_fd, dlambda
   logical :: pass
   character(len=1) :: uplo
@@ -41,8 +42,7 @@ program test_dsygvd_d
     write(*,*) 'Testing DSYGVD with DSYGVD_D'
     write(*,*) '========================================'
   
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/2405, 1774, 3917, 463/)
   
     ! Generate simple, well-conditioned test matrices
     do j = 1, n
@@ -73,10 +73,10 @@ program test_dsygvd_d
     ! Generate small perturbations
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        ad_orig(i,j) = (rval*2-1) * 0.001d0
-        call random_number(rval)
-        bd_orig(i,j) = (rval*2-1) * 0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        ad_orig(i,j) = (rval(1)*2-1) * 0.001d0
+        call dlarnv(1, iseed, 1, rval)
+        bd_orig(i,j) = (rval(1)*2-1) * 0.001d0
       end do
     end do
   
@@ -88,6 +88,7 @@ program test_dsygvd_d
       end do
     end do
   
+    call make_well_separated_sym_dp(a_orig, lda, n, uplo)
     a = a_orig
     b = b_orig
     ad = ad_orig
@@ -195,6 +196,13 @@ subroutine reorder_eigenvalues(n_in, w_ref, w_target)
   integer :: perm(n_in)
   logical :: used(n_in)
   DOUBLE PRECISION :: w_temp(n_in)
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   used = .false.
   do i = 1, n_in

@@ -12,10 +12,17 @@ program test_dgetri_b
   logical :: strict_ok
 
   external :: dgetrf, dgetri, dgetri_b, dgetrf_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  double precision :: rval
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rval(1)
   double precision :: a(lda, n), a_orig(lda, n)
   double precision :: a_fac(lda, n)
   double precision :: adb(lda, n), y_bar(lda, n)
@@ -33,23 +40,22 @@ program test_dgetri_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2613, MOD(2263+(42 + strict_try - 1)*7, 4096), MOD(1940+(42 + strict_try - 1)*13, 4096), 2*MOD(638+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+        call dlarnv(1, iseed, 1, rval)
+        a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
       end do
       a_orig(j, j) = a_orig(j, j) + dble(n)
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rval)
-        a_dir(i, j) = rval * 2.0d0 - 1.0d0
-        call random_number(rval)
-        y_bar(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        a_dir(i, j) = rval(1) * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        y_bar(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
 

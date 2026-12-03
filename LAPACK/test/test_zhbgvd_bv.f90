@@ -1,7 +1,15 @@
 ! Test ZHBGVD_BV: vector reverse-mode generalized Hermitian banded D&C
 program test_zhbgvd_bv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgvd, zhbgvd_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n
   integer, parameter :: ndir = 2, n_trials = 3
@@ -9,8 +17,8 @@ program test_zhbgvd_bv
   integer, parameter :: lrwork = 1 + 5*n + 2*n*n + 10*n
   integer, parameter :: liwork = 3 + 5*n
   character :: jobz, uplo
-  integer :: info, info_fd, idir, it, i, j, seed_array(33)
-  double precision :: rval1, rval2
+  integer :: info, info_fd, idir, it, i, j, iseed(4)
+  double precision :: rval1(1), rval2(1)
 
   complex*16 :: ab(ldab, n), bb(ldbb, n), z(ldz, n)
   double precision :: w(n)
@@ -38,16 +46,15 @@ program test_zhbgvd_bv
   integer :: n_checked, k
 
   jobz = 'V'; uplo = 'L'
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/972, 2624, 967, 891/)
 
   ab_orig = (0.0d0, 0.0d0); bb_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-      call random_number(rval1); call random_number(rval2)
-      bb_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bb_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
     end do
     ab_orig(1, j) = dcmplx(dble(j)*3.0d0, 0.0d0)
     bb_orig(1, j) = dcmplx(2.0d0 + dble(j)*0.5d0, 0.0d0)
@@ -64,16 +71,17 @@ program test_zhbgvd_bv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, ldab
-        call random_number(rval1); call random_number(rval2)
-        ab_dir(idir, i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
-        call random_number(rval1); call random_number(rval2)
-        bb_dir(idir, i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        ab_dir(idir, i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        bb_dir(idir, i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
       end do
       ab_dir(idir, 1, j) = dcmplx(dble(ab_dir(idir, 1, j)), 0.0d0)
       bb_dir(idir, 1, j) = dcmplx(dble(bb_dir(idir, 1, j)), 0.0d0)
     end do
   end do
 
+  call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call zhbgvd(jobz, uplo, n, kd, kd, ab, ldab, bb, ldbb, w, z_orig, ldz, &
               work, lwork, rwork, lrwork, iwork, liwork, info)
@@ -82,12 +90,12 @@ program test_zhbgvd_bv
   end if
 
   do i = 1, n
-    call random_number(rval1); wd(i) = rval1*2.0d0-1.0d0
+    call dlarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0d0-1.0d0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1); call random_number(rval2)
-      zd(i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      zd(i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
     end do
   end do
 
@@ -95,12 +103,12 @@ program test_zhbgvd_bv
   do it = 1, n_trials
     if (it > 1) then
       do i = 1, n
-        call random_number(rval1); wd(i) = rval1*2.0d0-1.0d0
+        call dlarnv(1, iseed, 1, rval1); wd(i) = rval1(1)*2.0d0-1.0d0
       end do
       do j = 1, n
         do i = 1, n
-          call random_number(rval1); call random_number(rval2)
-          zd(i, j) = dcmplx(rval1*2.0d0-1.0d0, rval2*2.0d0-1.0d0)
+          call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+          zd(i, j) = dcmplx(rval1(1)*2.0d0-1.0d0, rval2(1)*2.0d0-1.0d0)
         end do
       end do
     end if

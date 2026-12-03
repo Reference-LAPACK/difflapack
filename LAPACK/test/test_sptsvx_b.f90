@@ -10,9 +10,9 @@ program test_sptsvx_b
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok
-  real :: rval, vjp_ad, vjp_fd, j_p, j_m, rel_err
+  real :: rval(1), vjp_ad, vjp_fd, j_p, j_m, rel_err
   real :: d(n), e(nm1), df(n), ef(nm1), b(ldb, nrhs), x(ldx, nrhs)
   real :: dd(n), ed(nm1), bdb(ldb, nrhs), x_bar(ldb, nrhs)
   real :: d_o(n), e_o(nm1), b_o(ldb, nrhs)
@@ -22,44 +22,50 @@ program test_sptsvx_b
   real :: df_w(n), ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: sptsvx, sptsvx_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1061, MOD(2139+(42 + strict_try - 1)*7, 4096), MOD(1959+(42 + strict_try - 1)*13, 4096), 2*MOD(1052+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_o(i) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+      call slarnv(1, iseed, 1, rval)
+      e_o(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.2e0
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_o(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_o(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do i = 1, n
-      call random_number(rval)
-      d_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      d_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      e_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_d(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_d(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        x_bar(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        x_bar(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     strict_ok = lapack_strict_check_sptsvx(n, d_o, e_o)

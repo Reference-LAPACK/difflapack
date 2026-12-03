@@ -1,22 +1,28 @@
 program test_ssterf_b
   implicit none
   external :: ssterf, ssterf_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ne=n-1
-  integer :: info, i, seed_array(33)
+  integer :: info, i, iseed(4)
   real :: d(n), e(ne), dd(n), ed(ne), w(n), wd(n), ddir(n), edir(ne), h
   real :: dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n), vjp_ad, vjp_fd, dw, rel_err, abs_err, abs_ref
   real :: work(max(1,2*n-2)), workd(max(1,2*n-2))
   h = 1.0e-3
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2340, 3109, 2777, 2445/)
   do i=1,n
     d(i)=real(i)
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2e0-1e0)*0.12e0
-    call random_number(wd(i)); wd(i)=wd(i)*2e0-1e0
+    call slarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2e0-1e0)*0.12e0
+    call slarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2e0-1e0
   end do
   do i=1,ne
-    call random_number(e(i)); e(i)=(e(i)*2e0-1e0)*0.15e0
-    call random_number(edir(i)); edir(i)=(edir(i)*2e0-1e0)*0.1e0
+    call slarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2e0-1e0)*0.15e0
+    call slarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2e0-1e0)*0.1e0
   end do
   call ssterf_b(n,d,dd,e,ed,w,wd,work,workd,info); if(info/=0) then; write(*,*)'SKIP: LAPACK INFO=',info; stop 0; endif
   vjp_ad=0e0; do i=1,n; vjp_ad=vjp_ad+ddir(i)*dd(i); end do; do i=1,ne; vjp_ad=vjp_ad+edir(i)*ed(i); end do

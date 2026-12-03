@@ -10,9 +10,9 @@ program test_dptsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  double precision :: rval, err_d, err_e, err_b, max_ab, max_fd
+  double precision :: rval(1), err_d, err_e, err_b, max_ab, max_fd
   double precision :: vjp_ad, vjp_fd, j_p, j_m
   double precision :: d(n), e(nm1), df(n), ef(nm1), b(ldb, nrhs), x(ldx, nrhs)
   double precision :: dd_bv(ndir, n), ed_bv(ndir, nm1), dd_r(n), ed_r(nm1)
@@ -24,32 +24,38 @@ program test_dptsvx_bv
   double precision :: df_w(n), ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: dptsvx, dptsvx_b, dptsvx_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   suite_ok = .true.
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1967, MOD(3559+(42 + strict_try - 1)*7, 4096), MOD(1179+(42 + strict_try - 1)*13, 4096), 2*MOD(936+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0d0 * dble(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_o(i) = (rval * 2.0d0 - 1.0d0) * 0.2d0
+      call dlarnv(1, iseed, 1, rval)
+      e_o(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.2d0
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_o(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        b_o(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          x_bar(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
     end do
@@ -94,17 +100,17 @@ program test_dptsvx_bv
   max_fd = 0.0d0
   do idir = 1, ndir
     do i = 1, n
-      call random_number(rval)
-      d_d(i) = (rval * 2.0d0 - 1.0d0) * 0.08d0
+      call dlarnv(1, iseed, 1, rval)
+      d_d(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.08d0
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_d(i) = (rval * 2.0d0 - 1.0d0) * 0.08d0
+      call dlarnv(1, iseed, 1, rval)
+      e_d(i) = (rval(1) * 2.0d0 - 1.0d0) * 0.08d0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_d(i, j) = rval * 2.0d0 - 1.0d0
+        call dlarnv(1, iseed, 1, rval)
+        b_d(i, j) = rval(1) * 2.0d0 - 1.0d0
       end do
     end do
 

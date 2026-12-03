@@ -4,13 +4,20 @@ program test_dpteqr_bv
   implicit none
 
   external :: dpteqr, dpteqr_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 4, ne = n - 1, ldz = n
   character :: compz
   integer :: info, i, idir, it, n_checked
-  integer :: seed_array(33)
+  integer :: iseed(4)
   double precision :: h
   double precision :: d(n), e(ne), d0(n), e0(ne), z(ldz, n), dd(n), ed(ne), w(n), w_ref(n), wd(n), zd(ldz, n)
   double precision :: ddir_full(ndir, n), edir_full(ndir, ne)
@@ -20,19 +27,16 @@ program test_dpteqr_bv
   double precision :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err
   double precision, parameter :: fail_tol = 8.0d-2
   logical :: fd_ok, suite_ok
-  integer :: sdir(33)
-
   compz = 'I'
   h = 1.0d-6
   zd = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/637, 1392, 1471, 3955/)
 
   do i = 1, n
     d(i) = dble(i) + 1.0d0
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call dlarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0d0 - 1.0d0) * 0.3d0
   end do
 
@@ -58,18 +62,17 @@ program test_dpteqr_bv
     w_ref = d
 
     do i = 1, n
-      call random_number(wd(i))
+      call dlarnv(1, iseed, 1, wd(i))
     end do
 
     do idir = 1, ndir
-      sdir = 130 + idir
-      call random_seed(put=sdir)
+      iseed = (/130 + idir, 42, 0, 2*(130+idir)+1/)
       do i = 1, n
-        call random_number(ddir_full(idir, i))
+        call dlarnv(1, iseed, 1, ddir_full(idir, i))
         ddir_full(idir, i) = (ddir_full(idir, i) * 2.0d0 - 1.0d0) * 0.12d0
       end do
       do i = 1, ne
-        call random_number(edir_full(idir, i))
+        call dlarnv(1, iseed, 1, edir_full(idir, i))
         edir_full(idir, i) = (edir_full(idir, i) * 2.0d0 - 1.0d0) * 0.1d0
       end do
     end do
@@ -84,7 +87,7 @@ program test_dpteqr_bv
         end do
       else
         do i = 1, n
-          call random_number(wd(i))
+          call dlarnv(1, iseed, 1, wd(i))
           wd(i) = wd(i) * 2.0d0 - 1.0d0
         end do
       end if

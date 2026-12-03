@@ -5,6 +5,13 @@ program test_cheev_b
   implicit none
 
   external :: cheev, cheev_b, clacpy, zheev, zlacpy
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldz = n
   integer, parameter :: lrwork = max(1, 3 * n - 2)
@@ -32,8 +39,8 @@ program test_cheev_b
   real :: abs_error, abs_reference, relative_error
 
   integer :: i, j
-  integer :: seed_array(33)
-  real :: rval1, rval2
+  integer :: iseed(4)
+  real :: rval1(1), rval2(1)
 
   jobz = 'V'
   uplo_values(1) = 'L'
@@ -58,8 +65,7 @@ program test_cheev_b
     write(*,*) 'Matrix size: ', n
     write(*,*) ''
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/399, 2723, 3885, 2985/)
 
     a = (0.0, 0.0)
     do i = 1, n
@@ -69,17 +75,17 @@ program test_cheev_b
     if (uplo == 'L') then
       do j = 1, n
         do i = j + 1, n
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
         end do
       end do
     else
       do j = 1, n
         do i = 1, j - 1
-          call random_number(rval1)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.1, (rval2 * 2.0 - 1.0) * 0.1)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.1, (rval2(1) * 2.0 - 1.0) * 0.1)
         end do
       end do
     end if
@@ -103,14 +109,14 @@ program test_cheev_b
     write(*,*) ''
 
     do i = 1, n
-      call random_number(wd(i))
+      call slarnv(1, iseed, 1, wd(i))
       wd(i) = wd(i) * 2.0 - 1.0
     end do
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        call random_number(rval2)
-        zd(i, j) = cmplx(rval1 * 2.0 - 1.0, rval2 * 2.0 - 1.0)
+        call slarnv(1, iseed, 1, rval1)
+        call slarnv(1, iseed, 1, rval2)
+        zd(i, j) = cmplx(rval1(1) * 2.0 - 1.0, rval2(1) * 2.0 - 1.0)
       end do
     end do
 
@@ -118,22 +124,22 @@ program test_cheev_b
     do j = 1, n
       if (uplo == 'L') then
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+            a_dir(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
           else
-            a_dir(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+            a_dir(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
           end if
         end do
       else
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a_dir(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, 0.0)
+            a_dir(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, 0.0)
           else
-            a_dir(i, j) = cmplx((rval1 * 2.0 - 1.0) * 0.2, (rval2 * 2.0 - 1.0) * 0.2)
+            a_dir(i, j) = cmplx((rval1(1) * 2.0 - 1.0) * 0.2, (rval2(1) * 2.0 - 1.0) * 0.2)
           end if
         end do
       end if

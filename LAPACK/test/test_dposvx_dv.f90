@@ -12,9 +12,9 @@ program test_dposvx_dv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, idir
-  integer :: iwork(n), seed_array(33)
+  integer :: iwork(n), iseed(4)
   logical :: strict_ok
-  double precision :: rval, max_err, rel_err, central_diff
+  double precision :: rval(1), max_err, rel_err, central_diff
   double precision :: a(lda, n), af(ldaf, n), ad(ndir, lda, n), b(ldb, nrhs), x(ldx, nrhs), bd(ndir, ldb, nrhs)
   double precision :: a_orig(lda, n), b_orig(ldb, nrhs), ad_orig(ndir, lda, n), bd_orig(ndir, ldb, nrhs)
   double precision :: s(n), work(3 * n), ferr(nrhs), berr(nrhs), rcond
@@ -23,6 +23,13 @@ program test_dposvx_dv
   double precision :: af_w(ldaf, n), x_p(ldx, nrhs), x_m(ldx, nrhs)
 
   external :: dposvx, dposvx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -32,12 +39,11 @@ program test_dposvx_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/917, MOD(3716+(42 + strict_try - 1)*7, 4096), MOD(1744+(42 + strict_try - 1)*13, 4096), 2*MOD(1469+(42 + strict_try - 1)*19, 2048)+1/)
       do j = 1, n
         do i = 1, j
-          call random_number(rval)
-          a_orig(i, j) = (rval * 2.0d0 - 1.0d0) * 0.3d0
+          call dlarnv(1, iseed, 1, rval)
+          a_orig(i, j) = (rval(1) * 2.0d0 - 1.0d0) * 0.3d0
         end do
       end do
       do j = 1, n
@@ -51,8 +57,8 @@ program test_dposvx_dv
       do idir = 1, ndir
         do j = 1, n
           do i = 1, j
-            call random_number(rval)
-            ad_orig(idir, i, j) = rval * 2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            ad_orig(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
           end do
         end do
         do j = 1, n
@@ -63,15 +69,15 @@ program test_dposvx_dv
       end do
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval * 2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1) * 2.0d0 - 1.0d0
         end do
       end do
       do idir = 1, ndir
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            bd_orig(idir, i, j) = rval * 2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            bd_orig(idir, i, j) = rval(1) * 2.0d0 - 1.0d0
           end do
         end do
       end do

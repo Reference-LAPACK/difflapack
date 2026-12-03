@@ -1,8 +1,15 @@
 program test_sstegr_b
   implicit none
   external :: sstegr, sstegr_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ldz=n, ne=n-1
-  integer :: info, i, m, lwork, liwork, seed_array(33), isuppz(2*n), il, iu
+  integer :: info, i, m, lwork, liwork, iseed(4), isuppz(2*n), il, iu
   character :: jobz, range
   real :: vl, vu, abstol, h
   real :: d(n), e(ne), dd(n), ed(ne), w(n), wd(n), z(ldz,n), zd(ldz,n), ddir(n), edir(ne)
@@ -20,16 +27,15 @@ program test_sstegr_b
   deallocate(work, iwork)
   allocate(work(lwork), workd(lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3985, 13, 2131, 2221/)
   do i=1,n
     d(i)=real(i)
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2.0-1.0)*0.12
-    call random_number(wd(i)); wd(i)=wd(i)*2.0-1.0
+    call slarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2.0-1.0)*0.12
+    call slarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2.0-1.0
   end do
   do i=1,ne
-    call random_number(e(i)); e(i)=(e(i)*2.0-1.0)*0.15
-    call random_number(edir(i)); edir(i)=(edir(i)*2.0-1.0)*0.1
+    call slarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2.0-1.0)*0.15
+    call slarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2.0-1.0)*0.1
   end do
   d0 = d; e0 = e
   call sstegr(jobz, range, n, d, e, vl, vu, il, iu, abstol, m, w, z, ldz, isuppz, work, lwork, iwork, liwork, info); if(info/=0) then; write(*,*)'SKIP: LAPACK INFO=',info; stop 0; endif

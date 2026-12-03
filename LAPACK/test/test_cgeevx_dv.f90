@@ -3,34 +3,40 @@ program test_cgeevx_dv
   use test_precheck_common, only: make_well_separated_general_cp
   implicit none
   external :: cgeevx, cgeevx_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, lda = n, ldvl = n, ldvr = n, ndir = 2
-  integer :: info, lwork, ilo, ihi, i, j, idir, k, seed_array(33), n_validated, n_skipped_cluster
+  integer :: info, lwork, ilo, ihi, i, j, idir, k, iseed(4), n_validated, n_skipped_cluster
   integer :: n_skipped_small_deriv, n_skipped_solver
   complex :: a(lda,n), ad(ndir, lda, n), w(n), wd(ndir, n), vl(ldvl,n), vr(ldvr,n)
   complex :: vld(ndir, ldvl, n), vrd(ndir, ldvr, n), a_orig(lda,n), a_fwd(lda,n), a_bwd(lda,n)
   complex :: w_fwd(n), w_bwd(n), vl_dummy(ldvl,n), vr_dummy(ldvr,n)
   complex, allocatable :: work(:), workd(:,:)
   real :: rwork(2*n), rworkd(ndir, 2*n), scale(n), abnrm, rconde(n), rcondv(n)
-  real :: r1, r2, h_val, eps_val, cluster_tol, rel_err, max_rel_err, fail_tol, deriv_floor
+  real :: r1(1), r2(1), h_val, eps_val, cluster_tol, rel_err, max_rel_err, fail_tol, deriv_floor
   real :: sep_i, scale_i, dist_ik
   logical :: pass
 
   lwork = 2*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2183, 2189, 3857, 299/)
   do j = 1, n
     do i = 1, n
-      call random_number(r1); call random_number(r2)
-      a_orig(i,j) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0)
+      call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+      a_orig(i,j) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0)
     end do
   end do
   call make_well_separated_general_cp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1); call random_number(r2)
-        ad(idir, i, j) = dcmplx(r1*2.0e0-1.0e0, r2*2.0e0-1.0e0) * 1.0e-3
+        call slarnv(1, iseed, 1, r1); call slarnv(1, iseed, 1, r2)
+        ad(idir, i, j) = dcmplx(r1(1)*2.0e0-1.0e0, r2(1)*2.0e0-1.0e0) * 1.0e-3
       end do
     end do
   end do

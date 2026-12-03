@@ -4,6 +4,13 @@ program test_sspsv_b
   implicit none
 
   external :: sspsv, sspsv_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n
   integer, parameter :: npack = n*(n + 1)/2
@@ -21,8 +28,8 @@ program test_sspsv_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, kk
-  integer :: ipiv(n), seed_array(33)
-  real :: rval
+  integer :: ipiv(n), iseed(4)
+  real :: rval(1)
 
   real :: ap(npack), b(ldb, nrhs)
   real :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -48,8 +55,7 @@ program test_sspsv_b
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/1827, MOD(1342+(42 + strict_try - 1)*7, 4096), MOD(2157+(42 + strict_try - 1)*13, 4096), 2*MOD(1809+(42 + strict_try - 1)*19, 2048)+1/)
 
       kk = 0
       do j = 1, n
@@ -62,8 +68,8 @@ program test_sspsv_b
               ap_orig(kk) = 2.5e0*real(n)
             end if
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval*2.0e0 - 1.0e0)*0.25e0
+            call slarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1)*2.0e0 - 1.0e0)*0.25e0
           end if
         end do
       end do
@@ -72,8 +78,8 @@ program test_sspsv_b
       do j = 1, n
         do i = j, n
           kk = kk + 1
-          call random_number(rval)
-          ap_dir(kk) = (rval*2.0e0 - 1.0e0)*0.08e0
+          call slarnv(1, iseed, 1, rval)
+          ap_dir(kk) = (rval(1)*2.0e0 - 1.0e0)*0.08e0
         end do
       end do
       ! Convert ap_dir from L to U format if needed
@@ -89,12 +95,12 @@ program test_sspsv_b
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval*2.0e0 - 1.0e0
-          call random_number(rval)
-          b_dir(i, j) = rval*2.0e0 - 1.0e0
-          call random_number(rval)
-          x_bar(i, j) = rval*2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1)*2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          b_dir(i, j) = rval(1)*2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(i, j) = rval(1)*2.0e0 - 1.0e0
         end do
       end do
 

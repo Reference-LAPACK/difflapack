@@ -12,10 +12,17 @@ program test_zgetri_b
   logical :: strict_ok
 
   external :: zgetrf, zgetri, zgetri_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   complex*16 :: a(lda, n), a_orig(lda, n)
   complex*16 :: adb(lda, n), y_bar(lda, n)
   complex*16 :: a_dir(lda, n)
@@ -31,26 +38,25 @@ program test_zgetri_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/3106, MOD(1412+(42 + strict_try - 1)*7, 4096), MOD(1717+(42 + strict_try - 1)*13, 4096), 2*MOD(1745+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.3e0, (ri * 2.0e0 - 1.0e0) * 0.3e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.3e0, (ri(1) * 2.0e0 - 1.0e0) * 0.3e0, 8)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(real(n), 0.0e0, 8)
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
-        call random_number(rr)
-        call random_number(ri)
-        y_bar(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        y_bar(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 8)
       end do
     end do
 

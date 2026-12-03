@@ -18,9 +18,9 @@ program test_dgeesx_d
   DOUBLE PRECISION :: wr_backward(n), wi_backward(n)
   DOUBLE PRECISION :: vs_dummy(ldvs, n)
 
-  integer :: i, j, k, seed_array(33)
+  integer :: i, j, k, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  DOUBLE PRECISION :: rval1, max_error, relative_error, h_val, eps_val
+  DOUBLE PRECISION :: rval1(1), max_error, relative_error, h_val, eps_val
   DOUBLE PRECISION :: cluster_tol, sep_i, scale_i, fd_wrd, fd_wid
   logical :: pass
 
@@ -34,8 +34,7 @@ program test_dgeesx_d
   write(*,*) 'Testing DGEESX with DGEESX_D'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2900, 3015, 3444, 3943/)
 
   a_orig = 0.0d0
   do i = 1, n
@@ -43,20 +42,20 @@ program test_dgeesx_d
   end do
   do j = 1, n
     do i = 1, j-1
-      call random_number(rval1)
-      a_orig(i, j) = 0.3d0 * (rval1 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      a_orig(i, j) = 0.3d0 * (rval1(1) * 2.0d0 - 1.0d0)
     end do
   end do
   do j = 1, n
     do i = j+1, n
-      call random_number(rval1)
-      a_orig(i, j) = 0.1d0 * (rval1 * 2.0d0 - 1.0d0)
+      call dlarnv(1, iseed, 1, rval1)
+      a_orig(i, j) = 0.1d0 * (rval1(1) * 2.0d0 - 1.0d0)
     end do
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(rval1)
-      ad_orig(i, j) = rval1 * 2.0d0 - 1.0d0
+      call dlarnv(1, iseed, 1, rval1)
+      ad_orig(i, j) = rval1(1) * 2.0d0 - 1.0d0
     end do
   end do
 
@@ -180,6 +179,13 @@ contains
     DOUBLE PRECISION, intent(in) :: current_cost
     integer :: j
     DOUBLE PRECISION :: new_cost
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
     if (current_cost >= best_cost) return
     if (level > n_in) then
       best_cost = current_cost

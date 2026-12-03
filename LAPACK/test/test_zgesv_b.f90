@@ -4,6 +4,13 @@ program test_zgesv_b
   implicit none
 
   external :: zgesv, zgesv_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
   double precision, parameter :: h = 1.0d-6
@@ -13,8 +20,8 @@ program test_zgesv_b
   logical :: strict_ok
 
   integer :: info, info_fd, i, j
-  integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  double precision :: rr(1), ri(1)
 
   complex*16 :: a(lda, n), b(ldb, nrhs)
   complex*16 :: a_orig(lda, n), b_orig(ldb, nrhs)
@@ -30,33 +37,32 @@ program test_zgesv_b
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2058, MOD(2743+(42 + strict_try - 1)*7, 4096), MOD(400+(42 + strict_try - 1)*13, 4096), 2*MOD(1192+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.3d0, (ri * 2.0d0 - 1.0d0) * 0.3d0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.3d0, (ri(1) * 2.0d0 - 1.0d0) * 0.3d0, 8)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(dble(n), 0.0d0, 8)
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
-        call random_number(rr); call random_number(ri)
-        x_bar(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        x_bar(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        a_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        a_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
 

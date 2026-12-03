@@ -10,31 +10,30 @@ program test_zgeesx_dv
   logical :: bwork(n)
   complex*16 :: a_orig(lda, n), ad_orig(ndir, lda, n)
   complex*16 :: w_forward(n), w_backward(n), vs_dummy(ldvs, n)
-  integer :: i, j, k, idir, seed_array(33)
+  integer :: i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  double precision :: r1, r2, h_val, eps_val, cluster_tol, sep_i, scale_i
+  double precision :: r1(1), r2(1), h_val, eps_val, cluster_tol, sep_i, scale_i
   double precision :: rel_err, max_rel_err, deriv_floor, fail_tol
   logical :: pass
 
   lwork = 4*n
   allocate(work(lwork), workd(ndir, lwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3650, 1501, 3663, 375/)
   do j = 1, n
     do i = 1, n
-      call random_number(r1)
-      call random_number(r2)
-      a_orig(i,j) = dcmplx(2.0d0*r1-1.0d0, 2.0d0*r2-1.0d0)
+      call dlarnv(1, iseed, 1, r1)
+      call dlarnv(1, iseed, 1, r2)
+      a_orig(i,j) = dcmplx(2.0d0*r1(1)-1.0d0, 2.0d0*r2(1)-1.0d0)
     end do
   end do
   call make_well_separated_general_zp(a_orig, lda, n)
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        call random_number(r2)
-        ad_orig(idir, i, j) = 1.0d-3 * dcmplx(2.0d0*r1-1.0d0, 2.0d0*r2-1.0d0)
+        call dlarnv(1, iseed, 1, r1)
+        call dlarnv(1, iseed, 1, r2)
+        ad_orig(idir, i, j) = 1.0d-3 * dcmplx(2.0d0*r1(1)-1.0d0, 2.0d0*r2(1)-1.0d0)
       end do
     end do
   end do
@@ -135,6 +134,13 @@ contains
     double precision, intent(in) :: current_cost
     integer :: j
     double precision :: new_cost
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
     if (current_cost >= best_cost) return
     if (level > n_in) then

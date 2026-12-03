@@ -4,12 +4,19 @@ program test_dstebz_bv
   implicit none
 
   external :: dstebz, dstebz_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: ndir = 2
   integer, parameter :: n_trials = 3
   integer, parameter :: n = 6, ne = n - 1
   character :: range, order
-  integer :: info, i, idir, it, i0, m, nsplit, n_checked, seed_array(33), il, iu
+  integer :: info, i, idir, it, i0, m, nsplit, n_checked, iseed(4), il, iu
   integer :: iblock(n), isplit(n), iwork(3 * n)
   logical :: suite_ok
   double precision :: vl, vu, abstol, h
@@ -18,8 +25,8 @@ program test_dstebz_bv
   double precision :: ddir(n), edir(ne)
   double precision :: dp(n), dm(n), ep(ne), em(ne), wp(n), wm(n)
   double precision :: work(4 * n), workd(4 * n)
-  double precision :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err, r1, Rw
-  double precision :: rw_store, fail_tol
+  double precision :: vjp_ad, vjp_fd, dw, abs_err, abs_ref, rel_err, max_rel_err, r1(1), Rw
+  double precision :: rw_store(1), fail_tol
 
   h = 1.0d-6
   fail_tol = 8.0d-2
@@ -31,22 +38,21 @@ program test_dstebz_bv
   iu = 0
   abstol = 0.0d0
   suite_ok = .true.
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1501, 925, 1694, 383/)
   do i = 1, n
     d(i) = dble(i)
   end do
   do i = 1, ne
-    call random_number(e(i))
+    call dlarnv(1, iseed, 1, e(i))
     e(i) = (e(i) * 2.0d0 - 1.0d0) * 0.15d0
   end do
   do idir = 1, ndir
     do i = 1, n
-      call random_number(ddir_full(idir, i))
+      call dlarnv(1, iseed, 1, ddir_full(idir, i))
       ddir_full(idir, i) = (ddir_full(idir, i) * 2.0d0 - 1.0d0) * 0.12d0
     end do
     do i = 1, ne
-      call random_number(edir_full(idir, i))
+      call dlarnv(1, iseed, 1, edir_full(idir, i))
       edir_full(idir, i) = (edir_full(idir, i) * 2.0d0 - 1.0d0) * 0.1d0
     end do
   end do
@@ -65,13 +71,13 @@ program test_dstebz_bv
     max_rel_err = 0.0d0
     n_checked = 0
     do i0 = 1, m
-      call random_number(rw_store)
+      call dlarnv(1, iseed, 1, rw_store)
       do it = 1, n_trials
         if (it == 1) then
-          Rw = (rw_store * 2.0d0 - 1.0d0) * 0.5d0
+          Rw = (rw_store(1) * 2.0d0 - 1.0d0) * 0.5d0
         else
-          call random_number(r1)
-          Rw = (r1 * 2.0d0 - 1.0d0) * 0.5d0
+          call dlarnv(1, iseed, 1, r1)
+          Rw = (r1(1) * 2.0d0 - 1.0d0) * 0.5d0
         end if
         wd = 0.0d0
         wd(i0) = Rw

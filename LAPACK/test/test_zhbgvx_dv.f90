@@ -1,13 +1,21 @@
 ! Test ZHBGVX_DV: vector forward-mode generalized Hermitian banded expert
 program test_zhbgvx_dv
+  use test_precheck_common, only: make_well_separated_banded_zp
   implicit none
   external :: zhbgvx, zhbgvx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ldq = n
   integer, parameter :: ndir = 2, lwork = n, liwork = 5*n
   character :: jobz, uplo, range
-  integer :: itype, info, info_fd, m, m_fd, idir, i, j, seed_array(33)
-  double precision :: rval1, rval2, abstol
+  integer :: itype, info, info_fd, m, m_fd, idir, i, j, iseed(4)
+  double precision :: rval1(1), rval2(1), abstol
 
   complex*16 :: ab(ldab, n), bb(ldbb, n), z(ldz, n), q(ldq, n)
   double precision :: w(n)
@@ -34,16 +42,15 @@ program test_zhbgvx_dv
   logical :: has_large_errors
 
   itype = 1; jobz = 'V'; range = 'A'; uplo = 'L'; abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2865, 2773, 3884, 1321/)
 
   ab_orig = (0.0d0, 0.0d0); bb_orig = (0.0d0, 0.0d0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.1d0, (rval2*2.0d0-1.0d0)*0.1d0)
-      call random_number(rval1); call random_number(rval2)
-      bb_orig(i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.1d0, (rval2(1)*2.0d0-1.0d0)*0.1d0)
+      call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+      bb_orig(i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
     end do
     ab_orig(1, j) = dcmplx(dble(j)*3.0d0, 0.0d0)
     bb_orig(1, j) = dcmplx(2.0d0 + dble(j)*0.5d0, 0.0d0)
@@ -60,10 +67,10 @@ program test_zhbgvx_dv
   do idir = 1, ndir
     do j = 1, n
       do i = 1, ldab
-        call random_number(rval1); call random_number(rval2)
-        abd_dir(idir, i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.2d0, (rval2*2.0d0-1.0d0)*0.2d0)
-        call random_number(rval1); call random_number(rval2)
-        bbd_dir(idir, i, j) = dcmplx((rval1*2.0d0-1.0d0)*0.05d0, (rval2*2.0d0-1.0d0)*0.05d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        abd_dir(idir, i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.2d0, (rval2(1)*2.0d0-1.0d0)*0.2d0)
+        call dlarnv(1, iseed, 1, rval1); call dlarnv(1, iseed, 1, rval2)
+        bbd_dir(idir, i, j) = dcmplx((rval1(1)*2.0d0-1.0d0)*0.05d0, (rval2(1)*2.0d0-1.0d0)*0.05d0)
       end do
       abd_dir(idir, 1, j) = dcmplx(dble(abd_dir(idir, 1, j)), 0.0d0)
       bbd_dir(idir, 1, j) = dcmplx(dble(bbd_dir(idir, 1, j)), 0.0d0)
@@ -72,6 +79,7 @@ program test_zhbgvx_dv
 
   write(*,*) 'Testing ZHBGVX_DV'
 
+  call make_well_separated_banded_zp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call zhbgvx(jobz, range, uplo, n, kd, kd, ab, ldab, bb, ldbb, q, ldq, &
               0.0d0, 0.0d0, 1, n, abstol, m, w, z_orig, ldz, work, rwork_fd, iwork, ifail, info)

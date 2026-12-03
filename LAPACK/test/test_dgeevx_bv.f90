@@ -1,7 +1,6 @@
 ! DGEEVX reverse_vector: strict coverage (reordered FD; a_orig preserved; same guards as DGEEV).
 ! FD probes use DGEEV so perturbed spectra align with the differentiated driver (BALANC='N'; same eigenvalues).
 program test_dgeevx_bv
-  use test_forward_setup_common, only: test_forward_rng_init_default
   use test_precheck_common, only: has_tiny_eigengap_real_dp, make_well_separated_general_dp
   implicit none
   integer, parameter :: ndir = 2
@@ -9,8 +8,15 @@ program test_dgeevx_bv
   integer, parameter :: n = 6, lda = n, ldv = 1
   integer :: idir_loop, it, n_lambda, n_checked
   external :: dgeev, dgeevx, dgeevx_b
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, lwork, i, j, k, i0, seed_array(33), ilo, ihi, ilo_base, ihi_base, iwork(2 * n)
+  integer :: info, lwork, i, j, k, i0, iseed(4), ilo, ihi, ilo_base, ihi_base, iwork(2 * n)
   double precision :: a(lda, n), a_orig(lda, n), ad(lda, n), adir_full(ndir, lda, n)
   double precision :: ap(lda, n), am(lda, n)
   double precision :: wr(n), wi(n), wrd(n), wid(n), wr_base(n), wi_base(n)
@@ -19,7 +25,7 @@ program test_dgeevx_bv
   double precision :: scale(n), rconde(n), rcondv(n), abnrm
   double precision :: scale_base(n), rconde_base(n), rcondv_base(n), abnrm_base
   double precision, allocatable :: work(:), workd(:)
-  double precision :: lp, lm, vjp_ad, vjp_fd, h, r1, Rwr
+  double precision :: lp, lm, vjp_ad, vjp_fd, h, r1(1), Rwr
   double precision :: abs_err, abs_ref, rel_err, max_rel_err, fail_tol
   double precision :: eps_val, cluster_tol, sep_i, scale_i
   double precision :: lambda_vals(n)
@@ -27,17 +33,17 @@ program test_dgeevx_bv
   logical :: suite_ok
   double precision :: r_store(n_trials)
 
+  iseed = (/3699, 148, 2832, 1553/)
   h = 1.0d-6
   fail_tol = 8.0d-2
   lwork = 4 * n
   allocate (work(lwork), workd(lwork))
   suite_ok = .true.
 
-  call test_forward_rng_init_default(seed_array)
   do j = 1, n
     do i = 1, n
-      call random_number(r1)
-      a_orig(i, j) = 2.0d0 * r1 - 1.0d0
+      call dlarnv(1, iseed, 1, r1)
+      a_orig(i, j) = 2.0d0 * r1(1) - 1.0d0
     end do
   end do
   call make_well_separated_general_dp(a_orig, lda, n)
@@ -45,8 +51,8 @@ program test_dgeevx_bv
   do idir_loop = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(r1)
-        adir_full(idir_loop, i, j) = 1.0d-3 * (2.0d0 * r1 - 1.0d0)
+        call dlarnv(1, iseed, 1, r1)
+        adir_full(idir_loop, i, j) = 1.0d-3 * (2.0d0 * r1(1) - 1.0d0)
       end do
     end do
   end do
@@ -97,16 +103,16 @@ program test_dgeevx_bv
       if (.not. valid(i0)) cycle
 
       do it = 1, n_trials
-        call random_number(r_store(it))
+        call dlarnv(1, iseed, 1, r_store(it))
       end do
 
       do it = 1, n_trials
         if (it == 1) then
-          r1 = r_store(it)
+          r1(1) = r_store(it)
         else
-          call random_number(r1)
+          call dlarnv(1, iseed, 1, r1)
         end if
-        Rwr = (r1 * 2.0d0 - 1.0d0) * 0.5d0
+        Rwr = (r1(1) * 2.0d0 - 1.0d0) * 0.5d0
         wrd = 0.0d0
         wid = 0.0d0
         wrd(i0) = Rwr

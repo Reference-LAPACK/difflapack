@@ -13,11 +13,18 @@ program test_zgbsv_bv
   integer :: strict_try
   logical :: strict_ok
 
-  external :: zgbsv, zgbtrf, zgbtrs, zgbsv_b, zgbsv_bv
+  external :: zgbsv, cgbtrf, cgbtrs, zgbsv_b, zgbsv_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir, ir, ilo, ihi, kd
-  integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  double precision :: rr(1), ri(1)
 
   complex*16 :: ab(ldab, n), b(ldb, nrhs)
   complex*16 :: ab_orig(ldab, n), b_orig(ldb, nrhs)
@@ -37,8 +44,7 @@ program test_zgbsv_bv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2562, MOD(2086+(42 + strict_try - 1)*7, 4096), MOD(2589+(42 + strict_try - 1)*13, 4096), 2*MOD(917+(42 + strict_try - 1)*19, 2048)+1/)
 
     ab_orig = (0.0d0, 0.0d0)
     do j = 1, n
@@ -46,9 +52,9 @@ program test_zgbsv_bv
       ihi = min(n, j + kl)
       do i = ilo, ihi
         if (i /= j) then
-          call random_number(rr); call random_number(ri)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
           kd = kl + ku + 1 + i - j
-          ab_orig(kd, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.15d0,  (ri * 2.0d0 - 1.0d0) * 0.15d0,  8)
+          ab_orig(kd, j) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.15d0,  (ri(1) * 2.0d0 - 1.0d0) * 0.15d0,  8)
         end if
       end do
       kd = kl + ku + 1
@@ -57,16 +63,16 @@ program test_zgbsv_bv
 
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, ir) = cmplx(rr * 2.0d0 - 1.0d0,  ri * 2.0d0 - 1.0d0,  8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_orig(i, ir) = cmplx(rr(1) * 2.0d0 - 1.0d0,  ri(1) * 2.0d0 - 1.0d0,  8)
       end do
     end do
 
     do idir = 1, ndir
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, ir) = cmplx(rr * 2.0d0 - 1.0d0,  ri * 2.0d0 - 1.0d0,  8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          x_bar(idir, i, ir) = cmplx(rr(1) * 2.0d0 - 1.0d0,  ri(1) * 2.0d0 - 1.0d0,  8)
         end do
       end do
     end do
@@ -78,9 +84,9 @@ program test_zgbsv_bv
 
   ab = ab_orig
   b = b_orig
-  call zgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
+  call cgbtrf(n, n, kl, ku, ab, ldab, ipiv, info)
   if (info /= 0) stop 0
-  call zgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
+  call cgbtrs('N', n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
   if (info /= 0) stop 0
 
   suite_ok = .true.
@@ -122,15 +128,15 @@ program test_zgbsv_bv
       ilo = max(1, j - ku)
       ihi = min(n, j + kl)
       do i = ilo, ihi
-        call random_number(rr); call random_number(ri)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
         kd = kl + ku + 1 + i - j
-        ab_dir(kd, j) = cmplx((rr * 2.0d0 - 1.0d0) * 0.05d0,  (ri * 2.0d0 - 1.0d0) * 0.05d0,  8)
+        ab_dir(kd, j) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.05d0,  (ri(1) * 2.0d0 - 1.0d0) * 0.05d0,  8)
       end do
     end do
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_dir(i, ir) = cmplx(rr * 2.0d0 - 1.0d0,  ri * 2.0d0 - 1.0d0,  8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_dir(i, ir) = cmplx(rr(1) * 2.0d0 - 1.0d0,  ri(1) * 2.0d0 - 1.0d0,  8)
       end do
     end do
 
@@ -186,11 +192,9 @@ program test_zgbsv_bv
   end do
   if (max_err_fd > fail_tol) suite_ok = .false.
 
-  write (*, *) 'Max rel error (BV vs B):', max_err_ab
-  write (*, *) 'Max rel error (FD):', max_err_fd
   if (.not. suite_ok) then
     write (*, *) 'FAIL: suite not ok'
+    write (*, *) '  max_err_ab =', max_err_ab, ' max_err_fd =', max_err_fd, ' tol =', fail_tol
     stop 1
   end if
-  write (*, *) 'PASS'
 end program test_zgbsv_bv

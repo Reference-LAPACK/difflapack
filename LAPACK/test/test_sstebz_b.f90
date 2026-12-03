@@ -1,8 +1,15 @@
 program test_sstebz_b
   implicit none
   external :: sstebz, sstebz_b
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n=4, ne=n-1
-  integer :: info, i, m, nsplit, seed_array(33), il, iu, iblock(n), isplit(n), iwork(3*n)
+  integer :: info, i, m, nsplit, iseed(4), il, iu, iblock(n), isplit(n), iwork(3*n)
   character :: range, order
   real :: vl, vu, abstol, h
   real :: d(n), e(ne), dd(n), ed(ne), w(n), wd(n), ddir(n), edir(ne)
@@ -11,16 +18,15 @@ program test_sstebz_b
 
   h = 1.0e-3
   range = 'A'; order = 'E'; vl = 0.0e0; vu = 0.0e0; il = 0; iu = 0; abstol = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/802, 3115, 2919, 279/)
   do i=1,n
     d(i)=real(i)
-    call random_number(ddir(i)); ddir(i)=(ddir(i)*2e0-1e0)*0.12e0
-    call random_number(wd(i)); wd(i)=wd(i)*2e0-1e0
+    call slarnv(1, iseed, 1, ddir(i)); ddir(i)=(ddir(i)*2e0-1e0)*0.12e0
+    call slarnv(1, iseed, 1, wd(i)); wd(i)=wd(i)*2e0-1e0
   end do
   do i=1,ne
-    call random_number(e(i)); e(i)=(e(i)*2e0-1e0)*0.15e0
-    call random_number(edir(i)); edir(i)=(edir(i)*2e0-1e0)*0.1e0
+    call slarnv(1, iseed, 1, e(i)); e(i)=(e(i)*2e0-1e0)*0.15e0
+    call slarnv(1, iseed, 1, edir(i)); edir(i)=(edir(i)*2e0-1e0)*0.1e0
   end do
   d0 = d; e0 = e
 

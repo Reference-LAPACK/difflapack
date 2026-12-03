@@ -18,8 +18,8 @@ program test_dspsv_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, kk, idir
-  integer :: ipiv(n), seed_array(33)
-  double precision :: rval
+  integer :: ipiv(n), iseed(4)
+  double precision :: rval(1)
 
   double precision :: ap(npack), b(ldb, nrhs)
   double precision :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -30,6 +30,13 @@ program test_dspsv_dv
   double precision :: central_diff, rel_err, max_err
 
   external :: dspsv, dspsv_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -43,8 +50,7 @@ program test_dspsv_dv
 
     strict_ok = .false.
     do strict_try = 1, strict_mat_max_try
-      seed_array = 42 + strict_try - 1
-      call random_seed(put=seed_array)
+      iseed = (/2455, MOD(1803+(42 + strict_try - 1)*7, 4096), MOD(1366+(42 + strict_try - 1)*13, 4096), 2*MOD(1375+(42 + strict_try - 1)*19, 2048)+1/)
 
       kk = 0
       do j = 1, n
@@ -57,8 +63,8 @@ program test_dspsv_dv
               ap_orig(kk) = 2.5d0*dble(n)
             end if
           else
-            call random_number(rval)
-            ap_orig(kk) = (rval*2.0d0 - 1.0d0)*0.25d0
+            call dlarnv(1, iseed, 1, rval)
+            ap_orig(kk) = (rval(1)*2.0d0 - 1.0d0)*0.25d0
           end if
         end do
       end do
@@ -68,22 +74,22 @@ program test_dspsv_dv
         do j = 1, n
           do i = j, n
             kk = kk + 1
-            call random_number(rval)
-            dap_orig(idir, kk) = (rval*2.0d0 - 1.0d0)*0.08d0
+            call dlarnv(1, iseed, 1, rval)
+            dap_orig(idir, kk) = (rval(1)*2.0d0 - 1.0d0)*0.08d0
           end do
         end do
         do j = 1, nrhs
           do i = 1, n
-            call random_number(rval)
-            bd_orig(idir, i, j) = rval*2.0d0 - 1.0d0
+            call dlarnv(1, iseed, 1, rval)
+            bd_orig(idir, i, j) = rval(1)*2.0d0 - 1.0d0
           end do
         end do
       end do
 
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          b_orig(i, j) = rval*2.0d0 - 1.0d0
+          call dlarnv(1, iseed, 1, rval)
+          b_orig(i, j) = rval(1)*2.0d0 - 1.0d0
         end do
       end do
 

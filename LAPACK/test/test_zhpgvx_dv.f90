@@ -3,6 +3,13 @@ program test_zhpgvx_dv
   use test_precheck_common, only: make_well_separated_packed_zp
   implicit none
   external :: zhpgvx, zhpgvx_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 4, ldz = n, ndir = 2
   integer, parameter :: npack = n*(n+1)/2
   integer, parameter :: lwork = 2*n, lrwork = 7*n
@@ -19,8 +26,8 @@ program test_zhpgvx_dv
   complex*16 :: work(lwork), workd(ndir, lwork)
   double precision :: rwork(lrwork), rworkd(ndir, lrwork)
   integer :: iwork(5*n)
-  integer :: i, j, idir, k, idx, mfd, seed_array(33), validated, skipped, failed
-  double precision :: r1, r2, lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
+  integer :: i, j, idir, k, idx, mfd, iseed(4), validated, skipped, failed
+  double precision :: r1(1), r2(1), lam, lam_dot, fd_dot, rel_err, fd_rel_err, gap, max_rel_err, max_fd_rel_err
   complex*16 :: ap0(npack), apd0(ndir, npack), bp0(npack), bpd0(ndir, npack)
   complex*16 :: ap_plus(npack), ap_minus(npack), bp_plus(npack), bp_minus(npack)
   complex*16 :: af(n,n), bf(n,n), adf(n,n), bdf(n,n), numc, denc, zfd(ldz,n)
@@ -34,18 +41,17 @@ program test_zhpgvx_dv
   il = 0
   iu = 0
   abstol = 0.0d0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1379, 849, 2395, 4093/)
   k = 0
   do j = 1, n
     do i = j, n
       k = k + 1
-      call random_number(r1)
-      call random_number(r2)
-      ap(k) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)*0.5d0
+      call dlarnv(1, iseed, 1, r1)
+      call dlarnv(1, iseed, 1, r2)
+      ap(k) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0)*0.5d0
       if (i == j) ap(k) = dcmplx(dble(ap(k)), 0.0d0)
-      call random_number(r1); call random_number(r2)
-      bp(k) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)*0.2d0
+      call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+      bp(k) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0)*0.2d0
       if (i == j) bp(k) = bp(k) + (1.5d0, 0.0d0)
     end do
   end do
@@ -55,12 +61,12 @@ program test_zhpgvx_dv
     do j = 1, n
       do i = j, n
         k = k + 1
-        call random_number(r1)
-        call random_number(r2)
-        apd(idir, k) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)*0.001d0
+        call dlarnv(1, iseed, 1, r1)
+        call dlarnv(1, iseed, 1, r2)
+        apd(idir, k) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0)*0.001d0
         if (i == j) apd(idir, k) = dcmplx(dble(apd(idir, k)), 0.0d0)
-        call random_number(r1); call random_number(r2)
-        bpd(idir, k) = dcmplx(r1*2.0d0-1.0d0, r2*2.0d0-1.0d0)*0.001d0
+        call dlarnv(1, iseed, 1, r1); call dlarnv(1, iseed, 1, r2)
+        bpd(idir, k) = dcmplx(r1(1)*2.0d0-1.0d0, r2(1)*2.0d0-1.0d0)*0.001d0
         if (i == j) bpd(idir, k) = dcmplx(dble(bpd(idir, k)), 0.0d0)
       end do
     end do

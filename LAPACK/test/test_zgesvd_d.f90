@@ -21,8 +21,15 @@ program test_zgesvd_d
   character, parameter :: jobu = 'S', jobvt = 'S'
 
   external :: zgesvd, zgesvd_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer :: info, info_fd, lwork, lwork_z, i, j, ii, icase, m, n, k, seed_array(33), iw, lr_clear, jj
+  integer :: info, info_fd, lwork, lwork_z, i, j, ii, icase, m, n, k, iseed(4), iw, lr_clear, jj
   double precision :: rwork(lrwork)
   complex*16 :: a(lda, nmax), ad(lda, nmax), a_fd(lda, nmax)
   double precision :: s(kmax), sd(kmax), s_p(kmax), s_m(kmax)
@@ -35,7 +42,7 @@ program test_zgesvd_d
   complex*16 :: az(lda, nmax), adz(lda, nmax), afdz(lda, nmax)
   complex*16 :: uzu(1, 1), vtz(1, 1)
   double precision :: spz(kmax), smz(kmax), rwkz(lrwork), h8
-  double precision :: rval, rval2, abs_err, abs_ref, rel_err, max_rel, max_gdu, max_gdvt, sig_thresh, fd_est, fd_sp
+  double precision :: rval(1), rval2(1), abs_err, abs_ref, rel_err, max_rel, max_gdu, max_gdvt, sig_thresh, fd_est, fd_sp
 
   allocate (work(1))
 
@@ -50,8 +57,7 @@ program test_zgesvd_d
     k = min(m, n)
     lr_clear = min(max(5 * k - 4, 3 * k + max(m, n), 1), lrwork)
 
-    seed_array = 420 + icase
-    call random_seed(put=seed_array)
+    iseed = (/4082, MOD(192+(420 + icase)*7, 4096), MOD(2596+(420 + icase)*13, 4096), 2*MOD(825+(420 + icase)*19, 2048)+1/)
 
     a = (0.0d0, 0.0d0)
     do j = 1, k
@@ -60,9 +66,9 @@ program test_zgesvd_d
     do j = 1, n
       do i = 1, m
         if (i /= j) then
-          call random_number(rval)
-          call random_number(rval2)
-          a(i, j) = cmplx((rval - 0.5d0) * 3.0d-2,  (rval2 - 0.5d0) * 3.0d-2, 8)
+          call dlarnv(1, iseed, 1, rval)
+          call dlarnv(1, iseed, 1, rval2)
+          a(i, j) = cmplx((rval(1) - 0.5d0) * 3.0d-2,  (rval2(1) - 0.5d0) * 3.0d-2, 8)
         end if
       end do
     end do
@@ -70,9 +76,9 @@ program test_zgesvd_d
     ad = (0.0d0, 0.0d0)
     do j = 1, n
       do i = 1, m
-        call random_number(rval)
-        call random_number(rval2)
-        ad(i, j) = cmplx((rval - 0.5d0) * 0.15d0,  (rval2 - 0.5d0) * 0.15d0, 8)
+        call dlarnv(1, iseed, 1, rval)
+        call dlarnv(1, iseed, 1, rval2)
+        ad(i, j) = cmplx((rval(1) - 0.5d0) * 0.15d0,  (rval2(1) - 0.5d0) * 0.15d0, 8)
       end do
     end do
 

@@ -32,9 +32,9 @@ program test_cheevr_d
   integer :: info_fd
   
   integer :: i, j, uplo_idx
-  integer :: seed_array(33)
+  integer :: iseed(4)
   character :: uplo_values(2)
-  real :: rval1, rval2
+  real :: rval1(1), rval2(1)
   
   uplo_values(1) = 'L'
   uplo_values(2) = 'U'
@@ -65,31 +65,30 @@ program test_cheevr_d
   
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
-    seed_array = 42 + uplo_idx
-    call random_seed(put=seed_array)
+    iseed = (/3433, MOD(634+(42 + uplo_idx)*7, 4096), MOD(3678+(42 + uplo_idx)*13, 4096), 2*MOD(1586+(42 + uplo_idx)*19, 2048)+1/)
     
     a = (0.0e0, 0.0e0)
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            a(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            a(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
@@ -101,24 +100,24 @@ program test_cheevr_d
     if (uplo == 'L') then
       do j = 1, n
         do i = j, n
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
     else
       do j = 1, n
         do i = 1, j
-          call random_number(rval1)
-          call random_number(rval2)
+          call slarnv(1, iseed, 1, rval1)
+          call slarnv(1, iseed, 1, rval2)
           if (i == j) then
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, 0.0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, 0.0)
           else
-            ad(i, j) = cmplx(rval1 * 2.0e0 - 1.0e0, rval2 * 2.0e0 - 1.0e0)
+            ad(i, j) = cmplx(rval1(1) * 2.0e0 - 1.0e0, rval2(1) * 2.0e0 - 1.0e0)
           end if
         end do
       end do
@@ -154,6 +153,13 @@ contains
     complex :: z_ref(ldz, n)
     integer :: i, j
     logical :: pass
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
     
     max_error_w = 0.0
     max_error_z = 0.0

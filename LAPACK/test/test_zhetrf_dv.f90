@@ -13,8 +13,8 @@ program test_zhetrf_dv
   logical :: strict_ok
 
   integer :: info, info_fd, i, j, idir, k, ii, jj
-  integer :: ipiv(n), ipiv_fd(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), ipiv_fd(n), iseed(4)
+  double precision :: rr(1), ri(1)
   ! Tapenade-style vector layout: leading dimension is direction
   COMPLEX*16 :: a(lda, n), ad(ndir, lda, n)
   COMPLEX*16 :: a_orig(lda, n), ad_orig(ndir, lda, n)
@@ -25,6 +25,13 @@ program test_zhetrf_dv
   double precision :: rel_err, max_err
 
   external :: zhetrf, ZHETRF_DV
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   write (*, '(1x,a)') '========================================'
   write (*, '(1x,a)') 'Testing ZHETRF_DV (vector forward)'
@@ -32,14 +39,13 @@ program test_zhetrf_dv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/1581, MOD(2087+(42 + strict_try - 1)*7, 4096), MOD(3267+(42 + strict_try - 1)*13, 4096), 2*MOD(991+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = j + 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr*2.0d0 - 1.0d0) * 0.25d0, (ri*2.0d0 - 1.0d0) * 0.25d0, 8)
+        call dlarnv(1, iseed, 1, rr)
+        call dlarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1)*2.0d0 - 1.0d0) * 0.25d0, (ri(1)*2.0d0 - 1.0d0) * 0.25d0, 8)
         a_orig(j, i) = DCONJG(a_orig(i, j))
       end do
       if (mod(j, 2) == 0) then
@@ -52,9 +58,9 @@ program test_zhetrf_dv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rr)
-          call random_number(ri)
-          ad_orig(idir, i, j) = cmplx(rr*2.0d0 - 1.0d0, ri*2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr)
+          call dlarnv(1, iseed, 1, ri)
+          ad_orig(idir, i, j) = cmplx(rr(1)*2.0d0 - 1.0d0, ri(1)*2.0d0 - 1.0d0, 8)
         end do
       end do
       do j = 1, n

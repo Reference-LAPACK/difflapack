@@ -1,15 +1,22 @@
 program test_cheevd_dv
   implicit none
   external :: cheevd, cheevd_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   integer, parameter :: n = 6, lda = n, ndir = 2
   real, parameter :: h = 1.0e-1, tiny_denom = 1.0e-7
   real, parameter :: cluster_tol = 5.0e-4, tol_primary = 5.0e-2, tol_fd = 5.0e-1
   character :: jobz, uplo
-  integer :: info, lwork, lrwork, liwork, idir, i, j, seed_array(33)
+  integer :: info, lwork, lrwork, liwork, idir, i, j, iseed(4)
   integer :: validated_primary, skipped_primary, failed_primary
   integer :: validated_fd, skipped_fd, failed_fd
   real :: max_err_primary, max_err_fd
-  real :: r1, r2, denom, dlam_formula, dlam_fd, rel_err
+  real :: r1(1), r2(1), denom, dlam_formula, dlam_fd, rel_err
   real :: gapl, gapr, mingap
   complex :: a0(lda, n), a(lda, n), ad(ndir, lda, n), ad_orig(ndir, lda, n), vec(n), y(n), wkq(1)
   real :: w_ref(n), w(n), wd(ndir, n)
@@ -32,8 +39,7 @@ program test_cheevd_dv
   deallocate(work, rwork, iwork)
   allocate(work(lwork), workd(ndir, lwork), rwork(lrwork), rworkd(ndir, lrwork), iwork(liwork), iwork_fd(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3184, 1072, 1136, 1139/)
 
   a0 = (0.0e0, 0.0e0)
   do i = 1, n
@@ -41,23 +47,23 @@ program test_cheevd_dv
   end do
   do j = 1, n
     do i = j + 1, n
-      call random_number(r1)
-      call random_number(r2)
-      a0(i, j) = cmplx((2.0e0*r1 - 1.0e0)*0.08e0, (2.0e0*r2 - 1.0e0)*0.08e0)
+      call slarnv(1, iseed, 1, r1)
+      call slarnv(1, iseed, 1, r2)
+      a0(i, j) = cmplx((2.0e0*r1(1) - 1.0e0)*0.08e0, (2.0e0*r2(1) - 1.0e0)*0.08e0)
       a0(j, i) = conjg(a0(i, j))
     end do
   end do
 
   do idir = 1, ndir
     do i = 1, n
-      call random_number(r1)
-      ad(idir, i, i) = cmplx((2.0e0*r1 - 1.0e0)*0.25e0, 0.0e0)
+      call slarnv(1, iseed, 1, r1)
+      ad(idir, i, i) = cmplx((2.0e0*r1(1) - 1.0e0)*0.25e0, 0.0e0)
     end do
     do j = 1, n
       do i = j + 1, n
-        call random_number(r1)
-        call random_number(r2)
-        ad(idir, i, j) = cmplx((2.0e0*r1 - 1.0e0)*0.20e0, (2.0e0*r2 - 1.0e0)*0.20e0)
+        call slarnv(1, iseed, 1, r1)
+        call slarnv(1, iseed, 1, r2)
+        ad(idir, i, j) = cmplx((2.0e0*r1(1) - 1.0e0)*0.20e0, (2.0e0*r2(1) - 1.0e0)*0.20e0)
         ad(idir, j, i) = conjg(ad(idir, i, j))
       end do
     end do

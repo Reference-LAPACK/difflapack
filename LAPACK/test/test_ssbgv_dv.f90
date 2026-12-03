@@ -1,7 +1,15 @@
 ! SSBGV_DV vector test: eigenvalue derivatives vs central FD.
 program test_ssbgv_dv
+  use test_precheck_common, only: make_well_separated_banded_sp
   implicit none
   external :: ssbgv, ssbgv_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ndir = 2
   integer :: info, lwork, itype, idir, i, j
@@ -12,46 +20,44 @@ program test_ssbgv_dv
   real :: ab_fwd(ldab, n), bb_fwd(ldbb, n), ab_bwd(ldab, n), bb_bwd(ldbb, n)
   real :: w_fwd(n), w_bwd(n)
   real :: z_fwd(n, n), z_bwd(n, n)
-  integer :: seed_array(33)
-  real :: rval, h_val, central, rel_err
-  real :: max_rel_err
+  integer :: iseed(4)
+  real :: rval(1), h_val, central, rel_err
   logical :: pass
 
   lwork = 8*n
   allocate(work(lwork), workd(ndir, lwork))
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2081, 1168, 1314, 3169/)
   itype = 1
 
   ab_orig = 0.0e0
   bb_orig = 0.0e0
   do j = 1, n
     do i = j, min(n, j+kd)
-      call random_number(rval)
-      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval*2.0e0-1.0e0)*0.1e0
+      call slarnv(1, iseed, 1, rval)
+      ab_orig(1+i-j, j) = 1.0e0 + (i-1)*0.5e0 + (rval(1)*2.0e0-1.0e0)*0.1e0
       if (i == j) then
-        call random_number(rval)
-        bb_orig(1+i-j, j) = 3.0e0 + (rval*2.0e0-1.0e0)*0.1e0
+        call slarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = 3.0e0 + (rval(1)*2.0e0-1.0e0)*0.1e0
       else
-        call random_number(rval)
-        bb_orig(1+i-j, j) = (rval*2.0e0-1.0e0)*0.05e0
+        call slarnv(1, iseed, 1, rval)
+        bb_orig(1+i-j, j) = (rval(1)*2.0e0-1.0e0)*0.05e0
       end if
     end do
   end do
   abd = 0.0e0
   bbd = 0.0e0
-  max_rel_err = 0.0
   do idir = 1, ndir
     do j = 1, n
       do i = j, min(n, j+kd)
-        call random_number(rval)
-        abd(idir, 1+i-j, j) = (rval*2.0e0-1.0e0)*0.001e0
-        call random_number(rval)
-        bbd(idir, 1+i-j, j) = (rval*2.0e0-1.0e0)*0.001e0
+        call slarnv(1, iseed, 1, rval)
+        abd(idir, 1+i-j, j) = (rval(1)*2.0e0-1.0e0)*0.001e0
+        call slarnv(1, iseed, 1, rval)
+        bbd(idir, 1+i-j, j) = (rval(1)*2.0e0-1.0e0)*0.001e0
       end do
     end do
   end do
 
+  call make_well_separated_banded_sp(ab_orig, ldab, n, kd, 'L')
   ab = ab_orig
   bb = bb_orig
   call ssbgv_dv(itype, 'V', 'L', n, kd, ab, abd, ldab, bb, bbd, ldbb, w, wd, work, workd, lwork, info, ndir)
@@ -66,7 +72,7 @@ program test_ssbgv_dv
     stop 1
   end if
 
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   pass = .true.
   do idir = 1, ndir
     do j = 1, n
@@ -99,7 +105,6 @@ program test_ssbgv_dv
     deallocate(work, workd)
     stop 1
   end if
-  write (*, '(1x,a,es12.4)') 'Max rel err: ', max_rel_err
   deallocate(work, workd)
 
 contains

@@ -15,9 +15,9 @@ program test_sgbsvx_bv
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, ir, ilo, ihi, kd, kdt, idir
-  integer :: ipiv(n), iwork(n), seed_array(33)
+  integer :: ipiv(n), iwork(n), iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rval, err_a, err_b, max_err_ab, max_err_fd, vjp_ad, vjp_fd, j_plus, j_minus
+  real :: rval(1), err_a, err_b, max_err_ab, max_err_fd, vjp_ad, vjp_fd, j_plus, j_minus
   real :: max_err
   real :: abs_err, abs_ref, rel_err
   real :: ab(ldab, n), afb(ldafb, n), b(ldb, nrhs), x(ldx, nrhs)
@@ -30,6 +30,13 @@ program test_sgbsvx_bv
   character(len=1) :: equed
 
   external :: sgbsvx, sgbsvx_b, sgbsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   max_err = 0.0e0
   write (*, '(1x,a)') '========================================'
@@ -37,17 +44,16 @@ program test_sgbsvx_bv
   write (*, '(1x,a)') '========================================'
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2544, MOD(2118+(42 + strict_try - 1)*7, 4096), MOD(1513+(42 + strict_try - 1)*13, 4096), 2*MOD(1370+(42 + strict_try - 1)*19, 2048)+1/)
     ab_orig = 0.0e0
     do j = 1, n
       ilo = max(1, j - ku)
       ihi = min(n, j + kl)
       do i = ilo, ihi
         if (i /= j) then
-          call random_number(rval)
+          call slarnv(1, iseed, 1, rval)
           kd = ku + 1 + i - j
-          ab_orig(kd, j) = (rval * 2.0e0 - 1.0e0) * 0.15e0
+          ab_orig(kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.15e0
         end if
       end do
       kd = ku + 1
@@ -55,15 +61,15 @@ program test_sgbsvx_bv
     end do
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_orig(i, ir) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_orig(i, ir) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do idir = 1, ndir
       do ir = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, ir) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(idir, i, ir) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
@@ -132,15 +138,15 @@ program test_sgbsvx_bv
       ilo = max(1, j - ku)
       ihi = min(n, j + kl)
       do i = ilo, ihi
-        call random_number(rval)
+        call slarnv(1, iseed, 1, rval)
         kd = ku + 1 + i - j
-        ab_dir(kd, j) = (rval * 2.0e0 - 1.0e0) * 0.05e0
+        ab_dir(kd, j) = (rval(1) * 2.0e0 - 1.0e0) * 0.05e0
       end do
     end do
     do ir = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_dir(i, ir) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_dir(i, ir) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

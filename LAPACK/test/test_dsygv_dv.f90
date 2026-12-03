@@ -4,9 +4,16 @@ program test_dsygv_dv
   use test_precheck_common, only: make_well_separated_sym_dp
   implicit none
   external :: dsygv, dsygv_dv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, lda = n, ldb = n, ldz = n, ndir = 2
-  integer :: itype, info, idir, i, j, lwork, seed_array(33)
+  integer :: itype, info, idir, i, j, lwork, iseed(4)
   character :: jobz, uplo
   double precision :: a(lda, n), b(ldb, n), w(n)
   double precision :: ad(ndir, lda, n), bd(ndir, ldb, n), wd(ndir, n)
@@ -29,12 +36,11 @@ program test_dsygv_dv
   do uplo_idx = 1, 2
     uplo = uplo_values(uplo_idx)
 
-    seed_array = 42
-    call random_seed(put=seed_array)
+    iseed = (/166, 1207, 865, 423/)
 
     do j = 1, n
       do i = j, n
-        call random_number(a(i, j))
+        call dlarnv(1, iseed, 1, a(i, j))
         a(i, j) = (a(i, j) * 2.0d0 - 1.0d0) * 0.1
         if (i == j) a(i, j) = 1.0d0 * i
         a(j, i) = a(i, j)
@@ -42,7 +48,7 @@ program test_dsygv_dv
     end do
     do j = 1, n
       do i = j, n
-        call random_number(b(i, j))
+        call dlarnv(1, iseed, 1, b(i, j))
         b(i, j) = (b(i, j) * 2.0d0 - 1.0d0) * 0.01
         if (i == j) b(i, j) = 1.0d0 * i + 0.5
         b(j, i) = b(i, j)
@@ -51,14 +57,14 @@ program test_dsygv_dv
     do idir = 1, ndir
       do j = 1, n
         do i = j, n
-          call random_number(ad(idir, i, j))
+          call dlarnv(1, iseed, 1, ad(idir, i, j))
           ad(idir, i, j) = ad(idir, i, j) * 2.0d0 - 1.0d0
           ad(idir, j, i) = ad(idir, i, j)
         end do
       end do
       do j = 1, n
         do i = j, n
-          call random_number(bd(idir, i, j))
+          call dlarnv(1, iseed, 1, bd(idir, i, j))
           bd(idir, i, j) = bd(idir, i, j) * 2.0d0 - 1.0d0
           bd(idir, j, i) = bd(idir, i, j)
         end do

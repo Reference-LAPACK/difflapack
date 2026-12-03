@@ -1,13 +1,21 @@
 ! Test CHBGVX_D: forward-mode generalized Hermitian banded expert
 program test_chbgvx_d
+  use test_precheck_common, only: make_well_separated_banded_cp
   implicit none
   external :: chbgvx, chbgvx_d
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 4, kd = 2, ldab = kd+1, ldbb = kd+1, ldz = n, ldq = n
   integer, parameter :: lwork = n, liwork = 5*n
   character :: jobz, uplo, range
-  integer :: itype, info, info_fd, m, m_fd, i, j, seed_array(33)
-  real :: rval1, rval2, abstol
+  integer :: itype, info, info_fd, m, m_fd, i, j, iseed(4)
+  real :: rval1(1), rval2(1), abstol
 
   complex :: ab(ldab, n), abd(ldab, n), bb(ldbb, n), bbd(ldbb, n)
   complex :: z(ldz, n), zd(ldz, n), q(ldq, n)
@@ -33,16 +41,15 @@ program test_chbgvx_d
   logical :: has_large_errors
 
   itype = 1; jobz = 'V'; range = 'A'; uplo = 'L'; abstol = 0.0e0
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/1451, 2598, 560, 3117/)
 
   ab_orig = (0.0e0, 0.0e0); bb_orig = (0.0e0, 0.0e0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      ab_orig(i, j) = cmplx((rval1*2.0e0-1.0e0)*0.1e0, (rval2*2.0e0-1.0e0)*0.1e0)
-      call random_number(rval1); call random_number(rval2)
-      bb_orig(i, j) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      ab_orig(i, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.1e0, (rval2(1)*2.0e0-1.0e0)*0.1e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      bb_orig(i, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
     end do
     ab_orig(1, j) = cmplx(real(j)*3.0e0, 0.0e0)
     bb_orig(1, j) = cmplx(2.0e0 + real(j)*0.5e0, 0.0e0)
@@ -59,10 +66,10 @@ program test_chbgvx_d
   abd_orig = (0.0e0, 0.0e0); bbd_orig = (0.0e0, 0.0e0)
   do j = 1, n
     do i = 1, ldab
-      call random_number(rval1); call random_number(rval2)
-      abd_orig(i, j) = cmplx((rval1*2.0e0-1.0e0)*0.2e0, (rval2*2.0e0-1.0e0)*0.2e0)
-      call random_number(rval1); call random_number(rval2)
-      bbd_orig(i, j) = cmplx((rval1*2.0e0-1.0e0)*0.05e0, (rval2*2.0e0-1.0e0)*0.05e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      abd_orig(i, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.2e0, (rval2(1)*2.0e0-1.0e0)*0.2e0)
+      call slarnv(1, iseed, 1, rval1); call slarnv(1, iseed, 1, rval2)
+      bbd_orig(i, j) = cmplx((rval1(1)*2.0e0-1.0e0)*0.05e0, (rval2(1)*2.0e0-1.0e0)*0.05e0)
     end do
     abd_orig(1, j) = cmplx(real(abd_orig(1, j)), 0.0e0)
     bbd_orig(1, j) = cmplx(real(bbd_orig(1, j)), 0.0e0)
@@ -70,6 +77,7 @@ program test_chbgvx_d
 
   write(*,*) 'Testing CHBGVX_D'
 
+  call make_well_separated_banded_cp(ab_orig, ldab, n, kd, uplo)
   ab = ab_orig; bb = bb_orig
   call chbgvx(jobz, range, uplo, n, kd, kd, ab, ldab, bb, ldbb, q, ldq, &
               0.0e0, 0.0e0, 1, n, abstol, m, w, z_orig, ldz, work, rwork, iwork, ifail, info)

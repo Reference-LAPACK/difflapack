@@ -15,10 +15,17 @@ program test_cgetrf_bv
   logical :: accept, all_fd_ok, piv_ok_p, piv_ok_m, bv_ok
 
   external :: cgetrf, cgetrf_b, cgetrf_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir
-  integer :: ipiv(n), ipiv_p(n), ipiv_m(n), seed_array(33)
-  real :: rr, ri
+  integer :: ipiv(n), ipiv_p(n), ipiv_m(n), iseed(4)
+  real :: rr(1), ri(1)
   complex :: a(lda, n), a_orig(lda, n)
   complex :: adb_bv(ndir, lda, n), adb_ref(ndir, lda, n)
   complex :: adb_tmp(lda, n)
@@ -40,14 +47,13 @@ program test_cgetrf_bv
   max_err_fd = 0.0e0
 
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/29, MOD(3511+(42 + strict_try - 1)*7, 4096), MOD(2410+(42 + strict_try - 1)*13, 4096), 2*MOD(482+(42 + strict_try - 1)*19, 2048)+1/)
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_orig(i, j) = cmplx((rr * 2.0e0 - 1.0e0) * 0.25e0, (ri * 2.0e0 - 1.0e0) * 0.25e0, 4)
+        call slarnv(1, iseed, 1, rr)
+        call slarnv(1, iseed, 1, ri)
+        a_orig(i, j) = cmplx((rr(1) * 2.0e0 - 1.0e0) * 0.25e0, (ri(1) * 2.0e0 - 1.0e0) * 0.25e0, 4)
       end do
       a_orig(j, j) = a_orig(j, j) + cmplx(8.0e0 * real(n), 0.0e0, 4)
     end do
@@ -55,18 +61,18 @@ program test_cgetrf_bv
     do idir = 1, ndir
       do j = 1, n
         do i = 1, n
-          call random_number(rr)
-          call random_number(ri)
-          lu_bar(idir, i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+          call slarnv(1, iseed, 1, rr)
+          call slarnv(1, iseed, 1, ri)
+          lu_bar(idir, i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
         end do
       end do
     end do
 
     do j = 1, n
       do i = 1, n
-        call random_number(rr)
-        call random_number(ri)
-        a_dir(i, j) = cmplx(rr * 2.0e0 - 1.0e0, ri * 2.0e0 - 1.0e0, 4)
+        call slarnv(1, iseed, 1, rr)
+        call slarnv(1, iseed, 1, ri)
+        a_dir(i, j) = cmplx(rr(1) * 2.0e0 - 1.0e0, ri(1) * 2.0e0 - 1.0e0, 4)
       end do
     end do
 

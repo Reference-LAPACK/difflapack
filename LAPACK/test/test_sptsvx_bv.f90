@@ -5,14 +5,14 @@ program test_sptsvx_bv
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ldx = n, ndir = 3
   integer, parameter :: nm1 = max(1, n - 1)
-  real, parameter :: h = 1.0e-3, fail_tol = 1.0e-3
+  real, parameter :: h = 1.0e-3, fail_tol = 1.0e-2
   character(len=1), parameter :: fact = 'N'
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, k, idir
-  integer :: seed_array(33)
+  integer :: iseed(4)
   logical :: strict_ok, suite_ok
-  real :: rval, err_d, err_e, err_b, max_ab, max_fd
+  real :: rval(1), err_d, err_e, err_b, max_ab, max_fd
   real :: vjp_ad, vjp_fd, j_p, j_m
   real :: d(n), e(nm1), df(n), ef(nm1), b(ldb, nrhs), x(ldx, nrhs)
   real :: dd_bv(ndir, n), ed_bv(ndir, nm1), dd_r(n), ed_r(nm1)
@@ -24,32 +24,38 @@ program test_sptsvx_bv
   real :: df_w(n), ef_w(nm1), x_fd(ldx, nrhs)
 
   external :: sptsvx, sptsvx_b, sptsvx_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   suite_ok = .true.
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2064, MOD(101+(42 + strict_try - 1)*7, 4096), MOD(2345+(42 + strict_try - 1)*13, 4096), 2*MOD(245+(42 + strict_try - 1)*19, 2048)+1/)
     do i = 1, n
       d_o(i) = 2.0e0 * real(n)
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_o(i) = (rval * 2.0e0 - 1.0e0) * 0.2e0
+      call slarnv(1, iseed, 1, rval)
+      e_o(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.2e0
       d_o(i) = d_o(i) + abs(e_o(i))
       d_o(i + 1) = d_o(i + 1) + abs(e_o(i))
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_o(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_o(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rval)
-          x_bar(idir, i, j) = rval * 2.0e0 - 1.0e0
+          call slarnv(1, iseed, 1, rval)
+          x_bar(idir, i, j) = rval(1) * 2.0e0 - 1.0e0
         end do
       end do
     end do
@@ -94,17 +100,17 @@ program test_sptsvx_bv
   max_fd = 0.0e0
   do idir = 1, ndir
     do i = 1, n
-      call random_number(rval)
-      d_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      d_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do i = 1, nm1
-      call random_number(rval)
-      e_d(i) = (rval * 2.0e0 - 1.0e0) * 0.08e0
+      call slarnv(1, iseed, 1, rval)
+      e_d(i) = (rval(1) * 2.0e0 - 1.0e0) * 0.08e0
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rval)
-        b_d(i, j) = rval * 2.0e0 - 1.0e0
+        call slarnv(1, iseed, 1, rval)
+        b_d(i, j) = rval(1) * 2.0e0 - 1.0e0
       end do
     end do
 

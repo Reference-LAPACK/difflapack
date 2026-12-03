@@ -12,9 +12,9 @@ program test_sgeesx_dv
   real :: a_orig(lda, n), ad_orig(ndir, lda, n)
   real :: wr_forward(n), wi_forward(n), wr_backward(n), wi_backward(n)
   real :: vs_dummy(ldvs, n)
-  integer :: i, j, k, idir, seed_array(33)
+  integer :: i, j, k, idir, iseed(4)
   integer :: n_validated, n_skipped_cluster
-  real :: rval1, h_val, eps_val, cluster_tol, sep_i, scale_i
+  real :: rval1(1), h_val, eps_val, cluster_tol, sep_i, scale_i
   real :: rel_err, max_rel_err, deriv_floor, fail_tol, fd_val
   logical :: pass
 
@@ -24,8 +24,7 @@ program test_sgeesx_dv
   liwork = 1
   allocate(work(lwork), workd(ndir, lwork), iwork(liwork))
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/817, 1920, 564, 3453/)
 
   a_orig = 0.0e0
   do i = 1, n
@@ -34,16 +33,16 @@ program test_sgeesx_dv
   do j = 1, n
     do i = 1, n
       if (i /= j) then
-        call random_number(rval1)
-        a_orig(i, j) = 0.15e0 * (rval1 * 2.0e0 - 1.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        a_orig(i, j) = 0.15e0 * (rval1(1) * 2.0e0 - 1.0e0)
       end if
     end do
   end do
   do idir = 1, ndir
     do j = 1, n
       do i = 1, n
-        call random_number(rval1)
-        ad_orig(idir, i, j) = 5.0e-2 * (2.0e0 * rval1 - 1.0e0)
+        call slarnv(1, iseed, 1, rval1)
+        ad_orig(idir, i, j) = 5.0e-2 * (2.0e0 * rval1(1) - 1.0e0)
       end do
     end do
   end do
@@ -157,6 +156,13 @@ recursive subroutine search_perm_sxdv(level, n_in, wr_ref, wi_ref, wr_tgt, wi_tg
   real, intent(in) :: current_cost
   integer :: jj
   real :: new_cost
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
   if (current_cost >= best_cost) return
   if (level > n_in) then
     best_cost = current_cost

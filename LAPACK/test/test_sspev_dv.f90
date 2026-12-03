@@ -3,6 +3,13 @@ program test_sspev_dv
   use test_precheck_common, only: make_well_separated_packed_sp
   implicit none
   external :: sspev, sspev_dv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, npack = n*(n+1)/2, ldz = n, ndir = 2
   integer :: info, idir, i, j, k
@@ -16,8 +23,8 @@ program test_sspev_dv
   real :: ap_orig(npack)
   real :: ap_fwd(npack), ap_bwd(npack)
   real :: w_fwd(n), w_bwd(n)
-  integer :: seed_array(33)
-  real :: rval, h_val, rel_err, max_err
+  integer :: iseed(4)
+  real :: rval(1), h_val, rel_err, max_err
   logical :: pass
 
   jobz = 'V'
@@ -28,14 +35,13 @@ program test_sspev_dv
   write(*,*) 'Testing SSPEV_DV'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/3799, 3989, 276, 1679/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(rval)
-      ap_orig(k) = (rval * 2.0e0 - 1.0e0) * 0.1e0
+      call slarnv(1, iseed, 1, rval)
+      ap_orig(k) = (rval(1) * 2.0e0 - 1.0e0) * 0.1e0
       if (i == j) ap_orig(k) = real(j)
       k = k + 1
     end do
@@ -44,8 +50,8 @@ program test_sspev_dv
 
   do idir = 1, ndir
     do k = 1, npack
-      call random_number(rval)
-      apd(k, idir) = (rval * 2.0e0 - 1.0e0)
+      call slarnv(1, iseed, 1, rval)
+      apd(k, idir) = (rval(1) * 2.0e0 - 1.0e0)
     end do
   end do
 

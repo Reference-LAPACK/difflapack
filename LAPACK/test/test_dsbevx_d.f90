@@ -4,6 +4,13 @@ program test_dsbevx_d
   use test_precheck_common, only: make_well_separated_banded_dp
   implicit none
   external :: dsbevx, dsbevx_d
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
   
   integer, parameter :: n = 4, kd = 2, ldab = kd + 1, ldz = n, ldq = n
   character :: jobz, range, uplo
@@ -20,16 +27,16 @@ program test_dsbevx_d
   double precision :: work_fd(7*n), q_fd(ldq, n)
   integer :: iwork_fd(5*n), ifail_fd(n), info_fd, m_fd
   
-  integer :: i, j, seed_array(33)
+  integer :: i, j, iseed(4)
   
   jobz = 'V'; range = 'A'; uplo = 'L'
   vl = 0.0d0; vu = 0.0d0; il = 0; iu = 0; abstol = 0.0d0
   
-  seed_array = 42; call random_seed(put=seed_array)
+  iseed = (/1209, 1912, 2459, 1023/)
   ab_orig = 0.0d0; abd_orig = 0.0d0
   do j = 1, n; do i = 1, ldab
-    call random_number(ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0d0 - 1.0d0
-    call random_number(abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, ab_orig(i,j)); ab_orig(i,j) = ab_orig(i,j) * 2.0d0 - 1.0d0
+    call dlarnv(1, iseed, 1, abd_orig(i,j)); abd_orig(i,j) = abd_orig(i,j) * 2.0d0 - 1.0d0
   end do; end do
   call make_well_separated_banded_dp(ab_orig, ldab, n, kd, uplo)
   

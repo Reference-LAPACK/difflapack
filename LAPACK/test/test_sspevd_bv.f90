@@ -4,6 +4,13 @@ program test_sspevd_bv
   implicit none
 
   external :: sspevd, sspevd_bv
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer, parameter :: n = 10, ldz = n
   integer, parameter :: np = n * (n + 1) / 2
@@ -31,7 +38,7 @@ program test_sspevd_bv
   real, parameter :: fail_tol = 5.0e-1
   logical :: pass
 
-  integer :: seed_array(33)
+  integer :: iseed(4)
 
   jobz = 'V'
   uplo = 'L'
@@ -43,13 +50,12 @@ program test_sspevd_bv
   write(*,*) 'Testing SSPEVD_BV'
   write(*,*) '========================================'
 
-  seed_array = 42
-  call random_seed(put=seed_array)
+  iseed = (/2553, 2879, 2357, 2991/)
 
   k = 1
   do j = 1, n
     do i = j, n
-      call random_number(ap_orig(k))
+      call slarnv(1, iseed, 1, ap_orig(k))
       ap_orig(k) = (ap_orig(k) * 2.0e0 - 1.0e0) * 0.1e0
       if (i == j) ap_orig(k) = real(j)
       k = k + 1
@@ -66,18 +72,18 @@ program test_sspevd_bv
 
   do idir = 1, ndir
     do k = 1, np
-      call random_number(ap_dir(idir, k))
+      call slarnv(1, iseed, 1, ap_dir(idir, k))
       ap_dir(idir, k) = (ap_dir(idir, k) * 2.0e0 - 1.0e0) * 0.15e0
     end do
   end do
 
   do i = 1, n
-    call random_number(wd(i))
+    call slarnv(1, iseed, 1, wd(i))
     wd(i) = wd(i) * 2.0e0 - 1.0e0
   end do
   do j = 1, n
     do i = 1, n
-      call random_number(zd(i, j))
+      call slarnv(1, iseed, 1, zd(i, j))
       zd(i, j) = zd(i, j) * 2.0e0 - 1.0e0
     end do
   end do

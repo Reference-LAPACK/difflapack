@@ -14,10 +14,17 @@ program test_zhpsv_bv
   logical :: strict_ok
 
   external :: zhpsv, zhpsv_b, zhpsv_bv
+  interface
+    subroutine dlarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      double precision, intent(out) :: x(*)
+    end subroutine
+  end interface
 
   integer :: info, info_fd, i, j, idir, kk
-  integer :: ipiv(n), seed_array(33)
-  double precision :: rr, ri
+  integer :: ipiv(n), iseed(4)
+  double precision :: rr(1), ri(1)
 
   complex*16 :: ap(npack), b(ldb, nrhs)
   complex*16 :: ap_orig(npack), b_orig(ldb, nrhs)
@@ -37,8 +44,7 @@ program test_zhpsv_bv
 
   strict_ok = .false.
   do strict_try = 1, strict_mat_max_try
-    seed_array = 42 + strict_try - 1
-    call random_seed(put=seed_array)
+    iseed = (/2468, MOD(3521+(42 + strict_try - 1)*7, 4096), MOD(1336+(42 + strict_try - 1)*13, 4096), 2*MOD(567+(42 + strict_try - 1)*19, 2048)+1/)
 
     kk = 0
     do j = 1, n
@@ -51,24 +57,24 @@ program test_zhpsv_bv
             ap_orig(kk) = cmplx(2.5d0 * dble(n), 0.0d0, 8)
           end if
         else
-          call random_number(rr); call random_number(ri)
-          ap_orig(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.25d0, (ri * 2.0d0 - 1.0d0) * 0.25d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          ap_orig(kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.25d0, (ri(1) * 2.0d0 - 1.0d0) * 0.25d0, 8)
         end if
       end do
     end do
 
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_orig(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_orig(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
 
     do idir = 1, ndir
       do j = 1, nrhs
         do i = 1, n
-          call random_number(rr); call random_number(ri)
-          x_bar(idir, i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+          call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+          x_bar(idir, i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
         end do
       end do
     end do
@@ -115,18 +121,18 @@ program test_zhpsv_bv
     do j = 1, n
       do i = j, n
         kk = kk + 1
-        call random_number(rr); call random_number(ri)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
         if (i == j) then
-          ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
+          ap_dir(kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, 0.0d0, 8)
         else
-          ap_dir(kk) = cmplx((rr * 2.0d0 - 1.0d0) * 0.08d0, (ri * 2.0d0 - 1.0d0) * 0.08d0, 8)
+          ap_dir(kk) = cmplx((rr(1) * 2.0d0 - 1.0d0) * 0.08d0, (ri(1) * 2.0d0 - 1.0d0) * 0.08d0, 8)
         end if
       end do
     end do
     do j = 1, nrhs
       do i = 1, n
-        call random_number(rr); call random_number(ri)
-        b_dir(i, j) = cmplx(rr * 2.0d0 - 1.0d0, ri * 2.0d0 - 1.0d0, 8)
+        call dlarnv(1, iseed, 1, rr); call dlarnv(1, iseed, 1, ri)
+        b_dir(i, j) = cmplx(rr(1) * 2.0d0 - 1.0d0, ri(1) * 2.0d0 - 1.0d0, 8)
       end do
     end do
 
