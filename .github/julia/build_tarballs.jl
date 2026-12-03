@@ -1,13 +1,15 @@
 using BinaryBuilder, Pkg
 
 haskey(ENV, "DIFFLAPACK_RELEASE") || error("The environment variable DIFFLAPACK_RELEASE is not defined.")
+haskey(ENV, "DIFFLAPACK_COMMIT") || error("The environment variable DIFFLAPACK_COMMIT is not defined.")
+haskey(ENV, "DIFFLAPACK_URL") || error("The environment variable DIFFLAPACK_URL is not defined.")
 
 name = "difflapack"
 version = VersionNumber(ENV["DIFFLAPACK_RELEASE"])
 
-# Use the already-checked-out source tree (avoids git clone authentication issues)
+# Collection of sources required to complete build
 sources = [
-    DirectorySource(joinpath(@__DIR__, "..", ".."); target="difflapack")
+    GitSource(ENV["DIFFLAPACK_URL"], ENV["DIFFLAPACK_COMMIT"])
 ]
 
 # Bash recipe for building across all platforms
