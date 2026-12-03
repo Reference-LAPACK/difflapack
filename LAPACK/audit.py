@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DiffLAPACK Regression Audit.
 
-Ten checks:
+Twelve checks:
   1) CODE: Array index ordering in _dv/_bv source files
   2) CODE: Band storage UPLO consistency in banded test files
   3) CODE: FD step sizes (h) appropriate for precision, tolerances, skip patterns
@@ -13,8 +13,10 @@ Ten checks:
   6) CODE: Eigval prechecks — generalized eigenvalue tests have well-separation
   7) CODE: z-overwrite — eigenvector tests save z before FD calls
   8) CODE: COMPZ usage — tridiagonal tests with COMPZ='V' must initialize Z
-  9) RESULTS: Calling convention — detects LAPACK's 'illegal value' message
- 10) RESULTS: Accuracy — DP error < 1e-1, no test >= 1.0, no zero error
+  9) CODE: Tangent-save — tests calling *stedc_dv/*sterf_dv save dd_dir/ed_dir
+ 10) CODE: FD comparison — every _dv/_bv test has central finite differences
+ 11) RESULTS: Calling convention — detects LAPACK's 'illegal value' message
+ 12) RESULTS: Accuracy — DP error < 1e-1, no test >= 1.0, no zero error
               (zero error means FD/AD comparison was skipped due to NaN/Inf)
 
 Run:  python3 audit.py [--skip-results]
@@ -788,7 +790,141 @@ def audit_compz_usage():
 
 
 # ---------------------------------------------------------------------------
-# 7. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
+# 9. CODE: Tangent-save audit — tests calling *stedc_dv/*sterf_dv must save
+#          dd_dir/ed_dir before the call (the _dv routine overwrites dd/ed)
+# ---------------------------------------------------------------------------
+def audit_tangent_save():
+    """Check that tests calling stedc_dv or sterf_dv save tangent directions
+    before the _dv call.
+
+    sstedc_dv/dstedc_dv and ssterf_dv/dsterf_dv overwrite dd and ed with
+    eigenvalue derivatives.  If the test later uses dd/ed for FD perturbation,
+    it uses wrong values.  The fix is dd_dir = dd; ed_dir = ed before the call,
+    then use dd_dir/ed_dir in FD.
+    """
+    print("\n=== CODE: Tangent-Save Audit (stedc/sterf _dv tests) ===")
+
+    test_files = sorted(glob.glob("test/test_*ste*_dv.f90"))
+    n_issues = 0
+    n_checked = 0
+
+    overwrite_routines = re.compile(
+        r'call\s+[sdcz]ste(?:dc|rf)_dv\s*\(', re.IGNORECASE)
+
+    for tf in test_files:
+        with open(tf) as f:
+            lines = f.readlines()
+        src = ''.join(lines)
+
+        if not overwrite_routines.search(src):
+            continue
+        n_checked += 1
+
+        # Find the _dv call line
+        dv_line = None
+        for i, line in enumerate(lines):
+            if overwrite_routines.search(line):
+                dv_line = i
+                break
+        if dv_line is None:
+            continue
+
+        # Check if dd_dir or ed_dir is assigned before the _dv call
+        before = ''.join(lines[:dv_line]).lower()
+        has_dd_save = bool(re.search(r'dd_dir\s*=\s*dd\b', before))
+        has_ed_save = bool(re.search(r'ed_dir\s*=\s*ed\b', before))
+
+        if not has_dd_save or not has_ed_save:
+            missing = []
+            if not has_dd_save:
+                missing.append('dd_dir')
+            if not has_ed_save:
+                missing.append('ed_dir')
+            issue("TANGENT_SAVE", tf, dv_line + 1,
+                  f"Calls stedc/sterf_dv but {'/'.join(missing)} not saved "
+                  f"before the call — FD will use overwritten values")
+            n_issues += 1
+
+        # Also check that FD perturbation uses dd_dir/ed_dir, not dd/ed
+        after = ''.join(lines[dv_line:]).lower()
+        # Look for FD perturbation pattern: d0 + h * dd(idir or d0 + h * dd_dir(idir
+        fd_uses_dd = bool(re.search(r'[+-]\s*h\s*\*\s*dd\s*\(', after))
+        fd_uses_ed = bool(re.search(r'[+-]\s*h\s*\*\s*ed\s*\(', after))
+        fd_uses_dd_dir = bool(re.search(r'[+-]\s*h\s*\*\s*dd_dir\s*\(', after))
+        fd_uses_ed_dir = bool(re.search(r'[+-]\s*h\s*\*\s*ed_dir\s*\(', after))
+
+        if fd_uses_dd and not fd_uses_dd_dir:
+            issue("TANGENT_SAVE", tf, None,
+                  "FD perturbation uses dd (overwritten) instead of dd_dir")
+            n_issues += 1
+        if fd_uses_ed and not fd_uses_ed_dir:
+            issue("TANGENT_SAVE", tf, None,
+                  "FD perturbation uses ed (overwritten) instead of ed_dir")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} stedc/sterf _dv test files")
+    if n_issues == 0:
+        print("  [PASS] All tangent directions properly saved")
+    else:
+        print(f"  [FAIL] {n_issues} tangent-save issues found")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 10. CODE: FD comparison presence — every _dv/_bv test should use central FD
+# ---------------------------------------------------------------------------
+def audit_fd_comparison():
+    """Check that every _dv/_bv test contains central finite difference
+    comparison code, not just consistency checks (DV-vs-D or BV-vs-B).
+
+    Tests that only compare vector mode against scalar mode can pass with
+    both modes computing wrong derivatives.  Central FD is the ground truth.
+    """
+    print("\n=== CODE: FD Comparison Audit (test files) ===")
+
+    test_files = sorted(glob.glob("test/test_*_dv.f90") +
+                        glob.glob("test/test_*_bv.f90"))
+    n_issues = 0
+    n_checked = 0
+    n_excused = 0
+
+    for tf in test_files:
+        basename = os.path.basename(tf)
+        m = re.match(r'test_([sdcz])(\w+)_(dv|bv)\.f90', basename)
+        if not m:
+            continue
+        n_checked += 1
+
+        with open(tf) as f:
+            src = f.read().lower()
+
+        # FD indicators: central difference formula, FD step variable, or
+        # forward/backward perturbation arrays
+        has_fd = bool(
+            re.search(r'central.?diff', src) or
+            re.search(r'/\s*\(2\.0[de_]?\w*\s*\*\s*\w*h\w*\)', src) or  # /(2*h) or /(2.0d0*hh)
+            re.search(r'j_fd\b|vjp_fd\b|vjp_ad\b', src) or  # VJP-FD pattern
+            re.search(r'j_p\b.*j_m\b|j_plus\b.*j_minus\b', src) or
+            re.search(r'[a-z]_(?:fwd|bwd|plus|minus|fd)\b', src) or  # forward/backward/fd arrays
+            re.search(r'\bs_p\b.*\bs_m\b', src) or  # singular value FD: s_p, s_m
+            re.search(r'finite\s*diff', src))
+
+        if not has_fd:
+            issue("FD_CHECK", tf, None,
+                  f"{basename}: no central FD comparison found — "
+                  f"test may only do consistency check")
+            n_issues += 1
+
+    print(f"  Checked {n_checked} _dv/_bv test files")
+    if n_issues == 0:
+        print("  [PASS] All _dv/_bv tests have FD comparison")
+    else:
+        print(f"  [FAIL] {n_issues} tests missing FD comparison")
+    return n_issues
+
+
+# ---------------------------------------------------------------------------
+# 11. RESULTS: Calling convention audit (run test binaries, check for LAPACK errors)
 # ---------------------------------------------------------------------------
 def audit_calling_convention():
     """Run every test binary and check for LAPACK's 'illegal value' message.
@@ -1048,6 +1184,8 @@ def main():
     n_pre = audit_eigval_prechecks()
     n_zov = audit_z_overwrite()
     n_compz = audit_compz_usage()
+    n_tsave = audit_tangent_save()
+    n_fd = audit_fd_comparison()
     n2c = 0
     n3 = 0
     if not skip_results:
@@ -1059,7 +1197,7 @@ def main():
         print("\n=== RESULTS: Accuracy Audit ===")
         print("  [SKIPPED] (use without --skip-results to run)")
 
-    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n_zov + n_compz + n2c + n3
+    total = n1 + n1b + n2 + n2b + n_sig + n_pre + n_zov + n_compz + n_tsave + n_fd + n2c + n3
     print("\n" + "=" * 60)
     if total == 0:
         print("=== OVERALL: PASS ===")
