@@ -77,7 +77,83 @@ program example_dsyevr_d
 end program
 ```
 
-The reverse mode (`DSYEVR_B`) works similarly — set `wd` and `zd` to the adjoint seeds before the call; on return `ad` holds the adjoint of `A`.
+### Example: reverse-mode eigenvalue derivatives with `DSYEVR_B`
+
+`DSYEVR_B` computes the adjoint (gradient) of `A` given adjoint seeds for the eigenvalues (`wd`) and eigenvectors (`zd`).
+First call `DSYEVR` to get the primal eigenvalues and eigenvectors, then call `DSYEVR_B`:
+
+```fortran
+  ! ... (same matrix setup and workspace query as above) ...
+
+  ! First compute the primal eigendecomposition
+  a = a_orig  ! restore A (DSYEVR overwrites it)
+  call dsyevr('V','A','L', n, a, lda, 0d0, 0d0, 0, 0, &
+              0d0, m, w, z, ldz, isuppz, work, lwork, iwork, liwork, info)
+
+  ! Set adjoint seeds: e.g. gradient of loss w.r.t. eigenvalues
+  wd = 0.0d0
+  wd(1) = 1.0d0   ! d(loss)/d(lambda_1) = 1
+  zd = 0.0d0      ! no gradient contribution from eigenvectors
+
+  ! Compute adjoint of A
+  a = a_orig
+  call dsyevr_b('V','A','L', n, a, ad, lda, 0d0, 0d0, 0, 0, &
+                0d0, m, w, wd, z, zd, ldz, isuppz, work, workd, lwork, &
+                iwork, liwork, info)
+
+  ! ad(i,j) = d(loss)/d(A(i,j))
+  print *, 'Adjoint of A(1,:):', ad(1,1:n)
+```
+
+### Example: vector forward mode with `DSYEVR_DV`
+
+`DSYEVR_DV` computes `ndir` tangent directions simultaneously. The derivative arrays have an extra leading dimension for the direction index:
+
+```fortran
+  integer, parameter :: ndir = 2
+  double precision :: ad(ndir, lda, n), wd(ndir, n), zd(ndir, ldz, n)
+  double precision :: workd(ndir, lwork)
+
+  ! Direction 1: perturb A(1,1)
+  ad = 0.0d0
+  ad(1, 1,1) = 1.0d0
+
+  ! Direction 2: perturb A(2,1) and A(1,2) (symmetric)
+  ad(2, 2,1) = 1.0d0
+
+  call dsyevr_dv('V','A','L', n, a, ad, lda, 0d0, 0d0, 0, 0, &
+                 0d0, m, w, wd, z, zd, ldz, isuppz, work, workd, lwork, &
+                 iwork, liwork, info, ndir)
+
+  ! wd(idir, i) = d(lambda_i) in direction idir
+  print *, 'dEigenvalues (dir 1):', wd(1, 1:m)
+  print *, 'dEigenvalues (dir 2):', wd(2, 1:m)
+```
+
+### Example: vector reverse mode with `DSYEVR_BV`
+
+`DSYEVR_BV` computes `ndir` adjoint projections simultaneously:
+
+```fortran
+  integer, parameter :: ndir = 2
+  double precision :: ad(ndir, lda, n), wd(ndir, n), zd(ndir, ldz, n)
+  double precision :: workd(ndir, lwork)
+
+  ! Adjoint seed 1: gradient w.r.t. lambda_1
+  wd = 0.0d0;  zd = 0.0d0
+  wd(1, 1) = 1.0d0
+
+  ! Adjoint seed 2: gradient w.r.t. lambda_2
+  wd(2, 2) = 1.0d0
+
+  call dsyevr_bv('V','A','L', n, a, ad, lda, 0d0, 0d0, 0, 0, &
+                 0d0, m, w, wd, z, zd, ldz, isuppz, work, workd, lwork, &
+                 iwork, liwork, info, ndir)
+
+  ! ad(idir, i, j) = d(loss)/d(A(i,j)) for adjoint seed idir
+  print *, 'Adjoint of A(1,:) (seed 1):', ad(1, 1, 1:n)
+  print *, 'Adjoint of A(1,:) (seed 2):', ad(2, 1, 1:n)
+```
 
 ## Building the library (and tests)
 
