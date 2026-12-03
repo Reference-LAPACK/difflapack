@@ -48,9 +48,9 @@ program example_dsyevr_d
 
   ! Set up a symmetric matrix (lower triangle)
   a = 0.0d0
-  a(1,1) = 2.0d0;  a(2,1) = 1.0d0;  a(3,1) = 0.0d0
-                    a(2,2) = 3.0d0;  a(3,2) = 1.0d0
-                                      a(3,3) = 4.0d0
+  a(1,1) = 2.0d0
+  a(2,1) = 1.0d0;  a(2,2) = 3.0d0
+  a(3,1) = 0.0d0;  a(3,2) = 1.0d0;  a(3,3) = 4.0d0
 
   ! Tangent direction: derivative of A w.r.t. some parameter
   ad = 0.0d0
