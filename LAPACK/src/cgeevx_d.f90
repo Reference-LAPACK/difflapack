@@ -1,6 +1,22 @@
 !  CGEEVX_D: Forward-mode differentiated CGEEVX (expert version of CGEEV)
 !
-!  Uses the same perturbation theory formula as CGEEV for derivatives.
+!  Computes eigenvalues, eigenvectors, and their derivatives for a
+!  general complex nonsymmetric matrix using classical perturbation theory.
+!  Expert version with balancing, condition numbers, and reciprocal
+!  condition numbers.  Single complex precision.
+!
+!  Formula (for distinct eigenvalues):
+!    dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
+!    dv_i = Σ_{j≠i} [(u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))] * v_j
+!    du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / ((λ_i* - λ_j*) * (v_j^H * u_j))] * u_j
+!
+!  Where u_i are left eigenvectors and v_i are right eigenvectors.
+!
+!  IMPORTANT: This routine will return INFO with special codes:
+!    INFO = -100: Near-defective matrix detected (|u_i^H * v_i| < tol)
+!    INFO = -101: Repeated eigenvalues detected (|λ_i - λ_j| < tol)
+!
+!  Reference: Stewart & Sun, "Matrix Perturbation Theory" (1990)
 !
 !  =====================================================================
 SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
@@ -23,17 +39,22 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
   REAL :: rwork(*), rworkd(*)
 
   ! Parameters
-  COMPLEX, PARAMETER :: CZERO = (0.0e0, 0.0e0)
-  COMPLEX, PARAMETER :: CONE = (1.0e0, 0.0e0)
-  REAL, PARAMETER :: EIG_TOL = 1.0e-5
-  REAL, PARAMETER :: DEF_TOL = 1.0e-7
+  COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
+  COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
+  REAL, PARAMETER :: EIG_TOL = 1.0E-4
+  REAL, PARAMETER :: DEF_TOL = 1.0E-5
 
-  ! Local
-  INTEGER :: i, j, k, lwmin
-  COMPLEX :: uv, udav, diff, numer, coef
+  ! Local Scalars
+  INTEGER :: i, j, k, ii, jj, lwmin
+  COMPLEX :: uv, udav, diff, numer, coef, proj
   LOGICAL :: compute_vl, compute_vr
-  COMPLEX, ALLOCATABLE :: dA_vr(:,:), uv_vec(:)
 
+  ! Local Arrays
+  COMPLEX, ALLOCATABLE :: dA_vr(:,:)   ! dA * VR
+  COMPLEX, ALLOCATABLE :: dAH_vl(:,:)  ! dA^H * VL
+  COMPLEX, ALLOCATABLE :: uv_vec(:)    ! u_i^H * v_i for each eigenvalue
+
+  ! External
   LOGICAL :: LSAME
   EXTERNAL :: CGEEVX, LSAME, CGEMM
 
@@ -41,14 +62,14 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
   compute_vr = LSAME(jobvr, 'V')
 
   IF (N <= 0) THEN
-    lwmin = 1
+    LWMIN = 1
   ELSE
-    lwmin = 2 * N
+    LWMIN = 2 * N
     IF (.NOT. (LSAME(sense, 'N') .OR. LSAME(sense, 'E'))) THEN
-      lwmin = MAX(lwmin, N * N + 2 * N)
+      LWMIN = MAX(LWMIN, N * N + 2 * N)
     END IF
   END IF
-  IF (LWORK /= -1 .AND. LWORK < lwmin) THEN
+  IF (LWORK /= -1 .AND. LWORK < LWMIN) THEN
     INFO = -25
     RETURN
   END IF
@@ -58,8 +79,10 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
 
   IF (INFO /= 0) RETURN
 
-  ALLOCATE(dA_vr(N, N), uv_vec(N))
+  ALLOCATE(dA_vr(N, N), dAH_vl(N, N))
+  ALLOCATE(uv_vec(N))
 
+  ! Initialize derivatives to zero
   DO i = 1, N
     WD(i) = CZERO
     DO j = 1, N
@@ -68,33 +91,37 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     END DO
   END DO
 
+  ! Compute dA * VR
   CALL CGEMM('N', 'N', N, N, N, CONE, AD, LDA, VR, LDVR, CZERO, dA_vr, N)
 
+  ! Compute u_i^H * v_i for each eigenvalue and check for defectiveness
   DO i = 1, N
     uv = CZERO
     DO k = 1, N
       uv = uv + CONJG(VL(k,i)) * VR(k,i)
     END DO
     uv_vec(i) = uv
-    
+
     IF (ABS(uv) < DEF_TOL) THEN
-      INFO = -200
-      DEALLOCATE(dA_vr, uv_vec)
+      INFO = -100
+      DEALLOCATE(dA_vr, dAH_vl, uv_vec)
       RETURN
     END IF
   END DO
 
+  ! Check for repeated eigenvalues
   DO i = 1, N
     DO j = i+1, N
       diff = W(i) - W(j)
       IF (ABS(diff) < EIG_TOL) THEN
-        INFO = -201
-        DEALLOCATE(dA_vr, uv_vec)
+        INFO = -101
+        DEALLOCATE(dA_vr, dAH_vl, uv_vec)
         RETURN
       END IF
     END DO
   END DO
 
+  ! === Eigenvalue derivatives ===
   DO i = 1, N
     udav = CZERO
     DO k = 1, N
@@ -103,25 +130,56 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     WD(i) = udav / uv_vec(i)
   END DO
 
-  DO i = 1, N
-    DO j = 1, N
-      IF (j /= i) THEN
-        diff = W(i) - W(j)
-        
-        numer = CZERO
-        DO k = 1, N
-          numer = numer + CONJG(VL(k,j)) * dA_vr(k,i)
-        END DO
-        
-        coef = numer / (diff * uv_vec(j))
-        
-        DO k = 1, N
-          vrd(k, i) = vrd(k, i) + coef * VR(k,j)
-        END DO
-      END IF
+  ! === Right eigenvector derivatives ===
+  DO ii = 1, N
+    DO jj = 1, N
+      IF (jj == ii) CYCLE
+      numer = CZERO
+      DO k = 1, N
+        numer = numer + CONJG(VL(k,jj)) * dA_vr(k,ii)
+      END DO
+      coef = numer / ((W(ii) - W(jj)) * uv_vec(jj))
+      DO k = 1, N
+        vrd(k, ii) = vrd(k, ii) + coef * VR(k, jj)
+      END DO
+    END DO
+    ! Normalization correction
+    proj = CZERO
+    DO k = 1, N
+      proj = proj + CONJG(VR(k,ii)) * vrd(k,ii)
+    END DO
+    DO k = 1, N
+      vrd(k, ii) = vrd(k, ii) - proj * VR(k, ii)
     END DO
   END DO
 
+  ! === Left eigenvector derivatives ===
+  ! Compute dA^H * VL
+  CALL CGEMM('C', 'N', N, N, N, CONE, AD, LDA, VL, LDVL, CZERO, dAH_vl, N)
+
+  DO ii = 1, N
+    DO jj = 1, N
+      IF (jj == ii) CYCLE
+      numer = CZERO
+      DO k = 1, N
+        numer = numer + CONJG(VR(k,jj)) * dAH_vl(k,ii)
+      END DO
+      coef = numer / ((CONJG(W(ii)) - CONJG(W(jj))) * CONJG(uv_vec(jj)))
+      DO k = 1, N
+        vld(k, ii) = vld(k, ii) + coef * VL(k, jj)
+      END DO
+    END DO
+    ! Normalization correction
+    proj = CZERO
+    DO k = 1, N
+      proj = proj + CONJG(VL(k,ii)) * vld(k,ii)
+    END DO
+    DO k = 1, N
+      vld(k, ii) = vld(k, ii) - proj * VL(k, ii)
+    END DO
+  END DO
+
+  ! Zero out eigenvector derivatives user didn't request
   IF (.NOT. compute_vl) THEN
     DO j = 1, N
       DO i = 1, N
@@ -129,7 +187,7 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
       END DO
     END DO
   END IF
-  
+
   IF (.NOT. compute_vr) THEN
     DO j = 1, N
       DO i = 1, N
@@ -138,14 +196,6 @@ SUBROUTINE CGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     END DO
   END IF
 
-  DEALLOCATE(dA_vr, uv_vec)
+  DEALLOCATE(dA_vr, dAH_vl, uv_vec)
 
 END SUBROUTINE CGEEVX_D
-
-
-
-
-
-
-
-
