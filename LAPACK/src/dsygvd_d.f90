@@ -194,7 +194,7 @@ SUBROUTINE DSYGVD_D(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
     DO i = 1, N
       DO j = 1, N
         IF (i /= j) THEN
-          Fmat(i, j) = DONE / (W(j) - W(i))
+          Fmat(i, j) = DONE / (W(i) - W(j))
         END IF
       END DO
     END DO
@@ -221,6 +221,13 @@ SUBROUTINE DSYGVD_D(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
             END DO
           END IF
         END IF
+      END DO
+      v_dB_v = DZERO
+      DO k = 1, N
+        v_dB_v = v_dB_v + Z(k, i) * dB_v(k, i)
+      END DO
+      DO k = 1, N
+        ZD(k, i) = ZD(k, i) - 0.5D0 * (v_dB_v / vBv_vec(i)) * Z(k, i)
       END DO
     END DO
 
