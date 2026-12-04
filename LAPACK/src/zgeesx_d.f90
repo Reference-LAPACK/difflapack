@@ -27,16 +27,19 @@ SUBROUTINE ZGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   COMPLEX*16, PARAMETER :: CONE = (1.0D0, 0.0D0)
   DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
 
-  INTEGER :: i, j, lwmin, m_out, info2
+  INTEGER :: i, j, kk, lwmin, m_out, info2
   DOUBLE PRECISION :: diff_mag
   COMPLEX*16, ALLOCATABLE :: T_schur(:,:), VR(:,:), VL(:,:)
   COMPLEX*16, ALLOCATABLE :: XR(:,:), YL(:,:), dA_x(:), ytmp(:)
-  COMPLEX*16 :: yhdax, yhx
+  COMPLEX*16, ALLOCATABLE :: Gmat(:,:), Pmat(:,:), temp(:,:)
+  COMPLEX*16 :: yhdax, yhx, cval
   DOUBLE PRECISION :: rwork_trevc(2*N)
   COMPLEX*16 :: work_trevc(2*N)
 
-  LOGICAL :: LSAME, sel_all(N)
+  LOGICAL :: LSAME, compute_vs, sel_all(N)
   EXTERNAL :: ZGEESX, LSAME, ZGEMM, ZTREVC
+
+  compute_vs = LSAME(jobvs, 'V')
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -98,6 +101,45 @@ SUBROUTINE ZGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   END DO
 
   DEALLOCATE(T_schur, VR, VL, XR, YL, dA_x, ytmp)
+
+  IF (compute_vs .AND. N > 1) THEN
+    ALLOCATE(Gmat(N, N), Pmat(N, N), temp(N, N))
+
+    CALL ZGEMM('N', 'N', N, N, N, CONE, AD, LDA, VS, LDVS, CZERO, temp, N)
+    CALL ZGEMM('C', 'N', N, N, N, CONE, VS, LDVS, temp, N, CZERO, Gmat, N)
+
+    Pmat = CZERO
+
+    DO i = N, 2, -1
+      DO j = 1, i - 1
+        cval = DCONJG(Gmat(i, j))
+
+        DO kk = 1, j - 1
+          cval = cval + Pmat(kk, i) * DCONJG(A(kk, j))
+        END DO
+
+        DO kk = i + 1, N
+          cval = cval - DCONJG(A(i, kk)) * Pmat(j, kk)
+        END DO
+
+        Pmat(j, i) = cval / DCONJG(A(i, i) - A(j, j))
+      END DO
+    END DO
+
+    DO j = 1, N
+      DO i = j + 1, N
+        Pmat(i, j) = -DCONJG(Pmat(j, i))
+      END DO
+    END DO
+
+    CALL ZGEMM('N', 'N', N, N, N, CONE, VS, LDVS, Pmat, N, CZERO, temp, N)
+    DO j = 1, N
+      DO i = 1, N
+        vsd(i, j) = temp(i, j)
+      END DO
+    END DO
+    DEALLOCATE(Gmat, Pmat, temp)
+  END IF
 
 CONTAINS
 
