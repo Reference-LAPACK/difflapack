@@ -3,6 +3,8 @@
 !  =====================================================================
 SUBROUTINE ZGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs, vsd, ldvs, rconde, rcondv, work, workd, lwork, rwork, rworkd, bwork, info, ndir)
   IMPLICIT NONE
+  ! TODO: Implement Schur vector derivatives via Sylvester equation
+  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n, ndir

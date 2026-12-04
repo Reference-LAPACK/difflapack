@@ -7,6 +7,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
                     vl, vld, ldvl, vr, vrd, ldvr, ilo, ihi, scale, abnrm, &
                     rconde, rcondv, work, workd, lwork, rwork, rworkd, info)
   IMPLICIT NONE
+  ! TODO: Implement left eigenvector derivatives, see Giles (2008), Sec. 6.
 
   ! Arguments
   CHARACTER, INTENT(IN) :: balanc, jobvl, jobvr, sense

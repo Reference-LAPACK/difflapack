@@ -5,6 +5,8 @@ SUBROUTINE SGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
                      wr, wrd, wi, wid, vs, vsd, ldvs, rconde, rcondv, &
                      work, workd, lwork, iwork, liwork, bwork, info, ndir)
   IMPLICIT NONE
+  ! TODO: Implement Schur vector derivatives via Sylvester equation
+  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, liwork, n, ndir

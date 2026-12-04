@@ -12,6 +12,8 @@ SUBROUTINE SGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, wr, wrd, wi, wid
                     vl, vld, ldvl, vr, vrd, ldvr, ilo, ihi, scale, abnrm, &
                     rconde, rcondv, work, workd, lwork, iwork, info)
   IMPLICIT NONE
+  ! TODO: Implement eigenvector derivatives for complex conjugate pairs
+  ! and left eigenvector derivatives, see Giles (2008), Sec. 6.
 
   ! Arguments
   CHARACTER, INTENT(IN) :: balanc, jobvl, jobvr, sense

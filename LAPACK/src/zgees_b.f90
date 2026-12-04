@@ -1,6 +1,8 @@
 SUBROUTINE ZGEES_B(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ldvs, &
                    work, workd, lwork, rwork, rworkd, bwork, info)
   IMPLICIT NONE
+  ! TODO: Replace O(n^4) brute-force (forward-mode transposition) with analytical
+  ! adjoint via Sylvester equation, see Kao & Hennequin (2020), Eqs. 10-11.
   CHARACTER, INTENT(IN) :: jobvs, sort
   INTEGER, INTENT(IN) :: n, lda, ldvs, lwork
   INTEGER, INTENT(OUT) :: sdim, info

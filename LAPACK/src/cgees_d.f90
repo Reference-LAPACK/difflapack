@@ -8,6 +8,8 @@
 SUBROUTINE CGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
                    vs, vsd, ldvs, work, workd, lwork, rwork, rworkd, bwork, info)
   IMPLICIT NONE
+  ! TODO: Implement Schur vector derivatives via Sylvester equation
+  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
 
   CHARACTER, INTENT(IN) :: jobvs, sort
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n

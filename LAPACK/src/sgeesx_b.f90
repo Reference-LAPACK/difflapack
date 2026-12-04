@@ -2,6 +2,8 @@ SUBROUTINE SGEESX_B(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
                     wr, wrd, wi, wid, vs, vsd, ldvs, rconde, rcondv, &
                     work, workd, lwork, iwork, liwork, bwork, info)
   IMPLICIT NONE
+  ! TODO: Replace O(n^4) brute-force (forward-mode transposition) with analytical
+  ! adjoint via Sylvester equation, see Kao & Hennequin (2020), Eqs. 10-11.
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: n, lda, ldvs, lwork, liwork
   INTEGER, INTENT(OUT) :: sdim, info

@@ -1,6 +1,8 @@
 SUBROUTINE CGEEV_B(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, ldvr, &
                     work, workd, lwork, rwork, rworkd, info)
   IMPLICIT NONE
+  ! TODO: Replace O(n^4) brute-force (forward-mode transposition) with analytical
+  ! adjoint formula, see Giles (2008), Sec. 6.
   CHARACTER, INTENT(IN) :: jobvl, jobvr
   INTEGER, INTENT(IN) :: lda, ldvl, ldvr, lwork, n
   INTEGER, INTENT(OUT) :: info

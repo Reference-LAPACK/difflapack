@@ -2,6 +2,8 @@
 SUBROUTINE SGEEVX_BV(balanc, jobvl, jobvr, sense, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl, vr, vrd, ldvr, &
     ilo, ihi, scale, abnrm, rconde, rcondv, work, workd, lwork, iwork, info, ndir)
   IMPLICIT NONE
+  ! TODO: Replace O(n^4) brute-force (forward-mode transposition) with analytical
+  ! adjoint formula, see Giles (2008), Sec. 6.
   CHARACTER, INTENT(IN) :: balanc, jobvl, jobvr, sense
   INTEGER, INTENT(IN) :: n, lda, ldvl, ldvr, lwork, ndir
   INTEGER, INTENT(OUT) :: ilo, ihi, info
