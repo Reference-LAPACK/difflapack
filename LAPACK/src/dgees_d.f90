@@ -24,16 +24,18 @@ SUBROUTINE DGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, wr, wrd, &
   DOUBLE PRECISION, PARAMETER :: DONE = 1.0D0
   DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
 
-  INTEGER :: i, j, k, lwmin, m_eig, eig_info
+  INTEGER :: i, j, k, kk, lwmin, m_eig, eig_info
   DOUBLE PRECISION :: diff_mag, num_val, den_val
   DOUBLE PRECISION :: num_rr, num_ii, num_ri, num_ir
   DOUBLE PRECISION :: den_rr, den_ii, den_ri, den_ir
   DOUBLE PRECISION :: num_re, num_im, den_re, den_im, denom
-  DOUBLE PRECISION, ALLOCATABLE :: dT(:,:), temp(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: dT(:,:), temp(:,:), Pmat(:,:)
   DOUBLE PRECISION, ALLOCATABLE :: VL(:,:), VR(:,:), eig_work(:)
 
-  LOGICAL :: LSAME
+  LOGICAL :: LSAME, compute_vs
   EXTERNAL :: DGEES, LSAME, DGEMM, DTREVC
+
+  compute_vs = LSAME(jobvs, 'V')
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -153,6 +155,58 @@ SUBROUTINE DGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, wr, wrd, &
     END IF
   END DO
 
-  DEALLOCATE(dT, temp, VL, VR, eig_work)
+  DEALLOCATE(temp, VL, VR, eig_work)
+
+  ! --- Schur vector derivatives ---
+  ! G = VS^T * dA * VS = P*T - T*P + dT_schur, where P = VS^T * dVS is
+  ! skew-symmetric. The LOWER triangular part of G has dT_schur=0 (T stays
+  ! upper-triangular), giving: (P*T - T*P)_{ij} = G_{ij} for i > j.
+  ! Solve entry-by-entry for the upper entries of P, then dVS = VS * P.
+  ! T is stored in A (upper-triangular after DGEES for real eigenvalues).
+
+  IF (compute_vs .AND. N > 1) THEN
+    ALLOCATE(Pmat(N, N))
+    Pmat = DZERO
+
+    ! Solve using lower triangle of G (stored in dT).
+    ! For upper entry P(j,i) with j < i:
+    !   P(j,i) = [G(i,j) + sum_{k<j} P(k,i)*T(k,j)
+    !            + sum_{k>i} T(i,k)*P(j,k)] / (T(i,i) - T(j,j))
+    ! Process columns i = N..2, rows j = 1..i-1.
+    DO i = N, 2, -1
+      DO j = 1, i - 1
+        num_val = dT(i, j)
+
+        DO kk = 1, j - 1
+          num_val = num_val + Pmat(kk, i) * A(kk, j)
+        END DO
+
+        DO kk = i + 1, N
+          num_val = num_val - A(i, kk) * Pmat(j, kk)
+        END DO
+
+        Pmat(j, i) = num_val / (A(i, i) - A(j, j))
+      END DO
+    END DO
+
+    ! Fill lower triangular part: P is skew-symmetric
+    DO j = 1, N
+      DO i = j + 1, N
+        Pmat(i, j) = -Pmat(j, i)
+      END DO
+    END DO
+
+    ! Compute VSD = VS * P
+    ALLOCATE(temp(N, N))
+    CALL DGEMM('N', 'N', N, N, N, DONE, VS, LDVS, Pmat, N, DZERO, temp, N)
+    DO j = 1, N
+      DO i = 1, N
+        vsd(i, j) = temp(i, j)
+      END DO
+    END DO
+    DEALLOCATE(temp, Pmat)
+  END IF
+
+  DEALLOCATE(dT)
 
 END SUBROUTINE DGEES_D
