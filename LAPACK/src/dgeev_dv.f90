@@ -3,8 +3,7 @@
 !  =====================================================================
 SUBROUTINE DGEEV_DV(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, vl, vld, ldvl, vr, vrd, ldvr, work, workd, lwork, info, ndir)
   IMPLICIT NONE
-  ! TODO: Implement eigenvector derivatives for complex conjugate pairs
-  ! and left eigenvector derivatives, see Giles (2008), Sec. 6.
+  ! TODO: Implement left eigenvector derivatives, see Giles (2008), Sec. 6.
 
   CHARACTER, INTENT(IN) :: jobvl, jobvr
   INTEGER, INTENT(IN) :: lda, ldvl, ldvr, lwork, n, ndir
