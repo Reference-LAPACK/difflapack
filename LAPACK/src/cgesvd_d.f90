@@ -14,11 +14,11 @@ SUBROUTINE CGESVD_D(jobu, jobvt, m, n, a, ad, lda, s, sd, u, du, ldu, vt, dvt, l
   REAL, INTENT(INOUT) :: rwork(*)
 
   INTEGER :: i, j, k, lwopt, info_sv, iw, lr_clear
-  REAL :: den, eps_sep, smax2, sinvj
+  REAL :: den, eps_sep, smax2
   COMPLEX, ALLOCATABLE :: acopy(:, :), v(:, :), tmp_kn(:, :), f(:, :), omegau(:, :), omegav(:, :)
-  COMPLEX, ALLOCATABLE :: tmp_nk(:, :), tmp_mk2(:, :), imuu(:, :), uhs(:, :), uhdas(:, :), tmpkk(:, :)
+  COMPLEX, ALLOCATABLE :: proj_u(:, :), proj_v(:, :), tmp_kk(:, :)
   LOGICAL :: lsame
-  EXTERNAL :: CGESVD, CGEMM, CLACPY, CLASET, LSAME
+  EXTERNAL :: CGESVD, CGEMM, CLACPY, LSAME
 
   COMPLEX, PARAMETER :: czero = (0.0e0, 0.0e0), cone = (1.0e0, 0.0e0)
   INTEGER, PARAMETER :: wp = KIND(1.0e0)
@@ -133,38 +133,44 @@ SUBROUTINE CGESVD_D(jobu, jobvt, m, n, a, ad, lda, s, sd, u, du, ldu, vt, dvt, l
   CALL CGEMM('N', 'N', m, k, k, cone, u, ldu, omegau, k, czero, du, ldu)
   CALL CGEMM('N', 'N', k, n, k, -cone, omegav, k, vt, ldvt, czero, dvt, ldvt)
 
-  IF (m > n) THEN
-    ALLOCATE(tmp_nk(n, k), tmp_mk2(m, k), imuu(m, m))
+  IF (m > k) THEN
+    ALLOCATE(proj_u(m, k), tmp_kk(k, k))
+    CALL CGEMM('N', 'N', m, k, n, cone, ad, lda, v, n, czero, proj_u, m)
+    DO i = 1, k
+      IF (s(i) > 0.0_wp) THEN
+        DO j = 1, m
+          proj_u(j, i) = proj_u(j, i) / s(i)
+        END DO
+      END IF
+    END DO
+    CALL CGEMM('C', 'N', k, k, m, cone, u, ldu, proj_u, m, czero, tmp_kk, k)
+    CALL CGEMM('N', 'N', m, k, k, -cone, u, ldu, tmp_kk, k, cone, proj_u, m)
     DO j = 1, k
-      sinvj = 1.0_wp / s(j)
-      IF (s(j) <= 1.0e-15 * sqrt(smax2)) sinvj = 0.0_wp
+      DO i = 1, m
+        du(i, j) = du(i, j) + proj_u(i, j)
+      END DO
+    END DO
+    DEALLOCATE(proj_u, tmp_kk)
+  END IF
+
+  IF (n > k) THEN
+    ALLOCATE(proj_v(n, k), tmp_kk(k, k))
+    CALL CGEMM('C', 'N', n, k, m, cone, ad, lda, u, ldu, czero, proj_v, n)
+    DO i = 1, k
+      IF (s(i) > 0.0_wp) THEN
+        DO j = 1, n
+          proj_v(j, i) = proj_v(j, i) / s(i)
+        END DO
+      END IF
+    END DO
+    CALL CGEMM('C', 'N', k, k, n, cone, v, n, proj_v, n, czero, tmp_kk, k)
+    CALL CGEMM('N', 'N', n, k, k, -cone, v, n, tmp_kk, k, cone, proj_v, n)
+    DO j = 1, k
       DO i = 1, n
-        tmp_nk(i, j) = v(i, j) * sinvj
+        dvt(j, i) = dvt(j, i) + CONJG(proj_v(i, j))
       END DO
     END DO
-    CALL CGEMM('N', 'N', m, k, n, cone, ad, lda, tmp_nk, n, czero, tmp_mk2, m)
-    CALL CLASET('A', m, m, czero, cone, imuu, m)
-    CALL CGEMM('N', 'C', m, m, k, -cone, u, ldu, u, ldu, cone, imuu, m)
-    CALL CGEMM('N', 'N', m, k, m, cone, imuu, m, tmp_mk2, m, cone, du, ldu)
-    DEALLOCATE(tmp_nk, tmp_mk2, imuu)
-  ELSE IF (m < n) THEN
-    ALLOCATE(uhs(k, m), uhdas(k, n), tmpkk(k, k), tmp_mk2(k, n))
-    DO j = 1, m
-      DO i = 1, k
-        sinvj = 1.0_wp / s(i)
-        IF (s(i) <= 1.0e-15 * sqrt(smax2)) sinvj = 0.0_wp
-        uhs(i, j) = CONJG(u(j, i)) * sinvj
-      END DO
-    END DO
-    CALL CGEMM('N', 'N', k, n, m, cone, uhs, k, ad, lda, czero, uhdas, k)
-    CALL CGEMM('N', 'N', k, k, n, cone, uhdas, k, v, n, czero, tmpkk, k)
-    CALL CGEMM('N', 'N', k, n, k, cone, tmpkk, k, vt, ldvt, czero, tmp_mk2, k)
-    DO j = 1, n
-      DO i = 1, k
-        dvt(i, j) = dvt(i, j) + uhdas(i, j) - tmp_mk2(i, j)
-      END DO
-    END DO
-    DEALLOCATE(uhs, uhdas, tmpkk, tmp_mk2)
+    DEALLOCATE(proj_v, tmp_kk)
   END IF
 
   DEALLOCATE(v, tmp_kn, f, omegau, omegav)
