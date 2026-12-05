@@ -6,6 +6,7 @@
 !  Formula (for distinct eigenvalues):
 !    dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
 !    dv_i = Σ_{j≠i} [(u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))] * v_j
+!    du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / ((λ_i* - λ_j*) * (v_j^H * u_j))] * u_j
 !
 !  Where u_i are left eigenvectors and v_i are right eigenvectors.
 !
@@ -35,17 +36,18 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
   ! Parameters
   COMPLEX*16, PARAMETER :: CZERO = (0.0D0, 0.0D0)
   COMPLEX*16, PARAMETER :: CONE = (1.0D0, 0.0D0)
-  DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8   ! Tolerance for repeated eigenvalues
-  DOUBLE PRECISION, PARAMETER :: DEF_TOL = 1.0D-10  ! Tolerance for defective detection
+  DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
+  DOUBLE PRECISION, PARAMETER :: DEF_TOL = 1.0D-10
 
   ! Local Scalars
-  INTEGER :: i, j, k, lwmin
-  COMPLEX*16 :: uv, udav, diff, numer, coef
+  INTEGER :: i, j, k, ii, jj, lwmin
+  COMPLEX*16 :: uv, udav, diff, numer, coef, proj
   LOGICAL :: compute_vl, compute_vr
 
   ! Local Arrays
-  COMPLEX*16, ALLOCATABLE :: dA_vr(:,:)  ! dA * VR
-  COMPLEX*16, ALLOCATABLE :: uv_vec(:)   ! u_i^H * v_i for each eigenvalue
+  COMPLEX*16, ALLOCATABLE :: dA_vr(:,:)   ! dA * VR
+  COMPLEX*16, ALLOCATABLE :: dAH_vl(:,:)  ! dA^H * VL
+  COMPLEX*16, ALLOCATABLE :: uv_vec(:)    ! u_i^H * v_i for each eigenvalue
 
   ! External
   LOGICAL :: LSAME
@@ -64,13 +66,11 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     RETURN
   END IF
 
-  ! Call ZGEEV to get eigenvalues and BOTH eigenvectors (always need both for derivatives)
   CALL ZGEEV('V', 'V', N, A, LDA, W, VL, LDVL, VR, LDVR, WORK, LWORK, RWORK, INFO)
 
   IF (INFO /= 0) RETURN
 
-  ! Allocate working arrays
-  ALLOCATE(dA_vr(N, N))
+  ALLOCATE(dA_vr(N, N), dAH_vl(N, N))
   ALLOCATE(uv_vec(N))
 
   ! Initialize derivatives to zero
@@ -82,7 +82,7 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     END DO
   END DO
 
-  ! Compute dA * VR using ZGEMM
+  ! Compute dA * VR
   CALL ZGEMM('N', 'N', N, N, N, CONE, AD, LDA, VR, LDVR, CZERO, dA_vr, N)
 
   ! Compute u_i^H * v_i for each eigenvalue and check for defectiveness
@@ -92,10 +92,10 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       uv = uv + CONJG(VL(k,i)) * VR(k,i)
     END DO
     uv_vec(i) = uv
-    
+
     IF (ABS(uv) < DEF_TOL) THEN
       INFO = -100
-      DEALLOCATE(dA_vr, uv_vec)
+      DEALLOCATE(dA_vr, dAH_vl, uv_vec)
       RETURN
     END IF
   END DO
@@ -106,13 +106,13 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       diff = W(i) - W(j)
       IF (ABS(diff) < EIG_TOL) THEN
         INFO = -101
-        DEALLOCATE(dA_vr, uv_vec)
+        DEALLOCATE(dA_vr, dAH_vl, uv_vec)
         RETURN
       END IF
     END DO
   END DO
 
-  ! Compute eigenvalue derivatives: dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
+  ! === Eigenvalue derivatives ===
   DO i = 1, N
     udav = CZERO
     DO k = 1, N
@@ -121,36 +121,56 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     WD(i) = udav / uv_vec(i)
   END DO
 
-  ! Eigenvector derivatives: dv_i = Σ_{j≠i} coef_ij * v_j
-  ! where coef_ij = (u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))
-  
-  DO i = 1, N
-    DO j = 1, N
-      IF (j /= i) THEN
-        diff = W(i) - W(j)
-        
-        ! u_j^H * dA * v_i
-        numer = CZERO
-        DO k = 1, N
-          numer = numer + CONJG(VL(k,j)) * dA_vr(k,i)
-        END DO
-        
-        ! Coefficient
-        coef = numer / (diff * uv_vec(j))
-        
-        ! Add contribution: VRD(:,i) += coef * VR(:,j)
-        DO k = 1, N
-          vrd(k, i) = vrd(k, i) + coef * VR(k,j)
-        END DO
-      END IF
+  ! === Right eigenvector derivatives ===
+  DO ii = 1, N
+    DO jj = 1, N
+      IF (jj == ii) CYCLE
+      numer = CZERO
+      DO k = 1, N
+        numer = numer + CONJG(VL(k,jj)) * dA_vr(k,ii)
+      END DO
+      coef = numer / ((W(ii) - W(jj)) * uv_vec(jj))
+      DO k = 1, N
+        vrd(k, ii) = vrd(k, ii) + coef * VR(k, jj)
+      END DO
+    END DO
+    ! Normalization correction
+    proj = CZERO
+    DO k = 1, N
+      proj = proj + CONJG(VR(k,ii)) * vrd(k,ii)
+    END DO
+    DO k = 1, N
+      vrd(k, ii) = vrd(k, ii) - proj * VR(k, ii)
     END DO
   END DO
 
-  ! Left eigenvector derivatives (if needed)
-  ! du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / ((λ_i^* - λ_j^*) * (v_j^H * u_j))] * u_j
-  ! For simplicity, we skip left eigenvector derivatives for now
-  
-  ! Zero out eigenvectors user didn't request
+  ! === Left eigenvector derivatives ===
+  ! Compute dA^H * VL
+  CALL ZGEMM('C', 'N', N, N, N, CONE, AD, LDA, VL, LDVL, CZERO, dAH_vl, N)
+
+  DO ii = 1, N
+    DO jj = 1, N
+      IF (jj == ii) CYCLE
+      numer = CZERO
+      DO k = 1, N
+        numer = numer + CONJG(VR(k,jj)) * dAH_vl(k,ii)
+      END DO
+      coef = numer / ((CONJG(W(ii)) - CONJG(W(jj))) * CONJG(uv_vec(jj)))
+      DO k = 1, N
+        vld(k, ii) = vld(k, ii) + coef * VL(k, jj)
+      END DO
+    END DO
+    ! Normalization correction
+    proj = CZERO
+    DO k = 1, N
+      proj = proj + CONJG(VL(k,ii)) * vld(k,ii)
+    END DO
+    DO k = 1, N
+      vld(k, ii) = vld(k, ii) - proj * VL(k, ii)
+    END DO
+  END DO
+
+  ! Zero out eigenvector derivatives user didn't request
   IF (.NOT. compute_vl) THEN
     DO j = 1, N
       DO i = 1, N
@@ -158,7 +178,7 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       END DO
     END DO
   END IF
-  
+
   IF (.NOT. compute_vr) THEN
     DO j = 1, N
       DO i = 1, N
@@ -167,14 +187,6 @@ SUBROUTINE ZGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     END DO
   END IF
 
-  DEALLOCATE(dA_vr, uv_vec)
+  DEALLOCATE(dA_vr, dAH_vl, uv_vec)
 
 END SUBROUTINE ZGEEV_D
-
-
-
-
-
-
-
-
