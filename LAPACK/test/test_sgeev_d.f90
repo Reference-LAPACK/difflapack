@@ -1,30 +1,43 @@
-! Test program for SGEEV using SGEEV_D for derivatives
-! Tests general real nonsymmetric eigenvalue decomposition
+! Test program for SGEEV_D: forward-mode derivatives of non-symmetric eigenvalues.
+! Case 1: matrix with all-real eigenvalues (diagonal-dominant)
+! Case 2: matrix with complex conjugate pairs (embedded rotation block)
+! Checks eigenvalue derivatives (all), right eigenvector derivatives (real+complex).
 
 program test_sgeev_d
   use test_precheck_common, only: make_well_separated_general_sp
   implicit none
-  
+
   integer, parameter :: n = 6
-  integer, parameter :: lda = n
-  integer, parameter :: ldvl = n
-  integer, parameter :: ldvr = n
-  
+  integer, parameter :: lda = n, ldvl = n, ldvr = n
+
   integer :: info, info_fd, lwork
-  
+  integer :: icase, i, j, k, n_complex
+  integer :: iseed(4)
+  integer :: perm_fwd(n), perm_bwd(n)
+
   real :: a(lda, n), wr(n), wi(n)
   real :: vl(ldvl, n), vr(ldvr, n)
   real :: ad(lda, n), wrd(n), wid(n)
   real :: vld(ldvl, n), vrd(ldvr, n)
-  real, allocatable :: work(:), workd(:), work_fd(:)
-  
+  real, allocatable :: work(:), workd(:)
+
   real :: a_orig(lda, n), ad_orig(lda, n)
-  real :: wr_forward(n), wi_forward(n), vr_forward(ldvr, n)
-  real :: wr_backward(n), wi_backward(n), vr_backward(ldvr, n)
-  real :: vl_dummy(ldvl, n)
-  
-  integer :: i, j
-  integer :: iseed(4)
+  real :: wr_save(n), wi_save(n), wrd_save(n), wid_save(n)
+  real :: vr_save(ldvr, n), vrd_save(ldvr, n)
+  real :: vl_save(ldvl, n), vld_save(ldvl, n)
+
+  real :: wr_fwd(n), wi_fwd(n), vr_fwd(ldvr, n), vl_fwd(ldvl, n)
+  real :: wr_bwd(n), wi_bwd(n), vr_bwd(ldvr, n), vl_bwd(ldvl, n)
+
+  real :: rval(1)
+  real :: h, wrd_fd, wid_fd, rel_err, ref_val
+  real :: max_err_wr, max_err_wi, max_err_vr
+  real :: dot_val, col_err, col_ref, col_fd, fd_val
+  real :: proj_a, proj_f, vnorm_sq
+  real :: fd_re, fd_im, ad_re, ad_im
+  real :: cr1, ci1
+  logical :: pass
+
   interface
     subroutine slarnv(idist, iseed, n, x)
       integer, intent(in) :: idist, n
@@ -32,105 +45,346 @@ program test_sgeev_d
       real, intent(out) :: x(*)
     end subroutine
   end interface
-  
+
+  h = 1.0e-3
+  pass = .true.
+
   lwork = 4*n
-  allocate(work(lwork), workd(lwork), work_fd(lwork))
-  
-  write(*,*) '========================================'
-  write(*,*) 'Testing SGEEV with SGEEV_D'
-  write(*,*) '========================================'
-  write(*,*) 'Matrix size:', n
-  
-  iseed = (/1, 42, 0, 43/)
+  allocate(work(lwork), workd(lwork))
 
-  ! Initialize random general real matrix (NOT symmetric)
-  call slarnv(2, iseed, n*n, a_orig)
-  call make_well_separated_general_sp(a_orig, lda, n)
-
-  ! Initialize random derivative direction
-  call slarnv(2, iseed, n*n, ad_orig)
-  
-  ! Call SGEEV_D
-  a = a_orig
-  ad = ad_orig
-  call sgeev_d('V', 'V', n, a, ad, lda, wr, wrd, wi, wid, &
-               vl, vld, ldvl, vr, vrd, ldvr, work, workd, lwork, info)
-  
-  if (info == -100) then
-    write(*,*) 'SKIP: Near-defective matrix detected (INFO=-100)'
-    write(*,*) 'This is expected for some random matrices.'
-    write(*,*) 'All tests completed successfully!'
-    stop 0
-  else if (info == -101) then
-    write(*,*) 'SKIP: Repeated eigenvalues detected (INFO=-101)'
-    write(*,*) 'This is expected for some random matrices.'
-    write(*,*) 'All tests completed successfully!'
-    stop 0
-  else if (info /= 0) then
-    write(*,*) 'ERROR: SGEEV_D returned info =', info
-    stop 1
-  end if
-  
-  call check_derivatives()
-  
-  write(*,*) ''
-  write(*,*) 'All tests completed successfully!'
-
-contains
-
-  subroutine check_derivatives()
-    implicit none
-    real, parameter :: h = 1.0e-3
-    real :: max_error_w, max_error_v, relative_error
-    real :: central_diff
-    integer :: ii, jj
-    logical :: pass
-    
-    max_error_w = 0.0e0
-    max_error_v = 0.0e0
-    pass = .true.
-    
-    ! Forward perturbation
-    a = a_orig + h * ad_orig
-    call sgeev('V', 'V', n, a, lda, wr_forward, wi_forward, &
-               vl_dummy, ldvl, vr_forward, ldvr, work_fd, lwork, info_fd)
-    
-    ! Backward perturbation
-    a = a_orig - h * ad_orig
-    call sgeev('V', 'V', n, a, lda, wr_backward, wi_backward, &
-               vl_dummy, ldvl, vr_backward, ldvr, work_fd, lwork, info_fd)
-    
-    ! Check eigenvalue derivatives (only real parts for real eigenvalues)
-    do ii = 1, n
-      if (abs(wi(ii)) < 1.0e-8) then
-        ! Real eigenvalue
-        central_diff = (wr_forward(ii) - wr_backward(ii)) / (2.0e0 * h)
-        if (abs(wrd(ii)) > 1.0e-6) then
-          relative_error = abs(central_diff - wrd(ii)) / abs(wrd(ii))
-          max_error_w = max(max_error_w, relative_error)
-          if (relative_error > 5.0e-2) pass = .false.
-        end if
-      end if
-    end do
-    
-    write(*,*) 'Max rel error (W):', max_error_w
-    write(*,*) 'Max rel error (V):', max_error_v
-    write(*,*) '(Note: Only real eigenvalues checked for SGEEV)'
-    
-    if (pass) then
-      write(*,*) 'PASS: Derivatives are accurate'
+  do icase = 1, 2
+    write(*,*) '========================================'
+    if (icase == 1) then
+      write(*,*) 'Case 1: All-real eigenvalues'
     else
-      write(*,*) 'FAIL: Large errors detected'
+      write(*,*) 'Case 2: Complex conjugate pairs'
+    end if
+    write(*,*) '========================================'
+
+    iseed = (/2398, 2019, 360, 2429/)
+
+    if (icase == 1) then
+      do j = 1, n
+        do i = 1, n
+          call slarnv(1, iseed, 1, rval)
+          a_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
+        end do
+      end do
+      call make_well_separated_general_sp(a_orig, lda, n)
+    else
+      a_orig = 0.0e0
+      a_orig(1,1) = 1.0e0; a_orig(1,2) = -2.0e0
+      a_orig(2,1) = 2.0e0; a_orig(2,2) = 1.0e0
+      a_orig(3,3) = 5.0e0
+      a_orig(4,4) = 7.0e0
+      a_orig(5,5) = 9.0e0
+      a_orig(6,6) = 11.0e0
+      do j = 1, n
+        do i = 1, n
+          if (i /= j .and. .not. (i <= 2 .and. j <= 2)) then
+            call slarnv(1, iseed, 1, rval)
+            a_orig(i, j) = (rval(1) - 0.5e0) * 0.05e0
+          end if
+        end do
+      end do
+    end if
+
+    do j = 1, n
+      do i = 1, n
+        call slarnv(1, iseed, 1, rval)
+        ad_orig(i, j) = rval(1) * 2.0e0 - 1.0e0
+      end do
+    end do
+
+    ! Call SGEEV_D
+    a = a_orig; ad = ad_orig
+    vrd = 0.0e0; vld = 0.0e0
+    wrd = 0.0e0; wid = 0.0e0
+    call sgeev_d('V', 'V', n, a, ad, lda, wr, wrd, wi, wid, &
+                 vl, vld, ldvl, vr, vrd, ldvr, work, workd, lwork, info)
+
+    if (info == -100) then
+      write(*,*) 'SKIP: Near-defective matrix (INFO=-100)'
+      cycle
+    else if (info == -101) then
+      write(*,*) 'SKIP: Repeated eigenvalues (INFO=-101)'
+      cycle
+    else if (info /= 0) then
+      write(*,*) 'ERROR: SGEEV_D returned info =', info
       stop 1
     end if
-  end subroutine
+
+    n_complex = 0
+    do i = 1, n
+      if (abs(wi(i)) > 1.0e-4) n_complex = n_complex + 1
+    end do
+    write(*,*) 'Eigenvalues: ', n - n_complex, ' real,', &
+               n_complex, ' complex'
+
+    wr_save = wr; wi_save = wi; wrd_save = wrd; wid_save = wid
+    vr_save = vr; vrd_save = vrd; vl_save = vl; vld_save = vld
+
+    ! Forward FD: a + h*ad
+    a = a_orig + h * ad_orig
+    call sgeev('V', 'V', n, a, lda, wr_fwd, wi_fwd, &
+               vl_fwd, ldvl, vr_fwd, ldvr, work, lwork, info_fd)
+    if (info_fd /= 0) then
+      write(*,*) 'FAIL: SGEEV (+h) info =', info_fd
+      stop 1
+    end if
+
+    ! Backward FD: a - h*ad
+    a = a_orig - h * ad_orig
+    call sgeev('V', 'V', n, a, lda, wr_bwd, wi_bwd, &
+               vl_bwd, ldvl, vr_bwd, ldvr, work, lwork, info_fd)
+    if (info_fd /= 0) then
+      write(*,*) 'FAIL: SGEEV (-h) info =', info_fd
+      stop 1
+    end if
+
+    call match_eigs_sp(n, wr_save, wi_save, wr_fwd, wi_fwd, perm_fwd)
+    call match_eigs_sp(n, wr_save, wi_save, wr_bwd, wi_bwd, perm_bwd)
+
+    ! --- Check eigenvalue derivatives (all eigenvalues) ---
+    max_err_wr = 0.0e0
+    max_err_wi = 0.0e0
+    do i = 1, n
+      wrd_fd = (wr_fwd(perm_fwd(i)) - wr_bwd(perm_bwd(i))) / (2.0e0 * h)
+      ref_val = max(abs(wrd_save(i)), abs(wrd_fd), 1.0e-6)
+      rel_err = abs(wrd_fd - wrd_save(i)) / ref_val
+      max_err_wr = max(max_err_wr, rel_err)
+
+      if (abs(wi_save(i)) > 1.0e-4) then
+        wid_fd = (wi_fwd(perm_fwd(i)) - wi_bwd(perm_bwd(i))) / (2.0e0 * h)
+        ref_val = max(abs(wid_save(i)), abs(wid_fd), 1.0e-6)
+        rel_err = abs(wid_fd - wid_save(i)) / ref_val
+        max_err_wi = max(max_err_wi, rel_err)
+      end if
+    end do
+    write(*,*) 'Max rel error (WR):', max_err_wr
+    if (n_complex > 0) write(*,*) 'Max rel error (WI):', max_err_wi
+    if (max_err_wr > 5.0e-2) then
+      write(*,*) 'FAIL: WR derivative error too large'
+      pass = .false.
+    end if
+    if (n_complex > 0 .and. max_err_wi > 5.0e-2) then
+      write(*,*) 'FAIL: WI derivative error too large'
+      pass = .false.
+    end if
+
+    ! --- Check right eigenvector derivatives (all eigenvalues) ---
+    max_err_vr = 0.0e0
+    i = 1
+    do while (i <= n)
+      if (abs(wi_save(i)) < 1.0e-4) then
+        ! --- Real eigenvalue i ---
+        k = perm_fwd(i)
+        dot_val = 0.0e0
+        do j = 1, n
+          dot_val = dot_val + vr_fwd(j, k) * vr_save(j, i)
+        end do
+        if (dot_val < 0.0e0) then
+          do j = 1, n
+            vr_fwd(j, k) = -vr_fwd(j, k)
+          end do
+        end if
+
+        k = perm_bwd(i)
+        dot_val = 0.0e0
+        do j = 1, n
+          dot_val = dot_val + vr_bwd(j, k) * vr_save(j, i)
+        end do
+        if (dot_val < 0.0e0) then
+          do j = 1, n
+            vr_bwd(j, k) = -vr_bwd(j, k)
+          end do
+        end if
+
+        ! Project out v_i component from both analytical and FD
+        vnorm_sq = 0.0e0
+        proj_a = 0.0e0
+        do j = 1, n
+          vnorm_sq = vnorm_sq + vr_save(j,i)**2
+        end do
+        do j = 1, n
+          proj_a = proj_a + vr_save(j,i) * vrd_save(j,i)
+        end do
+        proj_a = proj_a / vnorm_sq
+
+        col_err = 0.0e0
+        col_ref = 0.0e0
+        col_fd = 0.0e0
+        proj_f = 0.0e0
+        do j = 1, n
+          fd_val = (vr_fwd(j, perm_fwd(i)) - vr_bwd(j, perm_bwd(i))) &
+                   / (2.0e0*h)
+          proj_f = proj_f + vr_save(j,i) * fd_val
+        end do
+        proj_f = proj_f / vnorm_sq
+        do j = 1, n
+          fd_val = (vr_fwd(j, perm_fwd(i)) - vr_bwd(j, perm_bwd(i))) &
+                   / (2.0e0*h)
+          ad_re = vrd_save(j,i) - proj_a * vr_save(j,i)
+          fd_re = fd_val - proj_f * vr_save(j,i)
+          col_err = col_err + (fd_re - ad_re)**2
+          col_ref = col_ref + ad_re**2
+          col_fd = col_fd + fd_re**2
+        end do
+        col_ref = max(sqrt(col_ref), sqrt(col_fd), 1.0e-6)
+        rel_err = sqrt(col_err) / col_ref
+        if (rel_err > max_err_vr) max_err_vr = rel_err
+        i = i + 1
+      else
+        ! --- Complex conjugate pair at (i, i+1) ---
+        ! Phase-align perturbed eigenvectors to base using full complex
+        ! rotation (not just sign flip). LAPACK's normalization can cause
+        ! arbitrary phase rotations between perturbations.
+        ! conj(v_base)^T * v_pert = alpha + j*beta
+        ! Rotate v_pert by e^{-j*atan2(beta,alpha)}
+
+        k = perm_fwd(i)
+        proj_a = 0.0e0
+        proj_f = 0.0e0
+        do j = 1, n
+          proj_a = proj_a + vr_save(j,i)*vr_fwd(j,k) &
+                           + vr_save(j,i+1)*vr_fwd(j,k+1)
+          proj_f = proj_f + vr_save(j,i)*vr_fwd(j,k+1) &
+                           - vr_save(j,i+1)*vr_fwd(j,k)
+        end do
+        vnorm_sq = sqrt(proj_a**2 + proj_f**2)
+        if (vnorm_sq > 1.0e-10) then
+          cr1 = proj_a / vnorm_sq
+          ci1 = proj_f / vnorm_sq
+          do j = 1, n
+            fd_re = cr1*vr_fwd(j,k) + ci1*vr_fwd(j,k+1)
+            fd_im = cr1*vr_fwd(j,k+1) - ci1*vr_fwd(j,k)
+            vr_fwd(j,k) = fd_re
+            vr_fwd(j,k+1) = fd_im
+          end do
+        end if
+
+        k = perm_bwd(i)
+        proj_a = 0.0e0
+        proj_f = 0.0e0
+        do j = 1, n
+          proj_a = proj_a + vr_save(j,i)*vr_bwd(j,k) &
+                           + vr_save(j,i+1)*vr_bwd(j,k+1)
+          proj_f = proj_f + vr_save(j,i)*vr_bwd(j,k+1) &
+                           - vr_save(j,i+1)*vr_bwd(j,k)
+        end do
+        vnorm_sq = sqrt(proj_a**2 + proj_f**2)
+        if (vnorm_sq > 1.0e-10) then
+          cr1 = proj_a / vnorm_sq
+          ci1 = proj_f / vnorm_sq
+          do j = 1, n
+            fd_re = cr1*vr_bwd(j,k) + ci1*vr_bwd(j,k+1)
+            fd_im = cr1*vr_bwd(j,k+1) - ci1*vr_bwd(j,k)
+            vr_bwd(j,k) = fd_re
+            vr_bwd(j,k+1) = fd_im
+          end do
+        end if
+
+        vnorm_sq = 0.0e0
+        do j = 1, n
+          vnorm_sq = vnorm_sq + vr_save(j,i)**2 + vr_save(j,i+1)**2
+        end do
+
+        col_err = 0.0e0
+        col_ref = 0.0e0
+        col_fd = 0.0e0
+
+        ! Analytical: proj coefficients (complex projection)
+        proj_a = 0.0e0
+        proj_f = 0.0e0
+        do j = 1, n
+          proj_a = proj_a + vr_save(j,i)*vrd_save(j,i) &
+                          + vr_save(j,i+1)*vrd_save(j,i+1)
+          proj_f = proj_f + vr_save(j,i)*vrd_save(j,i+1) &
+                          - vr_save(j,i+1)*vrd_save(j,i)
+        end do
+
+        ! FD proj coefficients
+        dot_val = 0.0e0
+        fd_val = 0.0e0
+        do j = 1, n
+          fd_re = (vr_fwd(j, perm_fwd(i)) - vr_bwd(j, perm_bwd(i))) &
+                  / (2.0e0*h)
+          fd_im = (vr_fwd(j, perm_fwd(i)+1) - vr_bwd(j, perm_bwd(i)+1)) &
+                  / (2.0e0*h)
+          dot_val = dot_val + vr_save(j,i)*fd_re + vr_save(j,i+1)*fd_im
+          fd_val = fd_val + vr_save(j,i)*fd_im - vr_save(j,i+1)*fd_re
+        end do
+
+        do j = 1, n
+          fd_re = (vr_fwd(j, perm_fwd(i)) - vr_bwd(j, perm_bwd(i))) &
+                  / (2.0e0*h)
+          fd_im = (vr_fwd(j, perm_fwd(i)+1) - vr_bwd(j, perm_bwd(i)+1)) &
+                  / (2.0e0*h)
+          ad_re = vrd_save(j,i) &
+            - (proj_a*vr_save(j,i) - proj_f*vr_save(j,i+1))/vnorm_sq
+          ad_im = vrd_save(j,i+1) &
+            - (proj_a*vr_save(j,i+1) + proj_f*vr_save(j,i))/vnorm_sq
+          cr1 = fd_re &
+            - (dot_val*vr_save(j,i) - fd_val*vr_save(j,i+1))/vnorm_sq
+          ci1 = fd_im &
+            - (dot_val*vr_save(j,i+1) + fd_val*vr_save(j,i))/vnorm_sq
+          col_err = col_err + (cr1 - ad_re)**2 + (ci1 - ad_im)**2
+          col_ref = col_ref + ad_re**2 + ad_im**2
+          col_fd = col_fd + cr1**2 + ci1**2
+        end do
+
+        col_ref = max(sqrt(col_ref), sqrt(col_fd), 1.0e-6)
+        rel_err = sqrt(col_err) / col_ref
+        if (rel_err > max_err_vr) max_err_vr = rel_err
+        i = i + 2
+      end if
+    end do
+    write(*,*) 'Max rel error (VR, all eigs):', max_err_vr
+    if (max_err_vr > 1.0e-1) then
+      write(*,*) 'FAIL: VR derivative error too large'
+      pass = .false.
+    end if
+
+    write(*,*) ''
+  end do
+
+  deallocate(work, workd)
+
+  if (pass) then
+    write(*,*) 'All tests completed successfully!'
+  else
+    write(*,*) 'FAIL: See errors above.'
+    stop 1
+  end if
 
 end program test_sgeev_d
 
 
+subroutine match_eigs_sp(n_in, wr_ref, wi_ref, wr_tgt, wi_tgt, perm)
+  implicit none
+  integer, intent(in) :: n_in
+  real, intent(in) :: wr_ref(n_in), wi_ref(n_in)
+  real, intent(in) :: wr_tgt(n_in), wi_tgt(n_in)
+  integer, intent(out) :: perm(n_in)
 
+  integer :: i, j, best_j
+  real :: dist, best_dist
+  logical :: used(n_in)
 
-
-
-
-
+  used = .false.
+  do i = 1, n_in
+    best_dist = 1.0e30
+    best_j = i
+    do j = 1, n_in
+      if (.not. used(j)) then
+        dist = (wr_ref(i) - wr_tgt(j))**2 + (wi_ref(i) - wi_tgt(j))**2
+        if (dist < best_dist) then
+          best_dist = dist
+          best_j = j
+        end if
+      end if
+    end do
+    perm(i) = best_j
+    used(best_j) = .true.
+  end do
+end subroutine
