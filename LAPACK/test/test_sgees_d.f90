@@ -14,12 +14,14 @@ program test_sgees_d
   REAL :: a_orig(lda, n), ad_orig(lda, n)
   REAL :: wr_forward(n), wi_forward(n)
   REAL :: wr_backward(n), wi_backward(n)
-  REAL :: vs_dummy(ldvs, n)
+  REAL :: vs_forward(ldvs, n), vs_backward(ldvs, n)
+  REAL :: dot_val, fd_vs
 
   integer :: i, j, k, iseed(4)
   integer :: n_validated, n_skipped_cluster
   REAL :: rval1(1), max_error, relative_error, h_val, eps_val
   REAL :: cluster_tol, sep_i, scale_i, fd_wrd, fd_wid
+  REAL :: max_vs_error, vs_rel_error
   logical :: pass
 
   logical, external :: sel_dummy_sgees
@@ -44,7 +46,6 @@ program test_sgees_d
       a_orig(i, j) = 0.3e0 * (rval1(1) * 2.0e0 - 1.0e0)
     end do
   end do
-  ! Add small lower-triangular part to make it general
   do j = 1, n
     do i = j+1, n
       call slarnv(1, iseed, 1, rval1)
@@ -83,7 +84,7 @@ program test_sgees_d
 
   a = a_orig + h_val * ad_orig
   call sgees('V', 'N', sel_dummy_sgees, n, a, lda, sdim, wr_forward, wi_forward, &
-             vs_dummy, ldvs, work, lwork, bwork, info)
+             vs_forward, ldvs, work, lwork, bwork, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Forward SGEES failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
@@ -92,16 +93,15 @@ program test_sgees_d
 
   a = a_orig - h_val * ad_orig
   call sgees('V', 'N', sel_dummy_sgees, n, a, lda, sdim, wr_backward, wi_backward, &
-             vs_dummy, ldvs, work, lwork, bwork, info)
+             vs_backward, ldvs, work, lwork, bwork, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Backward SGEES failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
     stop 0
   end if
 
-  ! Reorder eigenvalues to match reference
-  call reorder_real_eigenvalues(n, wr, wi, wr_forward, wi_forward)
-  call reorder_real_eigenvalues(n, wr, wi, wr_backward, wi_backward)
+  call reorder_real_schur_s(n, ldvs, wr, wi, wr_forward, wi_forward, vs_forward)
+  call reorder_real_schur_s(n, ldvs, wr, wi, wr_backward, wi_backward, vs_backward)
 
   do i = 1, n
     sep_i = huge(1.0e0)
@@ -144,6 +144,48 @@ program test_sgees_d
     stop 1
   end if
 
+  ! --- Schur vector derivative validation ---
+  do j = 1, n
+    dot_val = 0.0e0
+    do k = 1, n
+      dot_val = dot_val + vs(k,j) * vs_forward(k,j)
+    end do
+    if (dot_val < 0.0e0) then
+      do k = 1, n
+        vs_forward(k,j) = -vs_forward(k,j)
+      end do
+    end if
+
+    dot_val = 0.0e0
+    do k = 1, n
+      dot_val = dot_val + vs(k,j) * vs_backward(k,j)
+    end do
+    if (dot_val < 0.0e0) then
+      do k = 1, n
+        vs_backward(k,j) = -vs_backward(k,j)
+      end do
+    end if
+  end do
+
+  max_vs_error = 0.0e0
+  do j = 1, n
+    do i = 1, n
+      fd_vs = (vs_forward(i,j) - vs_backward(i,j)) / (2.0e0 * h_val)
+      if (abs(fd_vs) > 1.0e-4 .or. abs(vsd(i,j)) > 1.0e-4) then
+        vs_rel_error = abs(fd_vs - vsd(i,j)) / max(1.0e0, abs(fd_vs), abs(vsd(i,j)))
+        max_vs_error = max(max_vs_error, vs_rel_error)
+      end if
+    end do
+  end do
+
+  write(*,*) 'Max rel error (VS):', max_vs_error
+  if (max_vs_error > 5.0e-1) then
+    write(*,*) 'FAIL: VS derivative errors too large'
+    stop 1
+  else
+    write(*,*) 'PASS: VS derivatives are accurate'
+  end if
+
   write(*,*) ''
   write(*,*) 'All tests completed successfully!'
 
@@ -154,61 +196,41 @@ logical function sel_dummy_sgees(wr, wi)
   sel_dummy_sgees = .true.
 end function
 
-subroutine reorder_real_eigenvalues(n_in, wr_ref, wi_ref, wr_target, wi_target)
+subroutine reorder_real_schur_s(n_in, ldvs_in, wr_ref, wi_ref, wr_target, wi_target, vs_target)
   implicit none
-  integer, intent(in) :: n_in
+  integer, intent(in) :: n_in, ldvs_in
   REAL, intent(in) :: wr_ref(n_in), wi_ref(n_in)
   REAL, intent(inout) :: wr_target(n_in), wi_target(n_in)
+  REAL, intent(inout) :: vs_target(ldvs_in, n_in)
 
-  integer :: i
-  integer :: perm(n_in), best_perm(n_in)
+  integer :: i, j, best_j, perm(n_in)
   logical :: used(n_in)
-  REAL :: wr_temp(n_in), wi_temp(n_in)
-  REAL :: best_cost
+  REAL :: dist, best_dist
+  REAL :: wr_temp(n_in), wi_temp(n_in), vs_temp(ldvs_in, n_in)
 
-  best_cost = huge(1.0e0)
   used = .false.
-  call search_perm_real(1, 0.0e0)
+  do i = 1, n_in
+    best_j = 0
+    best_dist = huge(1.0e0)
+    do j = 1, n_in
+      if (.not. used(j)) then
+        dist = sqrt((wr_ref(i) - wr_target(j))**2 + (wi_ref(i) - wi_target(j))**2)
+        if (dist < best_dist) then
+          best_dist = dist
+          best_j = j
+        end if
+      end if
+    end do
+    perm(i) = best_j
+    used(best_j) = .true.
+  end do
 
   do i = 1, n_in
-    wr_temp(i) = wr_target(best_perm(i))
-    wi_temp(i) = wi_target(best_perm(i))
+    wr_temp(i) = wr_target(perm(i))
+    wi_temp(i) = wi_target(perm(i))
+    vs_temp(:,i) = vs_target(:,perm(i))
   end do
   wr_target = wr_temp
   wi_target = wi_temp
-
-contains
-
-  recursive subroutine search_perm_real(level, current_cost)
-    integer, intent(in) :: level
-    REAL, intent(in) :: current_cost
-    integer :: j
-    REAL :: new_cost
-  interface
-    subroutine slarnv(idist, iseed, n, x)
-      integer, intent(in) :: idist, n
-      integer, intent(inout) :: iseed(4)
-      real, intent(out) :: x(*)
-    end subroutine
-  end interface
-
-    if (current_cost >= best_cost) return
-
-    if (level > n_in) then
-      best_cost = current_cost
-      best_perm = perm
-      return
-    end if
-
-    do j = 1, n_in
-      if (.not. used(j)) then
-        perm(level) = j
-        used(j) = .true.
-        new_cost = current_cost + sqrt((wr_ref(level) - wr_target(j))**2 + &
-                   (wi_ref(level) - wi_target(j))**2)
-        call search_perm_real(level + 1, new_cost)
-        used(j) = .false.
-      end if
-    end do
-  end subroutine
+  vs_target = vs_temp
 end subroutine

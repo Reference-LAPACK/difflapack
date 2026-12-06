@@ -7,7 +7,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
                     vl, vld, ldvl, vr, vrd, ldvr, ilo, ihi, scale, abnrm, &
                     rconde, rcondv, work, workd, lwork, rwork, rworkd, info)
   IMPLICIT NONE
-  ! TODO: Implement left eigenvector derivatives, see Giles (2008), Sec. 6.
+  ! Left and right eigenvector derivatives via Giles (2008), Sec. 6.
 
   ! Arguments
   CHARACTER, INTENT(IN) :: balanc, jobvl, jobvr, sense
@@ -33,7 +33,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
   INTEGER :: i, j, k, lwmin
   COMPLEX*16 :: uv, udav, diff, numer, coef
   LOGICAL :: compute_vl, compute_vr
-  COMPLEX*16, ALLOCATABLE :: dA_vr(:,:), uv_vec(:)
+  COMPLEX*16, ALLOCATABLE :: dA_vr(:,:), dAh_vl(:,:), uv_vec(:)
 
   LOGICAL :: LSAME
   EXTERNAL :: ZGEEVX, LSAME, ZGEMM
@@ -59,7 +59,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
 
   IF (INFO /= 0) RETURN
 
-  ALLOCATE(dA_vr(N, N), uv_vec(N))
+  ALLOCATE(dA_vr(N, N), dAh_vl(N, N), uv_vec(N))
 
   DO i = 1, N
     WD(i) = CZERO
@@ -70,6 +70,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
   END DO
 
   CALL ZGEMM('N', 'N', N, N, N, CONE, AD, LDA, VR, LDVR, CZERO, dA_vr, N)
+  CALL ZGEMM('C', 'N', N, N, N, CONE, AD, LDA, VL, LDVL, CZERO, dAh_vl, N)
 
   DO i = 1, N
     uv = CZERO
@@ -80,7 +81,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     
     IF (ABS(uv) < DEF_TOL) THEN
       INFO = -200
-      DEALLOCATE(dA_vr, uv_vec)
+      DEALLOCATE(dA_vr, dAh_vl, uv_vec)
       RETURN
     END IF
   END DO
@@ -90,7 +91,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
       diff = W(i) - W(j)
       IF (ABS(diff) < EIG_TOL) THEN
         INFO = -201
-        DEALLOCATE(dA_vr, uv_vec)
+        DEALLOCATE(dA_vr, dAh_vl, uv_vec)
         RETURN
       END IF
     END DO
@@ -123,6 +124,29 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     END DO
   END DO
 
+  ! Left eigenvector derivatives:
+  ! du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / (conj(λ_i - λ_j) * conj(u_j^H * v_j))] * u_j
+  IF (compute_vl) THEN
+    DO i = 1, N
+      DO j = 1, N
+        IF (j /= i) THEN
+          diff = CONJG(W(i) - W(j))
+
+          numer = CZERO
+          DO k = 1, N
+            numer = numer + CONJG(VR(k,j)) * dAh_vl(k,i)
+          END DO
+
+          coef = numer / (diff * CONJG(uv_vec(j)))
+
+          DO k = 1, N
+            vld(k, i) = vld(k, i) + coef * VL(k,j)
+          END DO
+        END IF
+      END DO
+    END DO
+  END IF
+
   IF (.NOT. compute_vl) THEN
     DO j = 1, N
       DO i = 1, N
@@ -130,7 +154,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
       END DO
     END DO
   END IF
-  
+
   IF (.NOT. compute_vr) THEN
     DO j = 1, N
       DO i = 1, N
@@ -139,7 +163,7 @@ SUBROUTINE ZGEEVX_D(balanc, jobvl, jobvr, sense, n, a, ad, lda, w, wd, &
     END DO
   END IF
 
-  DEALLOCATE(dA_vr, uv_vec)
+  DEALLOCATE(dA_vr, dAh_vl, uv_vec)
 
 END SUBROUTINE ZGEEVX_D
 

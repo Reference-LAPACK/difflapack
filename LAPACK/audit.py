@@ -635,6 +635,13 @@ def audit_signatures():
                     continue
                 if prec == 'c' and vtype == 'REAL':
                     continue
+                # Real reverse-mode _b/_bv routines use complex arithmetic
+                # internally for eigenvalue/Schur adjoint (Giles algorithm)
+                if prec in ('d', 's') and '_b' in base:
+                    if prec == 'd' and vtype == 'COMPLEX*16':
+                        continue
+                    if prec == 's' and vtype == 'COMPLEX':
+                        continue
                 issue("SIGNATURE", sf, None,
                       f"{base}: variable '{var}' declared as {vtype}, "
                       f"expected {exp_type} for {prec}-prefix routine")

@@ -9,8 +9,7 @@ SUBROUTINE CGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
                     w, wd, vs, vsd, ldvs, rconde, rcondv, &
                     work, workd, lwork, rwork, rworkd, bwork, info)
   IMPLICIT NONE
-  ! TODO: Implement Schur vector derivatives via Sylvester equation
-  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n
@@ -30,7 +29,7 @@ SUBROUTINE CGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   REAL, PARAMETER :: EIG_TOL = 1.0E-5
 
   INTEGER :: i, j, lwmin, m_out, info2
-  REAL :: diff_mag
+  REAL :: diff_mag, trsyl_scale
   COMPLEX, ALLOCATABLE :: T_schur(:,:), VR(:,:), VL(:,:)
   COMPLEX, ALLOCATABLE :: XR(:,:), YL(:,:), dA_x(:), ytmp(:)
   COMPLEX :: yhdax, yhx
@@ -38,7 +37,7 @@ SUBROUTINE CGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   COMPLEX :: work_trevc(2*N)
 
   LOGICAL :: LSAME, sel_all(N)
-  EXTERNAL :: CGEESX, LSAME, CGEMM, CTREVC
+  EXTERNAL :: CGEESX, LSAME, CGEMM, CTREVC, CTRSYL
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -98,6 +97,31 @@ SUBROUTINE CGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
     END DO
     WD(i) = yhdax / yhx
   END DO
+
+  ! Schur vector derivatives: solve T*P - P*T = -G_lower, then dVS = VS*P
+  CALL CGEMM('N', 'N', N, N, N, CONE, AD, LDA, VS, LDVS, CZERO, XR, N)
+  CALL CGEMM('C', 'N', N, N, N, CONE, VS, LDVS, XR, N, CZERO, VR, N)
+
+  DO j = 1, N
+    DO i = 1, j
+      VR(i, j) = CZERO
+    END DO
+    DO i = j+1, N
+      VR(i, j) = -VR(i, j)
+    END DO
+  END DO
+
+  CALL CTRSYL('N', 'N', -1, N, N, A, LDA, A, LDA, VR, N, trsyl_scale, info2)
+
+  DO j = 1, N
+    VR(j, j) = CZERO
+    DO i = j+1, N
+      VR(i, j) = VR(i, j) / trsyl_scale
+      VR(j, i) = -CONJG(VR(i, j))
+    END DO
+  END DO
+
+  CALL CGEMM('N', 'N', N, N, N, CONE, VS, LDVS, VR, N, CZERO, VSD, LDVS)
 
   DEALLOCATE(T_schur, VR, VL, XR, YL, dA_x, ytmp)
 

@@ -9,8 +9,7 @@ SUBROUTINE SGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
                     wr, wrd, wi, wid, vs, vsd, ldvs, rconde, rcondv, &
                     work, workd, lwork, iwork, liwork, bwork, info)
   IMPLICIT NONE
-  ! TODO: Implement Schur vector derivatives via Sylvester equation
-  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, liwork, n
@@ -30,7 +29,7 @@ SUBROUTINE SGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   REAL, PARAMETER :: EIG_TOL = 1.0E-4
 
   INTEGER :: i, j, k, lwmin, m_eig, eig_info
-  REAL :: diff_mag, num_val, den_val
+  REAL :: diff_mag, num_val, den_val, trsyl_scale
   REAL :: num_rr, num_ii, num_ri, num_ir
   REAL :: den_rr, den_ii, den_ri, den_ir
   REAL :: num_re, num_im, den_re, den_im, denom
@@ -38,7 +37,7 @@ SUBROUTINE SGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   REAL, ALLOCATABLE :: VL(:,:), VR(:,:), eig_work(:)
 
   LOGICAL :: LSAME
-  EXTERNAL :: SGEESX, LSAME, SGEMM, STREVC
+  EXTERNAL :: SGEESX, LSAME, SGEMM, STREVC, STRSYL
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -150,6 +149,28 @@ SUBROUTINE SGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
       i = i + 1
     END IF
   END DO
+
+  ! Schur vector derivatives: solve T*P - P*T = -G_lower, then dVS = VS*P
+  DO j = 1, N
+    DO i = 1, j
+      dT(i, j) = DZERO
+    END DO
+    DO i = j+1, N
+      dT(i, j) = -dT(i, j)
+    END DO
+  END DO
+
+  CALL STRSYL('N', 'N', -1, N, N, A, LDA, A, LDA, dT, N, trsyl_scale, eig_info)
+
+  DO j = 1, N
+    dT(j, j) = DZERO
+    DO i = j+1, N
+      dT(i, j) = dT(i, j) / trsyl_scale
+      dT(j, i) = -dT(i, j)
+    END DO
+  END DO
+
+  CALL SGEMM('N', 'N', N, N, N, DONE, VS, LDVS, dT, N, DZERO, VSD, LDVS)
 
   DEALLOCATE(dT, temp, VL, VR, eig_work)
 

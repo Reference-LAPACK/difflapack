@@ -1,8 +1,6 @@
 SUBROUTINE ZGEES_B(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ldvs, &
                    work, workd, lwork, rwork, rworkd, bwork, info)
   IMPLICIT NONE
-  ! TODO: Replace O(n^4) brute-force (forward-mode transposition) with analytical
-  ! adjoint via Sylvester equation, see Kao & Hennequin (2020), Eqs. 10-11.
   CHARACTER, INTENT(IN) :: jobvs, sort
   INTEGER, INTENT(IN) :: n, lda, ldvs, lwork
   INTEGER, INTENT(OUT) :: sdim, info
@@ -13,99 +11,98 @@ SUBROUTINE ZGEES_B(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, vs, vsd, ldv
   LOGICAL :: bwork(*)
   LOGICAL, EXTERNAL :: select
 
-  COMPLEX*16, ALLOCATABLE :: ac(:, :), adb(:, :), wtmp(:), wcd(:), vlc(:, :), vlcd(:, :), wk(:)
-  DOUBLE PRECISION, ALLOCATABLE :: rwk(:)
-  INTEGER :: i, j, ii, jj, info_d
+  COMPLEX*16, PARAMETER :: CZERO = (0.0D0, 0.0D0)
+  COMPLEX*16, PARAMETER :: CONE = (1.0D0, 0.0D0)
+  DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
+
+  COMPLEX*16, ALLOCATABLE :: T(:,:), VS_local(:,:), VL(:,:), VR(:,:)
+  COMPLEX*16, ALLOCATABLE :: G_bar(:,:), temp(:,:), P_bar(:,:)
+  COMPLEX*16, ALLOCATABLE :: eig_work(:)
+  DOUBLE PRECISION, ALLOCATABLE :: rwork_trevc(:)
+  COMPLEX*16 :: d_i, alpha_i
+  DOUBLE PRECISION :: trsyl_scale, diff_mag
+  INTEGER :: i, j, k, m_eig, info2
   LOGICAL :: LSAME, use_vs
-  COMPLEX*16 :: ci
-  DOUBLE PRECISION :: vjp_re, vjp_im
-  EXTERNAL :: ZGEES, ZGEES_D, LSAME
+  EXTERNAL :: ZGEES, LSAME, ZGEMM, ZTREVC, ZTRSYL
 
   info = 0
-  ci = DCMPLX(0.0D0, 1.0D0)
   use_vs = LSAME(jobvs, 'V')
 
-  ALLOCATE(ac(n, n), adb(n, n), wtmp(n), wcd(n), vlc(n, n), vlcd(n, n), wk(lwork), rwk(n))
-
-  DO j = 1, n
-    DO i = 1, n
-      ac(i, j) = a(i, j)
-    END DO
-  END DO
-
-  CALL ZGEES(jobvs, sort, select, n, ac, n, sdim, w, vs, ldvs, wk, lwork, rwk, bwork, info)
-  IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  IF (n <= 0) THEN
+    sdim = 0
     RETURN
   END IF
 
+  ALLOCATE(T(n,n), VS_local(n,n), VL(n,n), VR(n,n), G_bar(n,n), temp(n,n), P_bar(n,n), eig_work(2*n), rwork_trevc(n))
+
   DO j = 1, n
     DO i = 1, n
-      ad(i, j) = DCMPLX(0.0D0, 0.0D0)
+      T(i,j) = a(i,j)
     END DO
   END DO
 
-  DO jj = 1, n
-    DO ii = 1, n
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = DCMPLX(0.0D0, 0.0D0)
-        END DO
-      END DO
-      adb(ii, jj) = DCMPLX(1.0D0, 0.0D0)
+  CALL ZGEES('V', sort, select, n, T, n, sdim, w, VS_local, n, work, lwork, rwork, bwork, info)
+  IF (info /= 0) THEN
+    DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
+    RETURN
+  END IF
 
-      CALL ZGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, &
-                   wk, workd, lwork, rwk, rworkd, bwork, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  IF (use_vs) THEN
+    DO j = 1, n
+      DO i = 1, n
+        vs(i,j) = VS_local(i,j)
+      END DO
+    END DO
+  END IF
+
+  DO i = 1, n-1
+    DO j = i+1, n
+      diff_mag = ABS(w(i) - w(j))
+      IF (diff_mag < EIG_TOL) THEN
+        info = -200
+        DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
         RETURN
       END IF
-
-      vjp_re = 0.0D0
-      DO i = 1, n
-        vjp_re = vjp_re + DBLE(CONJG(wd(i)) * wcd(i))
-      END DO
-      IF (use_vs) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_re = vjp_re + DBLE(CONJG(vsd(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = DCMPLX(0.0D0, 0.0D0)
-        END DO
-      END DO
-      adb(ii, jj) = ci
-
-      CALL ZGEES_D(jobvs, sort, select, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, &
-                   wk, workd, lwork, rwk, rworkd, bwork, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
-        RETURN
-      END IF
-
-      vjp_im = 0.0D0
-      DO i = 1, n
-        vjp_im = vjp_im + DBLE(CONJG(wd(i)) * wcd(i))
-      END DO
-      IF (use_vs) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_im = vjp_im + DBLE(CONJG(vsd(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-
-      ad(ii, jj) = DCMPLX(vjp_re, vjp_im)
     END DO
   END DO
 
-  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  CALL ZTREVC('B', 'A', bwork, n, T, n, VL, n, VR, n, n, m_eig, eig_work, rwork_trevc, info2)
+
+  DO i = 1, n
+    d_i = CZERO
+    DO k = 1, n
+      d_i = d_i + DCONJG(VL(k,i)) * VR(k,i)
+    END DO
+    alpha_i = wd(i) / DCONJG(d_i)
+    DO k = 1, n
+      VL(k,i) = alpha_i * VL(k,i)
+    END DO
+  END DO
+  CALL ZGEMM('N', 'C', n, n, n, CONE, VL, n, VR, n, CZERO, G_bar, n)
+
+  IF (use_vs) THEN
+    CALL ZGEMM('C', 'N', n, n, n, CONE, VS_local, n, vsd, ldvs, CZERO, P_bar, n)
+
+    DO j = 1, n
+      DO i = 1, j
+        temp(i,j) = CZERO
+      END DO
+      DO i = j+1, n
+        temp(i,j) = P_bar(i,j) - DCONJG(P_bar(j,i))
+      END DO
+    END DO
+
+    CALL ZTRSYL('C', 'C', -1, n, n, T, n, T, n, temp, n, trsyl_scale, info2)
+
+    DO j = 1, n
+      DO i = j+1, n
+        G_bar(i,j) = G_bar(i,j) - temp(i,j) / trsyl_scale
+      END DO
+    END DO
+  END IF
+
+  CALL ZGEMM('N', 'N', n, n, n, CONE, VS_local, n, G_bar, n, CZERO, temp, n)
+  CALL ZGEMM('N', 'C', n, n, n, CONE, temp, n, VS_local, n, CZERO, ad, lda)
+
+  DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
 END SUBROUTINE ZGEES_B

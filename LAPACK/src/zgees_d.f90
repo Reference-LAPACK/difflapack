@@ -8,8 +8,7 @@
 SUBROUTINE ZGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
                    vs, vsd, ldvs, work, workd, lwork, rwork, rworkd, bwork, info)
   IMPLICIT NONE
-  ! TODO: Implement Schur vector derivatives via Sylvester equation
-  ! (TP - PT = G - dT). Currently only eigenvalue derivatives are computed.
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n
@@ -28,7 +27,7 @@ SUBROUTINE ZGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
   DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
 
   INTEGER :: i, j, lwmin, m_out, info2
-  DOUBLE PRECISION :: diff_mag
+  DOUBLE PRECISION :: diff_mag, trsyl_scale
   COMPLEX*16, ALLOCATABLE :: T_schur(:,:), VR(:,:), VL(:,:)
   COMPLEX*16, ALLOCATABLE :: XR(:,:), YL(:,:)
   COMPLEX*16, ALLOCATABLE :: dA_x(:), ytmp(:)
@@ -37,7 +36,7 @@ SUBROUTINE ZGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
   COMPLEX*16 :: work_trevc(2*N)
 
   LOGICAL :: LSAME, sel_all(N)
-  EXTERNAL :: ZGEES, LSAME, ZGEMM, ZTREVC
+  EXTERNAL :: ZGEES, LSAME, ZGEMM, ZTREVC, ZTRSYL
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -97,6 +96,32 @@ SUBROUTINE ZGEES_D(jobvs, sort, select, n, a, ad, lda, sdim, w, wd, &
     END DO
     WD(i) = yhdax / yhx
   END DO
+
+  ! Schur vector derivatives: solve T*P - P*T = -G_lower, then dVS = VS*P
+  ! Reuse XR for intermediate GEMM, VR for G and then P
+  CALL ZGEMM('N', 'N', N, N, N, CONE, AD, LDA, VS, LDVS, CZERO, XR, N)
+  CALL ZGEMM('C', 'N', N, N, N, CONE, VS, LDVS, XR, N, CZERO, VR, N)
+
+  DO j = 1, N
+    DO i = 1, j
+      VR(i, j) = CZERO
+    END DO
+    DO i = j+1, N
+      VR(i, j) = -VR(i, j)
+    END DO
+  END DO
+
+  CALL ZTRSYL('N', 'N', -1, N, N, A, LDA, A, LDA, VR, N, trsyl_scale, info2)
+
+  DO j = 1, N
+    VR(j, j) = CZERO
+    DO i = j+1, N
+      VR(i, j) = VR(i, j) / trsyl_scale
+      VR(j, i) = -DCONJG(VR(i, j))
+    END DO
+  END DO
+
+  CALL ZGEMM('N', 'N', N, N, N, CONE, VS, LDVS, VR, N, CZERO, VSD, LDVS)
 
   DEALLOCATE(T_schur, VR, VL, XR, YL, dA_x, ytmp)
 

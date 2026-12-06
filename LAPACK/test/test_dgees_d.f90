@@ -14,12 +14,14 @@ program test_dgees_d
   DOUBLE PRECISION :: a_orig(lda, n), ad_orig(lda, n)
   DOUBLE PRECISION :: wr_forward(n), wi_forward(n)
   DOUBLE PRECISION :: wr_backward(n), wi_backward(n)
-  DOUBLE PRECISION :: vs_dummy(ldvs, n)
+  DOUBLE PRECISION :: vs_forward(ldvs, n), vs_backward(ldvs, n)
+  DOUBLE PRECISION :: dot_val, fd_vs
 
   integer :: i, j, k, iseed(4)
   integer :: n_validated, n_skipped_cluster
   DOUBLE PRECISION :: rval1(1), max_error, relative_error, h_val, eps_val
   DOUBLE PRECISION :: cluster_tol, sep_i, scale_i, fd_wrd, fd_wid
+  DOUBLE PRECISION :: max_vs_error, vs_rel_error
   logical :: pass
 
   logical, external :: sel_dummy_dgees
@@ -33,7 +35,6 @@ program test_dgees_d
 
   iseed = (/323, 1784, 1143, 1487/)
 
-  ! Build a matrix with well-separated real eigenvalues (upper triangular + perturbation)
   a_orig = 0.0d0
   do i = 1, n
     a_orig(i, i) = dble(i) * 1.5d0
@@ -44,7 +45,6 @@ program test_dgees_d
       a_orig(i, j) = 0.3d0 * (rval1(1) * 2.0d0 - 1.0d0)
     end do
   end do
-  ! Add small lower-triangular part to make it general
   do j = 1, n
     do i = j+1, n
       call dlarnv(1, iseed, 1, rval1)
@@ -83,7 +83,7 @@ program test_dgees_d
 
   a = a_orig + h_val * ad_orig
   call dgees('V', 'N', sel_dummy_dgees, n, a, lda, sdim, wr_forward, wi_forward, &
-             vs_dummy, ldvs, work, lwork, bwork, info)
+             vs_forward, ldvs, work, lwork, bwork, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Forward DGEES failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
@@ -92,17 +92,17 @@ program test_dgees_d
 
   a = a_orig - h_val * ad_orig
   call dgees('V', 'N', sel_dummy_dgees, n, a, lda, sdim, wr_backward, wi_backward, &
-             vs_dummy, ldvs, work, lwork, bwork, info)
+             vs_backward, ldvs, work, lwork, bwork, info)
   if (info /= 0) then
     write(*,*) 'SKIP: Backward DGEES failed (INFO=', info, ')'
     write(*,*) 'All tests completed successfully!'
     stop 0
   end if
 
-  ! Reorder eigenvalues to match reference
-  call reorder_real_eigenvalues(n, wr, wi, wr_forward, wi_forward)
-  call reorder_real_eigenvalues(n, wr, wi, wr_backward, wi_backward)
+  call reorder_real_schur(n, ldvs, wr, wi, wr_forward, wi_forward, vs_forward)
+  call reorder_real_schur(n, ldvs, wr, wi, wr_backward, wi_backward, vs_backward)
 
+  ! Eigenvalue derivative validation
   do i = 1, n
     sep_i = huge(1.0d0)
     do k = 1, n
@@ -140,8 +140,51 @@ program test_dgees_d
   if (pass) then
     write(*,*) 'PASS: Eigenvalue derivatives are accurate'
   else
-    write(*,*) 'FAIL: Large errors detected'
+    write(*,*) 'FAIL: Large eigenvalue derivative errors'
     stop 1
+  end if
+
+  ! --- Schur vector derivative validation ---
+  ! Sign-align forward/backward Schur vectors to base
+  do j = 1, n
+    dot_val = 0.0d0
+    do k = 1, n
+      dot_val = dot_val + vs(k,j) * vs_forward(k,j)
+    end do
+    if (dot_val < 0.0d0) then
+      do k = 1, n
+        vs_forward(k,j) = -vs_forward(k,j)
+      end do
+    end if
+
+    dot_val = 0.0d0
+    do k = 1, n
+      dot_val = dot_val + vs(k,j) * vs_backward(k,j)
+    end do
+    if (dot_val < 0.0d0) then
+      do k = 1, n
+        vs_backward(k,j) = -vs_backward(k,j)
+      end do
+    end if
+  end do
+
+  max_vs_error = 0.0d0
+  do j = 1, n
+    do i = 1, n
+      fd_vs = (vs_forward(i,j) - vs_backward(i,j)) / (2.0d0 * h_val)
+      if (abs(fd_vs) > 1.0d-8 .or. abs(vsd(i,j)) > 1.0d-8) then
+        vs_rel_error = abs(fd_vs - vsd(i,j)) / max(1.0d0, abs(fd_vs), abs(vsd(i,j)))
+        max_vs_error = max(max_vs_error, vs_rel_error)
+      end if
+    end do
+  end do
+
+  write(*,*) 'Max rel error (VS):', max_vs_error
+  if (max_vs_error > 1.0d-3) then
+    write(*,*) 'FAIL: VS derivative errors too large'
+    stop 1
+  else
+    write(*,*) 'PASS: VS derivatives are accurate'
   end if
 
   write(*,*) ''
@@ -154,61 +197,41 @@ logical function sel_dummy_dgees(wr, wi)
   sel_dummy_dgees = .true.
 end function
 
-subroutine reorder_real_eigenvalues(n_in, wr_ref, wi_ref, wr_target, wi_target)
+subroutine reorder_real_schur(n_in, ldvs_in, wr_ref, wi_ref, wr_target, wi_target, vs_target)
   implicit none
-  integer, intent(in) :: n_in
+  integer, intent(in) :: n_in, ldvs_in
   DOUBLE PRECISION, intent(in) :: wr_ref(n_in), wi_ref(n_in)
   DOUBLE PRECISION, intent(inout) :: wr_target(n_in), wi_target(n_in)
+  DOUBLE PRECISION, intent(inout) :: vs_target(ldvs_in, n_in)
 
-  integer :: i
-  integer :: perm(n_in), best_perm(n_in)
+  integer :: i, j, best_j, perm(n_in)
   logical :: used(n_in)
-  DOUBLE PRECISION :: wr_temp(n_in), wi_temp(n_in)
-  DOUBLE PRECISION :: best_cost
+  DOUBLE PRECISION :: dist, best_dist
+  DOUBLE PRECISION :: wr_temp(n_in), wi_temp(n_in), vs_temp(ldvs_in, n_in)
 
-  best_cost = huge(1.0d0)
   used = .false.
-  call search_perm_real(1, 0.0d0)
+  do i = 1, n_in
+    best_j = 0
+    best_dist = huge(1.0d0)
+    do j = 1, n_in
+      if (.not. used(j)) then
+        dist = sqrt((wr_ref(i) - wr_target(j))**2 + (wi_ref(i) - wi_target(j))**2)
+        if (dist < best_dist) then
+          best_dist = dist
+          best_j = j
+        end if
+      end if
+    end do
+    perm(i) = best_j
+    used(best_j) = .true.
+  end do
 
   do i = 1, n_in
-    wr_temp(i) = wr_target(best_perm(i))
-    wi_temp(i) = wi_target(best_perm(i))
+    wr_temp(i) = wr_target(perm(i))
+    wi_temp(i) = wi_target(perm(i))
+    vs_temp(:,i) = vs_target(:,perm(i))
   end do
   wr_target = wr_temp
   wi_target = wi_temp
-
-contains
-
-  recursive subroutine search_perm_real(level, current_cost)
-    integer, intent(in) :: level
-    DOUBLE PRECISION, intent(in) :: current_cost
-    integer :: j
-    DOUBLE PRECISION :: new_cost
-  interface
-    subroutine dlarnv(idist, iseed, n, x)
-      integer, intent(in) :: idist, n
-      integer, intent(inout) :: iseed(4)
-      double precision, intent(out) :: x(*)
-    end subroutine
-  end interface
-
-    if (current_cost >= best_cost) return
-
-    if (level > n_in) then
-      best_cost = current_cost
-      best_perm = perm
-      return
-    end if
-
-    do j = 1, n_in
-      if (.not. used(j)) then
-        perm(level) = j
-        used(j) = .true.
-        new_cost = current_cost + sqrt((wr_ref(level) - wr_target(j))**2 + &
-                   (wi_ref(level) - wi_target(j))**2)
-        call search_perm_real(level + 1, new_cost)
-        used(j) = .false.
-      end if
-    end do
-  end subroutine
+  vs_target = vs_temp
 end subroutine
