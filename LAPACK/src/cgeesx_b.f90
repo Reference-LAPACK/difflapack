@@ -12,104 +12,99 @@ SUBROUTINE CGEESX_B(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs, 
   LOGICAL :: bwork(*)
   LOGICAL, EXTERNAL :: select
 
-  COMPLEX, ALLOCATABLE :: ac(:, :), adb(:, :), wtmp(:), wcd(:), vlc(:, :), vlcd(:, :), wk(:)
-  REAL, ALLOCATABLE :: rwk(:)
-  INTEGER :: i, j, ii, jj, info_d
+  COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
+  COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
+  REAL, PARAMETER :: EIG_TOL = 1.0E-4
+
+  COMPLEX, ALLOCATABLE :: T(:,:), VS_local(:,:), VL(:,:), VR(:,:)
+  COMPLEX, ALLOCATABLE :: G_bar(:,:), temp(:,:), P_bar(:,:)
+  COMPLEX, ALLOCATABLE :: eig_work(:)
+  REAL, ALLOCATABLE :: rwork_trevc(:)
+  COMPLEX :: d_i, alpha_i
+  REAL :: trsyl_scale, diff_mag
+  INTEGER :: i, j, k, m_eig, info2
   LOGICAL :: LSAME, use_vs
-  COMPLEX :: ci
-  REAL :: vjp_re, vjp_im, rconde0, rcondv0
-  EXTERNAL :: CGEESX, CGEESX_D, LSAME
+  EXTERNAL :: CGEESX, LSAME, CGEMM, CTREVC, CTRSYL
 
   info = 0
-  ci = CMPLX(0.0E0, 1.0E0)
   use_vs = LSAME(jobvs, 'V')
 
-  ALLOCATE(ac(n, n), adb(n, n), wtmp(n), wcd(n), vlc(n, n), vlcd(n, n), wk(lwork), rwk(n))
-
-  DO j = 1, n
-    DO i = 1, n
-      ac(i, j) = a(i, j)
-    END DO
-  END DO
-
-  CALL CGEESX(jobvs, sort, select, sense, n, ac, n, sdim, w, vs, ldvs, rconde, rcondv, &
-              wk, lwork, rwk, bwork, info)
-  IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  IF (n <= 0) THEN
+    sdim = 0
     RETURN
   END IF
-  rconde0 = rconde
-  rcondv0 = rcondv
+
+  ALLOCATE(T(n,n), VS_local(n,n), VL(n,n), VR(n,n), G_bar(n,n), temp(n,n), P_bar(n,n), eig_work(2*n), rwork_trevc(n))
 
   DO j = 1, n
     DO i = 1, n
-      ad(i, j) = CMPLX(0.0E0, 0.0E0)
+      T(i,j) = a(i,j)
     END DO
   END DO
 
-  DO jj = 1, n
-    DO ii = 1, n
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = CMPLX(0.0E0, 0.0E0)
-        END DO
-      END DO
-      adb(ii, jj) = CMPLX(1.0E0, 0.0E0)
+  CALL CGEESX('V', sort, select, sense, n, T, n, sdim, w, VS_local, n, &
+               rconde, rcondv, work, lwork, rwork, bwork, info)
+  IF (info /= 0) THEN
+    DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
+    RETURN
+  END IF
 
-      CALL CGEESX_D(jobvs, sort, select, sense, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, &
-                    rconde, rcondv, wk, workd, lwork, rwk, rworkd, bwork, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  IF (use_vs) THEN
+    DO j = 1, n
+      DO i = 1, n
+        vs(i,j) = VS_local(i,j)
+      END DO
+    END DO
+  END IF
+
+  DO i = 1, n-1
+    DO j = i+1, n
+      diff_mag = ABS(w(i) - w(j))
+      IF (diff_mag < EIG_TOL) THEN
+        info = -200
+        DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
         RETURN
       END IF
-
-      vjp_re = 0.0E0
-      DO i = 1, n
-        vjp_re = vjp_re + REAL(CONJG(wd(i)) * wcd(i))
-      END DO
-      IF (use_vs) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_re = vjp_re + REAL(CONJG(vsd(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = CMPLX(0.0E0, 0.0E0)
-        END DO
-      END DO
-      adb(ii, jj) = ci
-
-      CALL CGEESX_D(jobvs, sort, select, sense, n, ac, adb, n, sdim, wtmp, wcd, vlc, vlcd, n, &
-                    rconde, rcondv, wk, workd, lwork, rwk, rworkd, bwork, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
-        RETURN
-      END IF
-
-      vjp_im = 0.0E0
-      DO i = 1, n
-        vjp_im = vjp_im + REAL(CONJG(wd(i)) * wcd(i))
-      END DO
-      IF (use_vs) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_im = vjp_im + REAL(CONJG(vsd(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-
-      ad(ii, jj) = CMPLX(vjp_re, vjp_im)
     END DO
   END DO
 
-  rconde = rconde0
-  rcondv = rcondv0
-  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, wk, rwk)
+  CALL CTREVC('B', 'A', bwork, n, T, n, VL, n, VR, n, n, m_eig, eig_work, rwork_trevc, info2)
+
+  DO i = 1, n
+    d_i = CZERO
+    DO k = 1, n
+      d_i = d_i + CONJG(VL(k,i)) * VR(k,i)
+    END DO
+    alpha_i = wd(i) / CONJG(d_i)
+    DO k = 1, n
+      VL(k,i) = alpha_i * VL(k,i)
+    END DO
+  END DO
+  CALL CGEMM('N', 'C', n, n, n, CONE, VL, n, VR, n, CZERO, G_bar, n)
+
+  IF (use_vs) THEN
+    CALL CGEMM('C', 'N', n, n, n, CONE, VS_local, n, vsd, ldvs, CZERO, P_bar, n)
+
+    DO j = 1, n
+      DO i = 1, j
+        temp(i,j) = CZERO
+      END DO
+      DO i = j+1, n
+        temp(i,j) = P_bar(i,j) - CONJG(P_bar(j,i))
+      END DO
+    END DO
+
+    CALL CTRSYL('C', 'C', -1, n, n, T, n, T, n, temp, n, trsyl_scale, info2)
+
+    DO j = 1, n
+      DO i = j+1, n
+        G_bar(i,j) = G_bar(i,j) - temp(i,j) / trsyl_scale
+      END DO
+    END DO
+  END IF
+
+  CALL CGEMM('N', 'N', n, n, n, CONE, VS_local, n, G_bar, n, CZERO, temp, n)
+  CALL CGEMM('N', 'C', n, n, n, CONE, temp, n, VS_local, n, CZERO, ad, lda)
+
+  DEALLOCATE(T, VS_local, VL, VR, G_bar, temp, P_bar, eig_work, rwork_trevc)
 END SUBROUTINE CGEESX_B

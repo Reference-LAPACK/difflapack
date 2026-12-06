@@ -6,10 +6,8 @@
 !  Formula (for distinct eigenvalues):
 !    dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
 !    dv_i = Σ_{j≠i} [(u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))] * v_j
-!    du_i = Σ_{j≠i} [(v_j^H * dA^T * u_i) / ((λ_i* - λ_j*) * (v_j^H * u_j))] * u_j
 !
 !  Where u_i are left eigenvectors and v_i are right eigenvectors.
-!  v_j^H denotes conjugate transpose (NOT plain transpose).
 !
 !  IMPORTANT: This routine will return INFO with special codes:
 !    INFO = -100: Near-defective matrix detected (|u_i^H * v_i| < tol)
@@ -21,6 +19,7 @@
 SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
                    vl, vld, ldvl, vr, vrd, ldvr, work, workd, lwork, info)
   IMPLICIT NONE
+  ! Left and right eigenvector derivatives via Giles (2008), Sec. 6.
 
   ! Arguments
   CHARACTER, INTENT(IN) :: jobvl, jobvr
@@ -35,8 +34,8 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
 
   ! Parameters
   DOUBLE PRECISION, PARAMETER :: DZERO = 0.0D0
-  DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
-  DOUBLE PRECISION, PARAMETER :: DEF_TOL = 1.0D-10
+  DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8   ! Tolerance for repeated eigenvalues
+  DOUBLE PRECISION, PARAMETER :: DEF_TOL = 1.0D-10  ! Tolerance for defective detection
 
   ! Local Scalars
   INTEGER :: i, j, k, ii, jj, lwmin
@@ -45,12 +44,16 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
   DOUBLE PRECISION :: diff_real, diff_imag, diff_mag
   DOUBLE PRECISION :: numer_real, numer_imag
   DOUBLE PRECISION :: coef_real, coef_imag, denom
+  DOUBLE PRECISION :: dot_a, dot_b, dot_c, dot_d
+  DOUBLE PRECISION :: nr_val, ni_val, nr2_val, ni2_val
+  DOUBLE PRECISION :: den_r, den_i, den_sq, den2_r, den2_i, den2_sq
+  DOUBLE PRECISION :: cr1, ci1, cr2, ci2
   LOGICAL :: compute_vl, compute_vr
 
   ! Local Arrays
   DOUBLE PRECISION, ALLOCATABLE :: dA_vr(:,:)   ! dA * VR
-  DOUBLE PRECISION, ALLOCATABLE :: dAT_vl(:,:)  ! dA^T * VL
-  DOUBLE PRECISION, ALLOCATABLE :: uv_r(:), uv_i(:)
+  DOUBLE PRECISION, ALLOCATABLE :: dAt_vl(:,:)  ! dA^T * VL
+  DOUBLE PRECISION, ALLOCATABLE :: uv_r(:), uv_i(:)  ! u^H * v for each eigenvalue
 
   ! External
   LOGICAL :: LSAME
@@ -69,28 +72,38 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
     RETURN
   END IF
 
+  ! Call DGEEV to get eigenvalues and BOTH eigenvectors (always need both for derivatives)
   CALL DGEEV('V', 'V', N, A, LDA, WR, WI, VL, LDVL, VR, LDVR, WORK, LWORK, INFO)
 
   IF (INFO /= 0) RETURN
 
-  ALLOCATE(dA_vr(N, N), dAT_vl(N, N))
+  ! Allocate working arrays
+  ALLOCATE(dA_vr(N, N))
+  ALLOCATE(dAt_vl(N, N))
   ALLOCATE(uv_r(N), uv_i(N))
 
+  ! Initialize derivatives to zero
   DO i = 1, N
-    wrd(i) = DZERO
-    wid(i) = DZERO
+    wrd( i) = DZERO
+    wid( i) = DZERO
     DO j = 1, N
       vld(j, i) = DZERO
       vrd(j, i) = DZERO
     END DO
   END DO
 
+  ! Compute dA * VR and dA^T * VL using DGEMM
   CALL DGEMM('N', 'N', N, N, N, 1.0D0, AD, LDA, VR, LDVR, 0.0D0, dA_vr, N)
+  CALL DGEMM('T', 'N', N, N, N, 1.0D0, AD, LDA, VL, LDVL, 0.0D0, dAt_vl, N)
 
   ! Compute u_i^H * v_i for each eigenvalue and check for defectiveness
   i = 1
   DO WHILE (i <= N)
     IF (ABS(WI(i)) > EIG_TOL) THEN
+      ! Complex conjugate pair at positions i and i+1
+      ! u_i = VL(:,i) + i*VL(:,i+1)
+      ! v_i = VR(:,i) + i*VR(:,i+1)
+      ! u_i^H * v_i = (VL(:,i) - i*VL(:,i+1))^T * (VR(:,i) + i*VR(:,i+1))
       uv_real = DZERO
       uv_imag = DZERO
       DO k = 1, N
@@ -100,24 +113,27 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
       uv_r(i) = uv_real
       uv_i(i) = uv_imag
       uv_r(i+1) = uv_real
-      uv_i(i+1) = -uv_imag
+      uv_i(i+1) = -uv_imag  ! Conjugate
+      
       uv_mag = SQRT(uv_real**2 + uv_imag**2)
       IF (uv_mag < DEF_TOL) THEN
         INFO = -100
-        DEALLOCATE(dA_vr, dAT_vl, uv_r, uv_i)
+        DEALLOCATE(dA_vr, dAt_vl, uv_r, uv_i)
         RETURN
       END IF
       i = i + 2
     ELSE
+      ! Real eigenvalue
       uv_real = DZERO
       DO k = 1, N
         uv_real = uv_real + VL(k,i)*VR(k,i)
       END DO
       uv_r(i) = uv_real
       uv_i(i) = DZERO
+      
       IF (ABS(uv_real) < DEF_TOL) THEN
         INFO = -100
-        DEALLOCATE(dA_vr, dAT_vl, uv_r, uv_i)
+        DEALLOCATE(dA_vr, dAt_vl, uv_r, uv_i)
         RETURN
       END IF
       i = i + 1
@@ -131,185 +147,69 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
       diff_imag = WI(i) - WI(j)
       diff_mag = SQRT(diff_real**2 + diff_imag**2)
       IF (diff_mag < EIG_TOL) THEN
+        ! Skip pairs that are conjugates of each other
         IF (.NOT. (ABS(WI(i) + WI(j)) < EIG_TOL .AND. ABS(WR(i) - WR(j)) < EIG_TOL)) THEN
           INFO = -101
-          DEALLOCATE(dA_vr, dAT_vl, uv_r, uv_i)
+          DEALLOCATE(dA_vr, dAt_vl, uv_r, uv_i)
           RETURN
         END IF
       END IF
     END DO
   END DO
 
-  ! === Eigenvalue derivatives ===
-  ! dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
+  ! Compute eigenvalue derivatives: dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
   i = 1
   DO WHILE (i <= N)
     IF (ABS(WI(i)) > EIG_TOL) THEN
+      ! Complex eigenvalue pair
+      ! u_i^H * (dA * v_i) where dA*v_i has real part dA_vr(:,i) and imag part dA_vr(:,i+1)
       udav_real = DZERO
       udav_imag = DZERO
       DO k = 1, N
+        ! Real part: VL(:,i)^T * dA_vr(:,i) + VL(:,i+1)^T * dA_vr(:,i+1)
         udav_real = udav_real + VL(k,i)*dA_vr(k,i) + VL(k,i+1)*dA_vr(k,i+1)
+        ! Imag part: VL(:,i)^T * dA_vr(:,i+1) - VL(:,i+1)^T * dA_vr(:,i)
         udav_imag = udav_imag + VL(k,i)*dA_vr(k,i+1) - VL(k,i+1)*dA_vr(k,i)
       END DO
+      
+      ! Complex division: (udav_real + i*udav_imag) / (uv_r(i) + i*uv_i(i))
       denom = uv_r(i)**2 + uv_i(i)**2
-      wrd(i) = (udav_real*uv_r(i) + udav_imag*uv_i(i)) / denom
-      wid(i) = (udav_imag*uv_r(i) - udav_real*uv_i(i)) / denom
-      wrd(i+1) = wrd(i)
-      wid(i+1) = -wid(i)
+      wrd( i) = (udav_real*uv_r(i) + udav_imag*uv_i(i)) / denom
+      wid( i) = (udav_imag*uv_r(i) - udav_real*uv_i(i)) / denom
+      wrd( i+1) = wrd( i)
+      wid( i+1) = -wid( i)
+      
       i = i + 2
     ELSE
+      ! Real eigenvalue
       udav_real = DZERO
       DO k = 1, N
         udav_real = udav_real + VL(k,i)*dA_vr(k,i)
       END DO
-      wrd(i) = udav_real / uv_r(i)
-      wid(i) = DZERO
+      wrd( i) = udav_real / uv_r(i)
+      wid( i) = DZERO
+      
       i = i + 1
     END IF
   END DO
 
-  ! === Right eigenvector derivatives ===
-  ! dv_i = Σ_{j≠i} [(u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))] * v_j
+  ! Right eigenvector derivatives: dv_i = Σ_{j≠i} coef_ij * v_j
+  ! where coef_ij = (u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))
+  ! Handles all eigenvalue types: real and complex conjugate pairs.
+
+  IF (compute_vr) THEN
   ii = 1
   DO WHILE (ii <= N)
-    IF (ABS(WI(ii)) > EIG_TOL) THEN
-      ! Complex conjugate pair at ii, ii+1
-      ! Sum over ALL other eigenvalues j (including the conjugate partner)
-      jj = 1
-      DO WHILE (jj <= N)
-        IF (ABS(WI(jj)) > EIG_TOL) THEN
-          ! Complex pair at jj, jj+1
-          ! --- Eigenvalue jj (skip only if jj == ii, NOT if jj+1 == ii) ---
-          IF (jj /= ii) THEN
-            ! u_jj^H * dA * v_ii (complex dot product in real storage)
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VL(k,jj)*dA_vr(k,ii) + VL(k,jj+1)*dA_vr(k,ii+1)
-              numer_imag = numer_imag + VL(k,jj)*dA_vr(k,ii+1) - VL(k,jj+1)*dA_vr(k,ii)
-            END DO
-            ! (λ_ii - λ_jj) * (u_jj^H * v_jj)
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = WI(ii) - WI(jj)
-            udav_real = diff_real*uv_r(jj) - diff_imag*uv_i(jj)
-            udav_imag = diff_real*uv_i(jj) + diff_imag*uv_r(jj)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            ! Add coef * v_jj to dv_ii (complex * complex in real storage)
-            DO k = 1, N
-              vrd(k, ii)   = vrd(k, ii)   + coef_real*VR(k,jj) - coef_imag*VR(k,jj+1)
-              vrd(k, ii+1) = vrd(k, ii+1) + coef_imag*VR(k,jj) + coef_real*VR(k,jj+1)
-            END DO
-          END IF
-          ! --- Eigenvalue jj+1 (skip only if jj+1 == ii) ---
-          IF (jj+1 /= ii) THEN
-            ! u_{jj+1}^H * dA * v_ii
-            ! u_{jj+1} = VL(:,jj) - i*VL(:,jj+1), so u_{jj+1}^H = VL^T_jj + i*VL^T_{jj+1}
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VL(k,jj)*dA_vr(k,ii) - VL(k,jj+1)*dA_vr(k,ii+1)
-              numer_imag = numer_imag + VL(k,jj)*dA_vr(k,ii+1) + VL(k,jj+1)*dA_vr(k,ii)
-            END DO
-            ! (λ_ii - λ_{jj+1}) where λ_{jj+1} = WR(jj) - i*WI(jj)
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = WI(ii) + WI(jj)
-            udav_real = diff_real*uv_r(jj+1) - diff_imag*uv_i(jj+1)
-            udav_imag = diff_real*uv_i(jj+1) + diff_imag*uv_r(jj+1)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            ! v_{jj+1} = VR(:,jj) - i*VR(:,jj+1)
-            DO k = 1, N
-              vrd(k, ii)   = vrd(k, ii)   + coef_real*VR(k,jj) + coef_imag*VR(k,jj+1)
-              vrd(k, ii+1) = vrd(k, ii+1) + coef_imag*VR(k,jj) - coef_real*VR(k,jj+1)
-            END DO
-          END IF
-          jj = jj + 2
-        ELSE
-          ! Real eigenvalue jj
-          IF (jj /= ii) THEN
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VL(k,jj)*dA_vr(k,ii)
-              numer_imag = numer_imag + VL(k,jj)*dA_vr(k,ii+1)
-            END DO
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = WI(ii)
-            udav_real = diff_real*uv_r(jj)
-            udav_imag = diff_imag*uv_r(jj)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            DO k = 1, N
-              vrd(k, ii)   = vrd(k, ii)   + coef_real*VR(k,jj)
-              vrd(k, ii+1) = vrd(k, ii+1) + coef_imag*VR(k,jj)
-            END DO
-          END IF
-          jj = jj + 1
-        END IF
-      END DO
-      ! Normalization correction: project out v_ii^H * dv_ii component
-      uv_real = DZERO
-      uv_imag = DZERO
-      DO k = 1, N
-        uv_real = uv_real + VR(k,ii)*vrd(k,ii) + VR(k,ii+1)*vrd(k,ii+1)
-        uv_imag = uv_imag + VR(k,ii)*vrd(k,ii+1) - VR(k,ii+1)*vrd(k,ii)
-      END DO
-      DO k = 1, N
-        vrd(k, ii)   = vrd(k, ii)   - uv_real*VR(k,ii) + uv_imag*VR(k,ii+1)
-        vrd(k, ii+1) = vrd(k, ii+1) - uv_real*VR(k,ii+1) - uv_imag*VR(k,ii)
-      END DO
-      ii = ii + 2
-    ELSE
-      ! Real eigenvalue ii
+    IF (ABS(WI(ii)) < EIG_TOL) THEN
+      ! ==== Real eigenvalue at ii ====
       jj = 1
       DO WHILE (jj <= N)
         IF (jj == ii) THEN
           jj = jj + 1
           CYCLE
         END IF
-        IF (ABS(WI(jj)) > EIG_TOL) THEN
-          ! Complex pair jj, jj+1 contributing to real ii
-          ! u_jj^H * dA * v_ii (v_ii is real, stored in dA_vr(:,ii))
-          numer_real = DZERO
-          numer_imag = DZERO
-          DO k = 1, N
-            numer_real = numer_real + VL(k,jj)*dA_vr(k,ii)
-            numer_imag = numer_imag - VL(k,jj+1)*dA_vr(k,ii)
-          END DO
-          diff_real = WR(ii) - WR(jj)
-          diff_imag = -WI(jj)
-          udav_real = diff_real*uv_r(jj) - diff_imag*uv_i(jj)
-          udav_imag = diff_real*uv_i(jj) + diff_imag*uv_r(jj)
-          denom = udav_real**2 + udav_imag**2
-          coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-          coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-          DO k = 1, N
-            vrd(k, ii) = vrd(k, ii) + coef_real*VR(k,jj) - coef_imag*VR(k,jj+1)
-          END DO
-          ! Conjugate eigenvalue jj+1
-          numer_real = DZERO
-          numer_imag = DZERO
-          DO k = 1, N
-            numer_real = numer_real + VL(k,jj)*dA_vr(k,ii)
-            numer_imag = numer_imag + VL(k,jj+1)*dA_vr(k,ii)
-          END DO
-          diff_real = WR(ii) - WR(jj)
-          diff_imag = WI(jj)
-          udav_real = diff_real*uv_r(jj+1) - diff_imag*uv_i(jj+1)
-          udav_imag = diff_real*uv_i(jj+1) + diff_imag*uv_r(jj+1)
-          denom = udav_real**2 + udav_imag**2
-          coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-          coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-          DO k = 1, N
-            vrd(k, ii) = vrd(k, ii) + coef_real*VR(k,jj) + coef_imag*VR(k,jj+1)
-          END DO
-          jj = jj + 2
-        ELSE
-          ! Both real
+        IF (ABS(WI(jj)) < EIG_TOL) THEN
+          ! --- R-R: both real ---
           diff_real = WR(ii) - WR(jj)
           numer_real = DZERO
           DO k = 1, N
@@ -320,184 +220,269 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
             vrd(k, ii) = vrd(k, ii) + coef_real * VR(k,jj)
           END DO
           jj = jj + 1
+        ELSE
+          ! --- R-C: ii real, jj complex pair (jj, jj+1) ---
+          ! u_jj^H * dA * v_ii = numer_real - i*numer_imag
+          numer_real = DZERO
+          numer_imag = DZERO
+          DO k = 1, N
+            numer_real = numer_real + VL(k,jj)*dA_vr(k,ii)
+            numer_imag = numer_imag + VL(k,jj+1)*dA_vr(k,ii)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          diff_imag = -WI(jj)
+          den_r = diff_real*uv_r(jj) - diff_imag*uv_i(jj)
+          den_i = diff_real*uv_i(jj) + diff_imag*uv_r(jj)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (numer_real*den_r - numer_imag*den_i) / den_sq
+          coef_imag = -(numer_imag*den_r + numer_real*den_i) / den_sq
+          DO k = 1, N
+            vrd(k, ii) = vrd(k, ii) &
+              + 2.0D0*(coef_real*VR(k,jj) - coef_imag*VR(k,jj+1))
+          END DO
+          jj = jj + 2
         END IF
-      END DO
-      ! Normalization correction: project out v_ii^T * dv_ii
-      uv_real = DZERO
-      DO k = 1, N
-        uv_real = uv_real + VR(k, ii) * vrd(k, ii)
-      END DO
-      DO k = 1, N
-        vrd(k, ii) = vrd(k, ii) - uv_real * VR(k, ii)
       END DO
       ii = ii + 1
-    END IF
-  END DO
-
-  ! === Left eigenvector derivatives ===
-  ! du_i = Σ_{j≠i} [(v_j^H * dA^T * u_i) / ((λ_i* - λ_j*) * (v_j^H * u_j))] * u_j
-  ! NOTE: v_j^H is conjugate transpose, NOT plain transpose
-  CALL DGEMM('T', 'N', N, N, N, 1.0D0, AD, LDA, VL, LDVL, 0.0D0, dAT_vl, N)
-
-  ii = 1
-  DO WHILE (ii <= N)
-    IF (ABS(WI(ii)) > EIG_TOL) THEN
-      ! Complex pair at ii, ii+1
+    ELSE
+      ! ==== Complex eigenvalue pair at (ii, ii+1) ====
+      ! v_ii = VR(:,ii) + i*VR(:,ii+1)
+      ! Result: VRD(:,ii) = Re(dv_ii), VRD(:,ii+1) = Im(dv_ii)
       jj = 1
       DO WHILE (jj <= N)
-        IF (ABS(WI(jj)) > EIG_TOL) THEN
-          ! --- Eigenvalue jj ---
-          ! v_jj^H * dA^T * u_ii: v_jj = VR(:,jj) + i*VR(:,jj+1)
-          ! v_jj^H = VR^T(:,jj) - i*VR^T(:,jj+1)
-          IF (jj /= ii) THEN
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii) + VR(k,jj+1)*dAT_vl(k,ii+1)
-              numer_imag = numer_imag + VR(k,jj)*dAT_vl(k,ii+1) - VR(k,jj+1)*dAT_vl(k,ii)
-            END DO
-            ! (λ_ii* - λ_jj*) = conj(λ_ii - λ_jj)
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = -(WI(ii) - WI(jj))
-            ! v_jj^H * u_jj = conj(u_jj^H * v_jj)
-            udav_real = diff_real*uv_r(jj) + diff_imag*uv_i(jj)
-            udav_imag = -diff_real*uv_i(jj) + diff_imag*uv_r(jj)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            DO k = 1, N
-              vld(k, ii)   = vld(k, ii)   + coef_real*VL(k,jj) - coef_imag*VL(k,jj+1)
-              vld(k, ii+1) = vld(k, ii+1) + coef_imag*VL(k,jj) + coef_real*VL(k,jj+1)
-            END DO
-          END IF
-          ! --- Eigenvalue jj+1 ---
-          ! v_{jj+1}^H = VR^T(:,jj) + i*VR^T(:,jj+1)
-          IF (jj+1 /= ii) THEN
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii) - VR(k,jj+1)*dAT_vl(k,ii+1)
-              numer_imag = numer_imag + VR(k,jj)*dAT_vl(k,ii+1) + VR(k,jj+1)*dAT_vl(k,ii)
-            END DO
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = -(WI(ii) + WI(jj))
-            udav_real = diff_real*uv_r(jj+1) + diff_imag*uv_i(jj+1)
-            udav_imag = -diff_real*uv_i(jj+1) + diff_imag*uv_r(jj+1)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            DO k = 1, N
-              vld(k, ii)   = vld(k, ii)   + coef_real*VL(k,jj) + coef_imag*VL(k,jj+1)
-              vld(k, ii+1) = vld(k, ii+1) + coef_imag*VL(k,jj) - coef_real*VL(k,jj+1)
-            END DO
-          END IF
+        IF (jj == ii) THEN
+          ! Self pair: skip jj=ii, include conjugate jj+1=ii+1
+          ! u_{ii+1}^H = (VL(:,ii) + i*VL(:,ii+1))^T
+          dot_a = DZERO; dot_b = DZERO
+          dot_c = DZERO; dot_d = DZERO
+          DO k = 1, N
+            dot_a = dot_a + VL(k,ii)*dA_vr(k,ii)
+            dot_b = dot_b + VL(k,ii)*dA_vr(k,ii+1)
+            dot_c = dot_c + VL(k,ii+1)*dA_vr(k,ii)
+            dot_d = dot_d + VL(k,ii+1)*dA_vr(k,ii+1)
+          END DO
+          nr_val = dot_a - dot_d
+          ni_val = dot_b + dot_c
+          ! Denominator: 2*i*WI(ii) * (uv_r(ii) - i*uv_i(ii))
+          den_r = 2.0D0*WI(ii)*uv_i(ii)
+          den_i = 2.0D0*WI(ii)*uv_r(ii)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (nr_val*den_r + ni_val*den_i) / den_sq
+          coef_imag = (ni_val*den_r - nr_val*den_i) / den_sq
+          ! c * v_{ii+1} = (c_r + i*c_i)(VR(:,ii) - i*VR(:,ii+1))
+          DO k = 1, N
+            vrd(k, ii) = vrd(k, ii) &
+              + coef_real*VR(k,ii) + coef_imag*VR(k,ii+1)
+            vrd(k, ii+1) = vrd(k, ii+1) &
+              + coef_imag*VR(k,ii) - coef_real*VR(k,ii+1)
+          END DO
           jj = jj + 2
-        ELSE
-          ! Real jj contributing to complex ii
-          IF (jj /= ii) THEN
-            numer_real = DZERO
-            numer_imag = DZERO
-            DO k = 1, N
-              numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii)
-              numer_imag = numer_imag + VR(k,jj)*dAT_vl(k,ii+1)
-            END DO
-            diff_real = WR(ii) - WR(jj)
-            diff_imag = -WI(ii)
-            udav_real = diff_real*uv_r(jj)
-            udav_imag = diff_imag*uv_r(jj)
-            denom = udav_real**2 + udav_imag**2
-            coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-            coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-            DO k = 1, N
-              vld(k, ii)   = vld(k, ii)   + coef_real*VL(k,jj)
-              vld(k, ii+1) = vld(k, ii+1) + coef_imag*VL(k,jj)
-            END DO
-          END IF
+          CYCLE
+        END IF
+        IF (ABS(WI(jj)) < EIG_TOL) THEN
+          ! --- C-R: ii complex, jj real ---
+          numer_real = DZERO
+          numer_imag = DZERO
+          DO k = 1, N
+            numer_real = numer_real + VL(k,jj)*dA_vr(k,ii)
+            numer_imag = numer_imag + VL(k,jj)*dA_vr(k,ii+1)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          den_r = diff_real * uv_r(jj)
+          den_i = WI(ii) * uv_r(jj)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (numer_real*den_r + numer_imag*den_i) / den_sq
+          coef_imag = (numer_imag*den_r - numer_real*den_i) / den_sq
+          DO k = 1, N
+            vrd(k, ii) = vrd(k, ii) + coef_real * VR(k,jj)
+            vrd(k, ii+1) = vrd(k, ii+1) + coef_imag * VR(k,jj)
+          END DO
           jj = jj + 1
+        ELSE
+          ! --- C-C: ii complex, jj complex pair (not self) ---
+          dot_a = DZERO; dot_b = DZERO
+          dot_c = DZERO; dot_d = DZERO
+          DO k = 1, N
+            dot_a = dot_a + VL(k,jj)*dA_vr(k,ii)
+            dot_b = dot_b + VL(k,jj)*dA_vr(k,ii+1)
+            dot_c = dot_c + VL(k,jj+1)*dA_vr(k,ii)
+            dot_d = dot_d + VL(k,jj+1)*dA_vr(k,ii+1)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          ! Contribution from jj: numerator (a+d) + i*(b-c)
+          nr_val = dot_a + dot_d
+          ni_val = dot_b - dot_c
+          diff_imag = WI(ii) - WI(jj)
+          den_r = diff_real*uv_r(jj) - diff_imag*uv_i(jj)
+          den_i = diff_real*uv_i(jj) + diff_imag*uv_r(jj)
+          den_sq = den_r*den_r + den_i*den_i
+          cr1 = (nr_val*den_r + ni_val*den_i) / den_sq
+          ci1 = (ni_val*den_r - nr_val*den_i) / den_sq
+          ! Contribution from jj+1: numerator (a-d) + i*(b+c)
+          nr2_val = dot_a - dot_d
+          ni2_val = dot_b + dot_c
+          diff_imag = WI(ii) + WI(jj)
+          den2_r = diff_real*uv_r(jj) + diff_imag*uv_i(jj)
+          den2_i = -diff_real*uv_i(jj) + diff_imag*uv_r(jj)
+          den2_sq = den2_r*den2_r + den2_i*den2_i
+          cr2 = (nr2_val*den2_r + ni2_val*den2_i) / den2_sq
+          ci2 = (ni2_val*den2_r - nr2_val*den2_i) / den2_sq
+          ! c1*v_jj + c2*v_{jj+1}
+          DO k = 1, N
+            vrd(k, ii) = vrd(k, ii) &
+              + (cr1+cr2)*VR(k,jj) + (-ci1+ci2)*VR(k,jj+1)
+            vrd(k, ii+1) = vrd(k, ii+1) &
+              + (ci1+ci2)*VR(k,jj) + (cr1-cr2)*VR(k,jj+1)
+          END DO
+          jj = jj + 2
         END IF
       END DO
-      ! Normalization correction: project out u_ii^H * du_ii
-      uv_real = DZERO
-      uv_imag = DZERO
-      DO k = 1, N
-        uv_real = uv_real + VL(k,ii)*vld(k,ii) + VL(k,ii+1)*vld(k,ii+1)
-        uv_imag = uv_imag + VL(k,ii)*vld(k,ii+1) - VL(k,ii+1)*vld(k,ii)
-      END DO
-      DO k = 1, N
-        vld(k, ii)   = vld(k, ii)   - uv_real*VL(k,ii) + uv_imag*VL(k,ii+1)
-        vld(k, ii+1) = vld(k, ii+1) - uv_real*VL(k,ii+1) - uv_imag*VL(k,ii)
-      END DO
       ii = ii + 2
-    ELSE
-      ! Real eigenvalue ii
+    END IF
+  END DO
+  END IF
+
+  ! Left eigenvector derivatives: du_i = Σ_{j≠i} coef_ij * u_j
+  ! coef_ij = v_j^T dA^T u_i / (conj(λ_i - λ_j) * conj(u_j^H v_j))
+  ! Uses dAt_vl = dA^T * VL, with VR for dot products and VL as basis.
+  ! Denominators use conjugated eigenvalue differences and uv values
+  ! (for real eigenvalues, conjugation is identity).
+
+  IF (compute_vl) THEN
+  ii = 1
+  DO WHILE (ii <= N)
+    IF (ABS(WI(ii)) < EIG_TOL) THEN
+      ! ==== Real eigenvalue at ii ====
       jj = 1
       DO WHILE (jj <= N)
         IF (jj == ii) THEN
           jj = jj + 1
           CYCLE
         END IF
-        IF (ABS(WI(jj)) > EIG_TOL) THEN
-          ! Complex jj: v_jj^H = VR^T(:,jj) - i*VR^T(:,jj+1)
-          numer_real = DZERO
-          numer_imag = DZERO
-          DO k = 1, N
-            numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii)
-            numer_imag = numer_imag - VR(k,jj+1)*dAT_vl(k,ii)
-          END DO
-          diff_real = WR(ii) - WR(jj)
-          diff_imag = WI(jj)
-          udav_real = diff_real*uv_r(jj) + diff_imag*uv_i(jj)
-          udav_imag = -diff_real*uv_i(jj) + diff_imag*uv_r(jj)
-          denom = udav_real**2 + udav_imag**2
-          coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-          coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-          DO k = 1, N
-            vld(k, ii) = vld(k, ii) + coef_real*VL(k,jj) - coef_imag*VL(k,jj+1)
-          END DO
-          ! v_{jj+1}^H = VR^T(:,jj) + i*VR^T(:,jj+1)
-          numer_real = DZERO
-          numer_imag = DZERO
-          DO k = 1, N
-            numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii)
-            numer_imag = numer_imag + VR(k,jj+1)*dAT_vl(k,ii)
-          END DO
-          diff_real = WR(ii) - WR(jj)
-          diff_imag = -WI(jj)
-          udav_real = diff_real*uv_r(jj+1) + diff_imag*uv_i(jj+1)
-          udav_imag = -diff_real*uv_i(jj+1) + diff_imag*uv_r(jj+1)
-          denom = udav_real**2 + udav_imag**2
-          coef_real = (numer_real*udav_real + numer_imag*udav_imag) / denom
-          coef_imag = (numer_imag*udav_real - numer_real*udav_imag) / denom
-          DO k = 1, N
-            vld(k, ii) = vld(k, ii) + coef_real*VL(k,jj) + coef_imag*VL(k,jj+1)
-          END DO
-          jj = jj + 2
-        ELSE
-          ! Both real
+        IF (ABS(WI(jj)) < EIG_TOL) THEN
+          ! --- R-R: both real ---
           diff_real = WR(ii) - WR(jj)
           numer_real = DZERO
           DO k = 1, N
-            numer_real = numer_real + VR(k,jj)*dAT_vl(k,ii)
+            numer_real = numer_real + VR(k,jj)*dAt_vl(k,ii)
           END DO
           coef_real = numer_real / (diff_real * uv_r(jj))
           DO k = 1, N
             vld(k, ii) = vld(k, ii) + coef_real * VL(k,jj)
           END DO
           jj = jj + 1
+        ELSE
+          ! --- R-C: ii real, jj complex pair (jj, jj+1) ---
+          numer_real = DZERO
+          numer_imag = DZERO
+          DO k = 1, N
+            numer_real = numer_real + VR(k,jj)*dAt_vl(k,ii)
+            numer_imag = numer_imag + VR(k,jj+1)*dAt_vl(k,ii)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          den_r = diff_real*uv_r(jj) + WI(jj)*uv_i(jj)
+          den_i = WI(jj)*uv_r(jj) - diff_real*uv_i(jj)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (numer_real*den_r - numer_imag*den_i) / den_sq
+          coef_imag = -(numer_imag*den_r + numer_real*den_i) / den_sq
+          DO k = 1, N
+            vld(k, ii) = vld(k, ii) &
+              + 2.0D0*(coef_real*VL(k,jj) - coef_imag*VL(k,jj+1))
+          END DO
+          jj = jj + 2
         END IF
       END DO
-      ! Normalization correction: project out u_ii^T * du_ii
-      uv_real = DZERO
-      DO k = 1, N
-        uv_real = uv_real + VL(k, ii) * vld(k, ii)
-      END DO
-      DO k = 1, N
-        vld(k, ii) = vld(k, ii) - uv_real * VL(k, ii)
-      END DO
       ii = ii + 1
+    ELSE
+      ! ==== Complex eigenvalue pair at (ii, ii+1) ====
+      jj = 1
+      DO WHILE (jj <= N)
+        IF (jj == ii) THEN
+          ! Self pair: skip jj=ii, include conjugate jj+1=ii+1
+          dot_a = DZERO; dot_b = DZERO
+          dot_c = DZERO; dot_d = DZERO
+          DO k = 1, N
+            dot_a = dot_a + VR(k,ii)*dAt_vl(k,ii)
+            dot_b = dot_b + VR(k,ii)*dAt_vl(k,ii+1)
+            dot_c = dot_c + VR(k,ii+1)*dAt_vl(k,ii)
+            dot_d = dot_d + VR(k,ii+1)*dAt_vl(k,ii+1)
+          END DO
+          nr_val = dot_a - dot_d
+          ni_val = dot_b + dot_c
+          den_r = 2.0D0*WI(ii)*uv_i(ii)
+          den_i = -2.0D0*WI(ii)*uv_r(ii)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (nr_val*den_r + ni_val*den_i) / den_sq
+          coef_imag = (ni_val*den_r - nr_val*den_i) / den_sq
+          DO k = 1, N
+            vld(k, ii) = vld(k, ii) &
+              + coef_real*VL(k,ii) + coef_imag*VL(k,ii+1)
+            vld(k, ii+1) = vld(k, ii+1) &
+              + coef_imag*VL(k,ii) - coef_real*VL(k,ii+1)
+          END DO
+          jj = jj + 2
+          CYCLE
+        END IF
+        IF (ABS(WI(jj)) < EIG_TOL) THEN
+          ! --- C-R: ii complex, jj real ---
+          numer_real = DZERO
+          numer_imag = DZERO
+          DO k = 1, N
+            numer_real = numer_real + VR(k,jj)*dAt_vl(k,ii)
+            numer_imag = numer_imag + VR(k,jj)*dAt_vl(k,ii+1)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          den_r = diff_real * uv_r(jj)
+          den_i = -WI(ii) * uv_r(jj)
+          den_sq = den_r*den_r + den_i*den_i
+          coef_real = (numer_real*den_r + numer_imag*den_i) / den_sq
+          coef_imag = (numer_imag*den_r - numer_real*den_i) / den_sq
+          DO k = 1, N
+            vld(k, ii) = vld(k, ii) + coef_real * VL(k,jj)
+            vld(k, ii+1) = vld(k, ii+1) + coef_imag * VL(k,jj)
+          END DO
+          jj = jj + 1
+        ELSE
+          ! --- C-C: ii complex, jj complex pair (not self) ---
+          dot_a = DZERO; dot_b = DZERO
+          dot_c = DZERO; dot_d = DZERO
+          DO k = 1, N
+            dot_a = dot_a + VR(k,jj)*dAt_vl(k,ii)
+            dot_b = dot_b + VR(k,jj)*dAt_vl(k,ii+1)
+            dot_c = dot_c + VR(k,jj+1)*dAt_vl(k,ii)
+            dot_d = dot_d + VR(k,jj+1)*dAt_vl(k,ii+1)
+          END DO
+          diff_real = WR(ii) - WR(jj)
+          nr_val = dot_a + dot_d
+          ni_val = dot_b - dot_c
+          diff_imag = WI(ii) - WI(jj)
+          den_r = diff_real*uv_r(jj) - diff_imag*uv_i(jj)
+          den_i = -(diff_real*uv_i(jj) + diff_imag*uv_r(jj))
+          den_sq = den_r*den_r + den_i*den_i
+          cr1 = (nr_val*den_r + ni_val*den_i) / den_sq
+          ci1 = (ni_val*den_r - nr_val*den_i) / den_sq
+          nr2_val = dot_a - dot_d
+          ni2_val = dot_b + dot_c
+          diff_imag = WI(ii) + WI(jj)
+          den2_r = diff_real*uv_r(jj) + diff_imag*uv_i(jj)
+          den2_i = diff_real*uv_i(jj) - diff_imag*uv_r(jj)
+          den2_sq = den2_r*den2_r + den2_i*den2_i
+          cr2 = (nr2_val*den2_r + ni2_val*den2_i) / den2_sq
+          ci2 = (ni2_val*den2_r - nr2_val*den2_i) / den2_sq
+          DO k = 1, N
+            vld(k, ii) = vld(k, ii) &
+              + (cr1+cr2)*VL(k,jj) + (-ci1+ci2)*VL(k,jj+1)
+            vld(k, ii+1) = vld(k, ii+1) &
+              + (ci1+ci2)*VL(k,jj) + (cr1-cr2)*VL(k,jj+1)
+          END DO
+          jj = jj + 2
+        END IF
+      END DO
+      ii = ii + 2
     END IF
   END DO
-
+  END IF
+  
   ! Zero out eigenvector derivatives user didn't request
   IF (.NOT. compute_vl) THEN
     DO j = 1, N
@@ -506,7 +491,7 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
       END DO
     END DO
   END IF
-
+  
   IF (.NOT. compute_vr) THEN
     DO j = 1, N
       DO i = 1, N
@@ -515,6 +500,6 @@ SUBROUTINE DGEEV_D(jobvl, jobvr, n, a, ad, lda, wr, wrd, wi, wid, &
     END DO
   END IF
 
-  DEALLOCATE(dA_vr, dAT_vl, uv_r, uv_i)
+  DEALLOCATE(dA_vr, dAt_vl, uv_r, uv_i)
 
 END SUBROUTINE DGEEV_D

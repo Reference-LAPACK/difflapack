@@ -9,6 +9,7 @@ SUBROUTINE DGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
                     wr, wrd, wi, wid, vs, vsd, ldvs, rconde, rcondv, &
                     work, workd, lwork, iwork, liwork, bwork, info)
   IMPLICIT NONE
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, liwork, n
@@ -27,18 +28,16 @@ SUBROUTINE DGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
   DOUBLE PRECISION, PARAMETER :: DONE = 1.0D0
   DOUBLE PRECISION, PARAMETER :: EIG_TOL = 1.0D-8
 
-  INTEGER :: i, j, k, kk, lwmin, m_eig, eig_info
-  DOUBLE PRECISION :: diff_mag, num_val, den_val
+  INTEGER :: i, j, k, lwmin, m_eig, eig_info
+  DOUBLE PRECISION :: diff_mag, num_val, den_val, trsyl_scale
   DOUBLE PRECISION :: num_rr, num_ii, num_ri, num_ir
   DOUBLE PRECISION :: den_rr, den_ii, den_ri, den_ir
   DOUBLE PRECISION :: num_re, num_im, den_re, den_im, denom
-  DOUBLE PRECISION, ALLOCATABLE :: dT(:,:), temp(:,:), Pmat(:,:)
+  DOUBLE PRECISION, ALLOCATABLE :: dT(:,:), temp(:,:)
   DOUBLE PRECISION, ALLOCATABLE :: VL(:,:), VR(:,:), eig_work(:)
 
-  LOGICAL :: LSAME, compute_vs
-  EXTERNAL :: DGEESX, LSAME, DGEMM, DTREVC
-
-  compute_vs = LSAME(jobvs, 'V')
+  LOGICAL :: LSAME
+  EXTERNAL :: DGEESX, LSAME, DGEMM, DTREVC, DTRSYL
 
   IF (N <= 0) THEN
     lwmin = 1
@@ -151,44 +150,28 @@ SUBROUTINE DGEESX_D(jobvs, sort, select, sense, n, a, ad, lda, sdim, &
     END IF
   END DO
 
-  DEALLOCATE(temp, VL, VR, eig_work)
-
-  IF (compute_vs .AND. N > 1) THEN
-    ALLOCATE(Pmat(N, N))
-    Pmat = DZERO
-
-    DO i = N, 2, -1
-      DO j = 1, i - 1
-        num_val = dT(i, j)
-
-        DO kk = 1, j - 1
-          num_val = num_val + Pmat(kk, i) * A(kk, j)
-        END DO
-
-        DO kk = i + 1, N
-          num_val = num_val - A(i, kk) * Pmat(j, kk)
-        END DO
-
-        Pmat(j, i) = num_val / (A(i, i) - A(j, j))
-      END DO
+  ! Schur vector derivatives: solve T*P - P*T = -G_lower, then dVS = VS*P
+  DO j = 1, N
+    DO i = 1, j
+      dT(i, j) = DZERO
     END DO
-
-    DO j = 1, N
-      DO i = j + 1, N
-        Pmat(i, j) = -Pmat(j, i)
-      END DO
+    DO i = j+1, N
+      dT(i, j) = -dT(i, j)
     END DO
+  END DO
 
-    ALLOCATE(temp(N, N))
-    CALL DGEMM('N', 'N', N, N, N, DONE, VS, LDVS, Pmat, N, DZERO, temp, N)
-    DO j = 1, N
-      DO i = 1, N
-        vsd(i, j) = temp(i, j)
-      END DO
+  CALL DTRSYL('N', 'N', -1, N, N, A, LDA, A, LDA, dT, N, trsyl_scale, eig_info)
+
+  DO j = 1, N
+    dT(j, j) = DZERO
+    DO i = j+1, N
+      dT(i, j) = dT(i, j) / trsyl_scale
+      dT(j, i) = -dT(i, j)
     END DO
-    DEALLOCATE(temp, Pmat)
-  END IF
+  END DO
 
-  DEALLOCATE(dT)
+  CALL DGEMM('N', 'N', N, N, N, DONE, VS, LDVS, dT, N, DZERO, VSD, LDVS)
+
+  DEALLOCATE(dT, temp, VL, VR, eig_work)
 
 END SUBROUTINE DGEESX_D

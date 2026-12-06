@@ -6,7 +6,6 @@
 !  Formula (for distinct eigenvalues):
 !    dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
 !    dv_i = Σ_{j≠i} [(u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))] * v_j
-!    du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / ((λ_i* - λ_j*) * (v_j^H * u_j))] * u_j
 !
 !  Where u_i are left eigenvectors and v_i are right eigenvectors.
 !
@@ -20,6 +19,7 @@
 SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
                    vr, vrd, ldvr, work, workd, lwork, rwork, rworkd, info)
   IMPLICIT NONE
+  ! Left and right eigenvector derivatives via Giles (2008), Sec. 6.
 
   ! Arguments
   CHARACTER, INTENT(IN) :: jobvl, jobvr
@@ -36,17 +36,17 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
   ! Parameters
   COMPLEX, PARAMETER :: CZERO = (0.0e0, 0.0e0)
   COMPLEX, PARAMETER :: CONE = (1.0e0, 0.0e0)
-  REAL, PARAMETER :: EIG_TOL = 1.0e-4
-  REAL, PARAMETER :: DEF_TOL = 1.0e-6
+  REAL, PARAMETER :: EIG_TOL = 1.0e-5   ! Tolerance for repeated eigenvalues
+  REAL, PARAMETER :: DEF_TOL = 1.0e-7   ! Tolerance for defective detection
 
   ! Local Scalars
-  INTEGER :: i, j, k, ii, jj, lwmin
-  COMPLEX :: uv, udav, diff, numer, coef, proj
+  INTEGER :: i, j, k, lwmin
+  COMPLEX :: uv, udav, diff, numer, coef
   LOGICAL :: compute_vl, compute_vr
 
   ! Local Arrays
   COMPLEX, ALLOCATABLE :: dA_vr(:,:)   ! dA * VR
-  COMPLEX, ALLOCATABLE :: dAH_vl(:,:)  ! dA^H * VL
+  COMPLEX, ALLOCATABLE :: dAh_vl(:,:)  ! dA^H * VL
   COMPLEX, ALLOCATABLE :: uv_vec(:)    ! u_i^H * v_i for each eigenvalue
 
   ! External
@@ -66,11 +66,14 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     RETURN
   END IF
 
+  ! Call CGEEV to get eigenvalues and BOTH eigenvectors (always need both for derivatives)
   CALL CGEEV('V', 'V', N, A, LDA, W, VL, LDVL, VR, LDVR, WORK, LWORK, RWORK, INFO)
 
   IF (INFO /= 0) RETURN
 
-  ALLOCATE(dA_vr(N, N), dAH_vl(N, N))
+  ! Allocate working arrays
+  ALLOCATE(dA_vr(N, N))
+  ALLOCATE(dAh_vl(N, N))
   ALLOCATE(uv_vec(N))
 
   ! Initialize derivatives to zero
@@ -82,8 +85,9 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     END DO
   END DO
 
-  ! Compute dA * VR
+  ! Compute dA * VR and dA^H * VL using CGEMM
   CALL CGEMM('N', 'N', N, N, N, CONE, AD, LDA, VR, LDVR, CZERO, dA_vr, N)
+  CALL CGEMM('C', 'N', N, N, N, CONE, AD, LDA, VL, LDVL, CZERO, dAh_vl, N)
 
   ! Compute u_i^H * v_i for each eigenvalue and check for defectiveness
   DO i = 1, N
@@ -92,10 +96,10 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       uv = uv + CONJG(VL(k,i)) * VR(k,i)
     END DO
     uv_vec(i) = uv
-
+    
     IF (ABS(uv) < DEF_TOL) THEN
       INFO = -100
-      DEALLOCATE(dA_vr, dAH_vl, uv_vec)
+      DEALLOCATE(dA_vr, dAh_vl, uv_vec)
       RETURN
     END IF
   END DO
@@ -106,13 +110,13 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       diff = W(i) - W(j)
       IF (ABS(diff) < EIG_TOL) THEN
         INFO = -101
-        DEALLOCATE(dA_vr, dAH_vl, uv_vec)
+        DEALLOCATE(dA_vr, dAh_vl, uv_vec)
         RETURN
       END IF
     END DO
   END DO
 
-  ! === Eigenvalue derivatives ===
+  ! Compute eigenvalue derivatives: dλ_i = (u_i^H * dA * v_i) / (u_i^H * v_i)
   DO i = 1, N
     udav = CZERO
     DO k = 1, N
@@ -121,56 +125,55 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     WD(i) = udav / uv_vec(i)
   END DO
 
-  ! === Right eigenvector derivatives ===
-  DO ii = 1, N
-    DO jj = 1, N
-      IF (jj == ii) CYCLE
-      numer = CZERO
-      DO k = 1, N
-        numer = numer + CONJG(VL(k,jj)) * dA_vr(k,ii)
-      END DO
-      coef = numer / ((W(ii) - W(jj)) * uv_vec(jj))
-      DO k = 1, N
-        vrd(k, ii) = vrd(k, ii) + coef * VR(k, jj)
-      END DO
-    END DO
-    ! Normalization correction
-    proj = CZERO
-    DO k = 1, N
-      proj = proj + CONJG(VR(k,ii)) * vrd(k,ii)
-    END DO
-    DO k = 1, N
-      vrd(k, ii) = vrd(k, ii) - proj * VR(k, ii)
-    END DO
-  END DO
-
-  ! === Left eigenvector derivatives ===
-  ! Compute dA^H * VL
-  CALL CGEMM('C', 'N', N, N, N, CONE, AD, LDA, VL, LDVL, CZERO, dAH_vl, N)
-
-  DO ii = 1, N
-    DO jj = 1, N
-      IF (jj == ii) CYCLE
-      numer = CZERO
-      DO k = 1, N
-        numer = numer + CONJG(VR(k,jj)) * dAH_vl(k,ii)
-      END DO
-      coef = numer / ((CONJG(W(ii)) - CONJG(W(jj))) * CONJG(uv_vec(jj)))
-      DO k = 1, N
-        vld(k, ii) = vld(k, ii) + coef * VL(k, jj)
-      END DO
-    END DO
-    ! Normalization correction
-    proj = CZERO
-    DO k = 1, N
-      proj = proj + CONJG(VL(k,ii)) * vld(k,ii)
-    END DO
-    DO k = 1, N
-      vld(k, ii) = vld(k, ii) - proj * VL(k, ii)
+  ! Eigenvector derivatives: dv_i = Σ_{j≠i} coef_ij * v_j
+  ! where coef_ij = (u_j^H * dA * v_i) / ((λ_i - λ_j) * (u_j^H * v_j))
+  
+  DO i = 1, N
+    DO j = 1, N
+      IF (j /= i) THEN
+        diff = W(i) - W(j)
+        
+        ! u_j^H * dA * v_i
+        numer = CZERO
+        DO k = 1, N
+          numer = numer + CONJG(VL(k,j)) * dA_vr(k,i)
+        END DO
+        
+        ! Coefficient
+        coef = numer / (diff * uv_vec(j))
+        
+        ! Add contribution: VRD(:,i) += coef * VR(:,j)
+        DO k = 1, N
+          vrd(k, i) = vrd(k, i) + coef * VR(k,j)
+        END DO
+      END IF
     END DO
   END DO
 
-  ! Zero out eigenvector derivatives user didn't request
+  ! Left eigenvector derivatives:
+  ! du_i = Σ_{j≠i} [(v_j^H * dA^H * u_i) / (conj(λ_i - λ_j) * conj(u_j^H * v_j))] * u_j
+  IF (compute_vl) THEN
+    DO i = 1, N
+      DO j = 1, N
+        IF (j /= i) THEN
+          diff = CONJG(W(i) - W(j))
+
+          numer = CZERO
+          DO k = 1, N
+            numer = numer + CONJG(VR(k,j)) * dAh_vl(k,i)
+          END DO
+
+          coef = numer / (diff * CONJG(uv_vec(j)))
+
+          DO k = 1, N
+            vld(k, i) = vld(k, i) + coef * VL(k,j)
+          END DO
+        END IF
+      END DO
+    END DO
+  END IF
+  
+  ! Zero out eigenvectors user didn't request
   IF (.NOT. compute_vl) THEN
     DO j = 1, N
       DO i = 1, N
@@ -178,7 +181,7 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
       END DO
     END DO
   END IF
-
+  
   IF (.NOT. compute_vr) THEN
     DO j = 1, N
       DO i = 1, N
@@ -187,6 +190,14 @@ SUBROUTINE CGEEV_D(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, &
     END DO
   END IF
 
-  DEALLOCATE(dA_vr, dAH_vl, uv_vec)
+  DEALLOCATE(dA_vr, dAh_vl, uv_vec)
 
 END SUBROUTINE CGEEV_D
+
+
+
+
+
+
+
+

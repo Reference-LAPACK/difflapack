@@ -1,6 +1,8 @@
 SUBROUTINE CGEEV_B(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, ldvr, &
                     work, workd, lwork, rwork, rworkd, info)
   IMPLICIT NONE
+  ! Analytical O(n^3) reverse mode via Giles (2008):
+  !   ad = VL * G_bar * VR^H
   CHARACTER, INTENT(IN) :: jobvl, jobvr
   INTEGER, INTENT(IN) :: lda, ldvl, ldvr, lwork, n
   INTEGER, INTENT(OUT) :: info
@@ -9,22 +11,27 @@ SUBROUTINE CGEEV_B(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, l
   COMPLEX, INTENT(OUT) :: ad(lda, *), w(*), vl(ldvl, *), vr(ldvr, *)
   COMPLEX, INTENT(IN) :: wd(*), vld(ldvl, *), vrd(ldvr, *)
 
-  COMPLEX, ALLOCATABLE :: ac(:,:), adb(:,:), wtmp(:), wcd(:), vlc(:,:), vlcd(:,:), vrc(:,:), vrcd(:,:), wk(:)
-  REAL, ALLOCATABLE :: rwk(:)
+  COMPLEX, PARAMETER :: CZERO = (0.0E0, 0.0E0)
+  COMPLEX, PARAMETER :: CONE = (1.0E0, 0.0E0)
+  REAL, PARAMETER :: EIG_TOL = 1.0E-4
+  REAL, PARAMETER :: DEF_TOL = 1.0E-6
 
-  INTEGER :: i, j, ii, jj, info_d
+  INTEGER :: i, j, k
   LOGICAL :: LSAME, use_vl, use_vr
-  COMPLEX :: ci
-  REAL :: vjp_re, vjp_im
+  COMPLEX :: uv
 
-  EXTERNAL :: CGEEV, CGEEV_D, LSAME
+  COMPLEX, ALLOCATABLE :: ac(:,:), vl_int(:,:), vr_int(:,:)
+  COMPLEX, ALLOCATABLE :: G_bar(:,:), temp(:,:)
+  COMPLEX, ALLOCATABLE :: R_mat(:,:), L_mat(:,:), s_vec(:)
+
+  EXTERNAL :: CGEEV, LSAME, CGEMM
 
   info = 0
-  ci = DCMPLX(0.0e0, 1.0e0)
   use_vl = LSAME(jobvl, 'V')
   use_vr = LSAME(jobvr, 'V')
 
-  ALLOCATE(ac(n, n), adb(n, n), wtmp(n), wcd(n), vlc(n, n), vlcd(n, n), vrc(n, n), vrcd(n, n), wk(lwork), rwk(2*n))
+  ALLOCATE(ac(n, n), vl_int(n, n), vr_int(n, n))
+  ALLOCATE(G_bar(n, n), temp(n, n), R_mat(n, n), L_mat(n, n), s_vec(n))
 
   DO j = 1, n
     DO i = 1, n
@@ -32,94 +39,83 @@ SUBROUTINE CGEEV_B(jobvl, jobvr, n, a, ad, lda, w, wd, vl, vld, ldvl, vr, vrd, l
     END DO
   END DO
 
-  CALL CGEEV(jobvl, jobvr, n, ac, n, w, vl, ldvl, vr, ldvr, wk, lwork, rwk, info)
+  CALL CGEEV('V', 'V', n, ac, n, w, vl_int, n, vr_int, n, work, lwork, rwork, info)
   IF (info /= 0) THEN
-    DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, wk, rwk)
+    DEALLOCATE(ac, vl_int, vr_int, G_bar, temp, R_mat, L_mat, s_vec)
     RETURN
   END IF
 
-  DO j = 1, n
+  IF (use_vl) THEN
+    DO j = 1, n
+      DO i = 1, n
+        vl(i, j) = vl_int(i, j)
+      END DO
+    END DO
+  END IF
+  IF (use_vr) THEN
+    DO j = 1, n
+      DO i = 1, n
+        vr(i, j) = vr_int(i, j)
+      END DO
+    END DO
+  END IF
+
+  DO k = 1, n
+    uv = CZERO
     DO i = 1, n
-      ad(i, j) = DCMPLX(0.0e0, 0.0e0)
+      uv = uv + CONJG(vl_int(i, k)) * vr_int(i, k)
+    END DO
+    s_vec(k) = uv
+    IF (ABS(uv) < DEF_TOL) THEN
+      info = -100
+      DEALLOCATE(ac, vl_int, vr_int, G_bar, temp, R_mat, L_mat, s_vec)
+      RETURN
+    END IF
+  END DO
+
+  DO i = 1, n
+    DO j = i+1, n
+      IF (ABS(w(i) - w(j)) < EIG_TOL) THEN
+        info = -101
+        DEALLOCATE(ac, vl_int, vr_int, G_bar, temp, R_mat, L_mat, s_vec)
+        RETURN
+      END IF
     END DO
   END DO
 
-  DO jj = 1, n
-    DO ii = 1, n
-      ! --- Real part: set direction to 1 ---
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = DCMPLX(0.0e0, 0.0e0)
-        END DO
-      END DO
-      adb(ii, jj) = DCMPLX(1.0e0, 0.0e0)
-
-      CALL CGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, wk, workd, lwork, rwk, rworkd, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, wk, rwk)
-        RETURN
-      END IF
-
-      vjp_re = 0.0e0
+  IF (use_vr) THEN
+    CALL CGEMM('C', 'N', n, n, n, CONE, vr_int, n, vrd, ldvr, CZERO, R_mat, n)
+  ELSE
+    DO j = 1, n
       DO i = 1, n
-        vjp_re = vjp_re + REAL(CONJG(wd(i)) * wcd(i))
+        R_mat(i, j) = CZERO
       END DO
-      IF (use_vl) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_re = vjp_re + REAL(CONJG(vld(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-      IF (use_vr) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_re = vjp_re + REAL(CONJG(vrd(i, j)) * vrcd(i, j))
-          END DO
-        END DO
-      END IF
+    END DO
+  END IF
 
-      ! --- Imag part: set direction to i ---
-      DO j = 1, n
-        DO i = 1, n
-          ac(i, j) = a(i, j)
-          adb(i, j) = DCMPLX(0.0e0, 0.0e0)
-        END DO
-      END DO
-      adb(ii, jj) = ci
-
-      CALL CGEEV_D(jobvl, jobvr, n, ac, adb, n, wtmp, wcd, vlc, vlcd, n, vrc, vrcd, n, wk, workd, lwork, rwk, rworkd, info_d)
-      IF (info_d /= 0) THEN
-        info = info_d
-        DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, wk, rwk)
-        RETURN
-      END IF
-
-      vjp_im = 0.0e0
+  IF (use_vl) THEN
+    CALL CGEMM('C', 'N', n, n, n, CONE, vl_int, n, vld, ldvl, CZERO, L_mat, n)
+  ELSE
+    DO j = 1, n
       DO i = 1, n
-        vjp_im = vjp_im + REAL(CONJG(wd(i)) * wcd(i))
+        L_mat(i, j) = CZERO
       END DO
-      IF (use_vl) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_im = vjp_im + REAL(CONJG(vld(i, j)) * vlcd(i, j))
-          END DO
-        END DO
-      END IF
-      IF (use_vr) THEN
-        DO j = 1, n
-          DO i = 1, n
-            vjp_im = vjp_im + REAL(CONJG(vrd(i, j)) * vrcd(i, j))
-          END DO
-        END DO
-      END IF
+    END DO
+  END IF
 
-      ad(ii, jj) = DCMPLX(vjp_re, vjp_im)
+  DO i = 1, n
+    G_bar(i, i) = wd(i) / CONJG(s_vec(i))
+    DO j = 1, n
+      IF (j /= i) THEN
+        G_bar(j, i) = (R_mat(j, i) / CONJG(s_vec(j)) &
+                     - CONJG(L_mat(i, j)) / CONJG(s_vec(i))) &
+                     / CONJG(w(i) - w(j))
+      END IF
     END DO
   END DO
 
-  DEALLOCATE(ac, adb, wtmp, wcd, vlc, vlcd, vrc, vrcd, wk, rwk)
+  CALL CGEMM('N', 'N', n, n, n, CONE, vl_int, n, G_bar, n, CZERO, temp, n)
+  CALL CGEMM('N', 'C', n, n, n, CONE, temp, n, vr_int, n, CZERO, ad, lda)
+
+  DEALLOCATE(ac, vl_int, vr_int, G_bar, temp, R_mat, L_mat, s_vec)
 END SUBROUTINE CGEEV_B
-

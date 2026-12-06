@@ -4,6 +4,7 @@
 SUBROUTINE DGEES_DV(jobvs, sort, select, n, a, ad, lda, sdim, wr, wrd, &
                     wi, wid, vs, vsd, ldvs, work, workd, lwork, bwork, info, ndir)
   IMPLICIT NONE
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n, ndir

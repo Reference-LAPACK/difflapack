@@ -132,8 +132,8 @@ SUBROUTINE CGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
           DEALLOCATE(v, tmp_kn, f, omegau, omegav)
           RETURN
         END IF
-        omegau(i, j) = (s(i) * f(i, j) + s(j) * CONJG(f(j, i))) / den
-        omegav(i, j) = (s(j) * f(i, j) + s(i) * CONJG(f(j, i))) / den
+        omegau(i, j) = -(s(j) * f(i, j) + s(i) * CONJG(f(j, i))) / den
+        omegav(i, j) = -(s(i) * f(i, j) + s(j) * CONJG(f(j, i))) / den
       END DO
     END DO
 

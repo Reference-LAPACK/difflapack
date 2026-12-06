@@ -3,6 +3,7 @@
 !  =====================================================================
 SUBROUTINE ZGEESX_DV(jobvs, sort, select, sense, n, a, ad, lda, sdim, w, wd, vs, vsd, ldvs, rconde, rcondv, work, workd, lwork, rwork, rworkd, bwork, info, ndir)
   IMPLICIT NONE
+  ! Schur vector derivatives via Sylvester equation T*P - P*T = G_lower.
 
   CHARACTER, INTENT(IN) :: jobvs, sort, sense
   INTEGER, INTENT(IN) :: lda, ldvs, lwork, n, ndir
