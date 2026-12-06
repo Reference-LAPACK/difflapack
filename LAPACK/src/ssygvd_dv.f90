@@ -167,7 +167,7 @@ SUBROUTINE SSYGVD_DV(itype, jobz, uplo, n, a, ad, lda, b, bd, ldb, w, wd, &
       DO k = 1, n
         v_dB_v = v_dB_v + v(k, i)*dB_v(k, i)
       END DO
-      numer = -v_dB_v / (sone + sone)
+      numer = -v_dB_v / (sone + sone) / vBv_vec(i)
       DO k = 1, n
         ad(idir, k, i) = ad(idir, k, i) + numer*v(k, i)
       END DO
