@@ -117,8 +117,8 @@ SUBROUTINE DGESVD_DV(jobu, jobvt, m, n, lda, nad, lds, a, ad, s, sd, u, du, ldu,
           DEALLOCATE(ad_dir, v, tmp_kn, g, omegau, omegav, du_tmp, dvt_tmp)
           RETURN
         END IF
-        omegau(i, j) = (s(j) * g(i, j) + s(i) * g(j, i)) / den
-        omegav(i, j) = (s(i) * g(j, i) + s(j) * g(i, j)) / den
+        omegau(i, j) = -(s(j) * g(i, j) + s(i) * g(j, i)) / den
+        omegav(i, j) = -(s(i) * g(i, j) + s(j) * g(j, i)) / den
       END DO
     END DO
 
