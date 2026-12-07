@@ -54,11 +54,12 @@ program test_dstevx_b
     vjp_fd=0d0
     do i=1,n; dw=(wp(i)-wm(i))/(2d0*h); vjp_fd=vjp_fd+wd(i)*dw; end do
     abs_err=abs(vjp_fd-vjp_ad); abs_ref=max(abs(vjp_ad),abs(vjp_fd),1d-12); rel_err=abs_err/abs_ref
-    write(*,*) 'DSTEVX attempt=', attempt, ' rel_err=', rel_err
     if (rel_err < 5d-2) then
+      write(*,*) 'DSTEVX rel_err=', rel_err
       passed = .true.
       exit
     end if
+    write(*,*) 'DSTEVX attempt=', attempt, ' retrying, err=', rel_err
   end do
 
   if (passed) then

@@ -63,11 +63,12 @@ program test_sstemr_b
 
     vjp_fd=0.0; do i=1,n; dw=(wp(i)-wm(i))/(2.0*h); vjp_fd=vjp_fd+wd(i)*dw; end do
     abs_err=abs(vjp_fd-vjp_ad); abs_ref=max(abs(vjp_ad),abs(vjp_fd),1e-10); rel_err=abs_err/abs_ref
-    write(*,*) 'SSTEMR attempt=', attempt, ' rel_err=', rel_err
     if (rel_err < 4e-1) then
+      write(*,*) 'SSTEMR rel_err=', rel_err
       passed = .true.
       exit
     end if
+    write(*,*) 'SSTEMR attempt=', attempt, ' retrying, err=', rel_err
   end do
 
   deallocate(work, workd, iwork)

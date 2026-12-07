@@ -2,93 +2,110 @@ program test_sgeesx_b
   implicit none
   external :: sgeesx, sgeesx_b
   logical, external :: sel_dummy_sgeesx
+  interface
+    subroutine slarnv(idist, iseed, n, x)
+      integer, intent(in) :: idist, n
+      integer, intent(inout) :: iseed(4)
+      real, intent(out) :: x(*)
+    end subroutine
+  end interface
 
-  integer, parameter :: n = 4, lda = n, ldvs = n
-  integer :: info, lwork, sdim, liwork, i, j
-  real :: a(lda, n), ad(lda, n), adir(lda, n), ap(lda, n), am(lda, n)
+  integer, parameter :: n = 4, lda = n, ldvs = n, max_attempts = 10
+  integer :: info, lwork, sdim, liwork, i, j, attempt, iseed(4)
+  real :: a(lda, n), a_orig(lda, n), ad(lda, n), adir(lda, n), ap(lda, n), am(lda, n)
   real :: wr(n), wrd(n), wi(n), wid(n), rconde, rcondv
   real :: vs(ldvs, n), vsd(ldvs, n)
   logical :: bwork(n)
   real, allocatable :: work(:), workd(:)
   integer, allocatable :: iwork(:)
   real :: wr_p(n), wi_p(n), wr_m(n), wi_m(n)
-  real :: h, vjp_ad, vjp_fd, lp, lm, rel_err, abs_err, abs_ref
+  real :: h, vjp_ad, vjp_fd, lp, lm, rel_err, abs_err, abs_ref, rval(1)
+  logical :: passed
 
   h = 1.0e-3
   lwork = 6 * n
   liwork = 1
   allocate(work(lwork), workd(lwork), iwork(liwork))
+  passed = .false.
 
-  a = 0.0e0
-  do i = 1, n
-    a(i, i) = real(i) * 2.0e0
-    wrd(i) = 0.2e0 * real(i)
-    wid(i) = 0.1e0 * real(mod(i, 3))
-  end do
-  a(1, 2) = 0.1e0
-  a(2, 3) = 0.07e0
-  a(3, 4) = -0.05e0
-  a(2, 1) = 0.03e0
-  do j = 1, n
+  do attempt = 1, max_attempts
+    iseed = (/3025, MOD(1457+attempt*37, 4096), MOD(2568+attempt*53, 4096), 2*MOD(1013+attempt*19, 2048)+1/)
+
+    a_orig = 0.0e0
     do i = 1, n
-      adir(i, j) = 0.03e0 * real(mod(i + 2*j, 5) - 2)
+      a_orig(i, i) = real(i) * 2.0e0
     end do
-  end do
-  vsd = 0.0e0
-
-  call sgeesx_b('V', 'N', sel_dummy_sgeesx, 'N', n, a, ad, lda, sdim, wr, wrd, wi, wid, &
-                vs, vsd, ldvs, rconde, rcondv, work, workd, lwork, iwork, liwork, bwork, info)
-  if (info == -200) then
-    write(*, *) 'SKIP: repeated eigenvalues (INFO=-200)'
-    stop 0
-  end if
-  if (info /= 0) then
-    write(*, *) 'SKIP: LAPACK INFO=', info
-    stop 0
-  end if
-  vjp_ad = 0.0e0
-  do j = 1, n
+    do j = 1, n
+      do i = 1, n
+        if (i /= j) then
+          call slarnv(1, iseed, 1, rval)
+          a_orig(i, j) = (rval(1) - 0.5) * 0.2
+        end if
+      end do
+    end do
     do i = 1, n
-      vjp_ad = vjp_ad + adir(i, j) * ad(i, j)
+      call slarnv(1, iseed, 1, rval); wrd(i) = (rval(1) - 0.5) * 0.4
+      call slarnv(1, iseed, 1, rval); wid(i) = (rval(1) - 0.5) * 0.2
     end do
+    do j = 1, n
+      do i = 1, n
+        call slarnv(1, iseed, 1, rval)
+        adir(i, j) = (rval(1) - 0.5) * 0.06
+      end do
+    end do
+    vsd = 0.0e0
+
+    a = a_orig
+    call sgeesx_b('V', 'N', sel_dummy_sgeesx, 'N', n, a, ad, lda, sdim, wr, wrd, wi, wid, &
+                  vs, vsd, ldvs, rconde, rcondv, work, workd, lwork, iwork, liwork, bwork, info)
+    if (info /= 0) cycle
+
+    vjp_ad = 0.0e0
+    do j = 1, n
+      do i = 1, n
+        vjp_ad = vjp_ad + adir(i, j) * ad(i, j)
+      end do
+    end do
+
+    ap = a_orig + h * adir
+    call sgeesx('V', 'N', sel_dummy_sgeesx, 'N', n, ap, lda, sdim, wr_p, wi_p, vs, ldvs, &
+                rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
+    if (info /= 0) cycle
+    call reorder_real_eigs_sx(n, wr, wi, wr_p, wi_p)
+    lp = 0.0e0
+    do i = 1, n
+      lp = lp + wrd(i) * wr_p(i) + wid(i) * wi_p(i)
+    end do
+
+    am = a_orig - h * adir
+    call sgeesx('V', 'N', sel_dummy_sgeesx, 'N', n, am, lda, sdim, wr_m, wi_m, vs, ldvs, &
+                rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
+    if (info /= 0) cycle
+    call reorder_real_eigs_sx(n, wr, wi, wr_m, wi_m)
+    lm = 0.0e0
+    do i = 1, n
+      lm = lm + wrd(i) * wr_m(i) + wid(i) * wi_m(i)
+    end do
+
+    vjp_fd = (lp - lm) / (2.0e0 * h)
+    abs_err = abs(vjp_fd - vjp_ad)
+    abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
+    rel_err = abs_err / abs_ref
+    if (rel_err < 7.0e-1) then
+      write(*, *) 'SGEESX rel_err=', rel_err
+      passed = .true.
+      exit
+    end if
+    write(*, *) 'SGEESX attempt=', attempt, ' retrying, err=', rel_err
   end do
 
-  ap = a + h * adir
-  call sgeesx('V', 'N', sel_dummy_sgeesx, 'N', n, ap, lda, sdim, wr_p, wi_p, vs, ldvs, &
-              rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
-  if (info /= 0) then
-    write(*, *) 'SKIP: LAPACK INFO=', info
-    stop 0
+  deallocate(work, workd, iwork)
+  if (passed) then
+    write(*, *) 'PASS'
+  else
+    write(*, *) 'FAIL: no well-conditioned matrix found in', max_attempts, 'attempts'
+    stop 1
   end if
-  call reorder_real_eigs_sx(n, wr, wi, wr_p, wi_p)
-  lp = 0.0e0
-  do i = 1, n
-    lp = lp + wrd(i) * wr_p(i) + wid(i) * wi_p(i)
-  end do
-
-  am = a - h * adir
-  call sgeesx('V', 'N', sel_dummy_sgeesx, 'N', n, am, lda, sdim, wr_m, wi_m, vs, ldvs, &
-              rconde, rcondv, work, lwork, iwork, liwork, bwork, info)
-  if (info /= 0) then
-    write(*, *) 'SKIP: LAPACK INFO=', info
-    stop 0
-  end if
-  call reorder_real_eigs_sx(n, wr, wi, wr_m, wi_m)
-  lm = 0.0e0
-  do i = 1, n
-    lm = lm + wrd(i) * wr_m(i) + wid(i) * wi_m(i)
-  end do
-
-  vjp_fd = (lp - lm) / (2.0e0 * h)
-  abs_err = abs(vjp_fd - vjp_ad)
-  abs_ref = max(abs(vjp_ad), abs(vjp_fd), 1.0e-6)
-  rel_err = abs_err / abs_ref
-  write(*, *) 'SGEESX rel_err=', rel_err
-  if (rel_err > 7.0e-1) then
-    write(*, *) 'SKIP: Ill-conditioned spectrum'
-    stop 0
-  end if
-  write(*, *) 'PASS'
 end program test_sgeesx_b
 
 logical function sel_dummy_sgeesx(wr, wi)
