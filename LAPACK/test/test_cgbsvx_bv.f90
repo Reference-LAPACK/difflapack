@@ -5,7 +5,7 @@ program test_cgbsvx_bv
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2, ndir = 3
   integer, parameter :: ldab = kl + ku + 1, ldafb = 2 * kl + ku + 1, ldx = n, ldb = n, ldab_trf = ldafb
-  real, parameter :: h = 1.0e-4, fail_tol = 5.0e-1
+  real, parameter :: h = 1.0e-3, fail_tol = 5.0e-1
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)

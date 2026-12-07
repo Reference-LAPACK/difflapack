@@ -6,7 +6,7 @@ program test_spbsv_d
   integer, parameter :: n = 10, kd = 2, nrhs = 2
   integer, parameter :: ldab = kd + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)

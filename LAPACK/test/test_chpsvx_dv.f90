@@ -5,7 +5,7 @@ program test_chpsvx_dv
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ldx = n, ndir = 2
   integer, parameter :: npack = n * (n + 1) / 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N', uplo = 'L'
 
   integer, parameter :: strict_mat_max_try = 128

@@ -6,7 +6,7 @@ program test_cpbsv_bv
   integer, parameter :: n = 10, kd = 2, nrhs = 2, ndir = 3
   integer, parameter :: ldab = kd + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: fail_tol = 1.2e-2
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)

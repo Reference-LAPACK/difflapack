@@ -5,7 +5,7 @@ program test_sgtsvx_d
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ldx = n
   integer, parameter :: nm1 = max(1, n - 1), nm2 = max(1, n - 2)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)

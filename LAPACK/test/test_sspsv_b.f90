@@ -14,7 +14,7 @@ program test_sspsv_b
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n
   integer, parameter :: npack = n*(n + 1)/2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   ! fail_tol: see diff-lapack/docs/LINEAR_SOLVERS.md (Reverse-mode FD checks).
   real, parameter :: fail_tol = 8.0e-2
 

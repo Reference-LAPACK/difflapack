@@ -6,7 +6,7 @@ program test_sgbsv_d
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2
   integer, parameter :: ldab = 2 * kl + ku + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try

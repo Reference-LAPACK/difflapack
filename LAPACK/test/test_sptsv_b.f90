@@ -14,7 +14,7 @@ program test_sptsv_b
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n
   integer, parameter :: nm1 = n - 1
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try

@@ -5,7 +5,7 @@ program test_ssysvx_bv
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 3
   integer, parameter :: lwork = max(1, 100 * n)
-  real, parameter :: h = 1.0e-4, fail_tol = 1.0e-2
+  real, parameter :: h = 1.0e-3, fail_tol = 1.0e-2
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)

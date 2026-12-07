@@ -5,7 +5,7 @@ program test_chpsvx_b
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ldx = n
   integer, parameter :: npack = n * (n + 1) / 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: fail_tol = 3.0e-2
   character(len=1), parameter :: fact = 'N', uplo = 'L'
 

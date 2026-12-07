@@ -4,7 +4,7 @@ program test_cgesvx_dv
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)

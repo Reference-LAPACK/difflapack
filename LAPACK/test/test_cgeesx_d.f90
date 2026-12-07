@@ -61,7 +61,7 @@ program test_cgeesx_d
     stop 1
   end if
 
-  h_val = 1.0e-4
+  h_val = 1.0e-3
   eps_val = epsilon(1.0e0)
   cluster_tol = 64.0e0 * sqrt(eps_val)
   max_error = 0.0

@@ -3,7 +3,7 @@ program test_cpotrs_dv
   use lapack_linear_test_helpers, only: lapack_strict_check_cposv
   implicit none
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1) :: uplo
   integer :: iup
   integer, parameter :: strict_mat_max_try = 128

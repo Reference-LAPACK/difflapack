@@ -6,7 +6,7 @@ program test_cgbsv_bv
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2, ndir = 3
   integer, parameter :: ldab = 2 * kl + ku + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: fail_tol = 5.0e-2
 
   integer, parameter :: strict_mat_max_try = 128

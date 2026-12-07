@@ -4,7 +4,7 @@ program test_ctrtrs_b
   implicit none
   external :: ctrtrs, ctrtrs_b
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
-  complex, parameter :: h = 1.0e-4
+  complex, parameter :: h = 1.0e-3
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idiag
   character(len=1) :: uplo, trans, diag

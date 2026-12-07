@@ -13,7 +13,7 @@ program test_cposv_b
   end interface
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)
   integer :: uplo_idx

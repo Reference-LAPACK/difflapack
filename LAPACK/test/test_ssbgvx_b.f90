@@ -21,7 +21,7 @@ program test_ssbgvx_b
   real :: ab_plus(ldab,n), ab_minus(ldab,n), bb_plus(ldbb,n), bb_minus(ldbb,n)
   real :: w_ref(n), w_plus(n), w_minus(n), w_plus_r(n), w_minus_r(n), zfd(ldz,n)
   real :: vjp_ad, vjp_fd, dw, abs_error, abs_ref, rel_err
-  jobz='V'; range='A'; vl=0.0; vu=0.0; abstol=0.0; h=1.0e-4; zd=0.0
+  jobz='V'; range='A'; vl=0.0; vu=0.0; abstol=0.0; h = 1.0e-3; zd=0.0
   do uplo_idx=1,2
     if (uplo_idx==1) then; uplo='L'; else; uplo='U'; end if
     iseed = (/3298, MOD(3510+(42+uplo_idx)*7, 4096), MOD(2779+(42+uplo_idx)*13, 4096), 2*MOD(415+(42+uplo_idx)*19, 2048)+1/)

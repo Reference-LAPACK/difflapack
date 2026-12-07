@@ -5,7 +5,7 @@ program test_sptsv_dv
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ndir = 2
   integer, parameter :: nm1 = n - 1
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try

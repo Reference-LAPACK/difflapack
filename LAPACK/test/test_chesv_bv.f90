@@ -5,7 +5,7 @@ program test_chesv_bv
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 3
   integer, parameter :: lwork = max(1, 100 * n)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: fail_tol = 5.0e-2
   character(len=1), parameter :: uplo = 'L'
 

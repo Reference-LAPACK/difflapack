@@ -5,7 +5,7 @@ program test_sgbsvx_b
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2
   integer, parameter :: ldab = kl + ku + 1, ldafb = 2 * kl + ku + 1, ldx = n, ldb = n, ldab_trf = ldafb
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: trans
   character(len=1) :: trans_values(2)
