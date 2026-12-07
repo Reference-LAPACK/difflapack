@@ -241,6 +241,21 @@ This builds per-mode test executables in `build/`. Run tests:
 ## Future work
 There are additional LAPACK routines (e.g. generalized SVD, bidiagonal SVD, additional expert drivers) that we plan to differentiate and add.
 
+## Citing
+If you are using this code in an academic setting, please cite the following paper for now:
+```
+@article{HASCOET2026109955,
+ title = {HFBTHO-AD: Differentiation of a nuclear energy density functional code},
+ journal = {Computer Physics Communications},
+ volume = {320},
+ pages = {109955},
+ year = {2026},
+ issn = {0010-4655},
+ doi = {https://doi.org/10.1016/j.cpc.2025.109955},
+ url = {https://www.sciencedirect.com/science/article/pii/S0010465525004564},
+ author = {Laurent Hascoët and Matt Menickelly and Sri Hari Krishna Narayanan and Jared O’Neal and Nicolas Schunck and Stefan  M. Wild}
+}
+```
 ## Acknowledgement
 This work was supported in part by the Applied Mathematics activity within the U.S. Department of Energy, Office of Science, Office
 of Advanced Scientific Computing Research Applied Mathematics, and Office of Nuclear Physics SciDAC program under Contract No. DE-AC02-06CH11357. This work was supported in part by NSF CSSI grant 2104068. 
