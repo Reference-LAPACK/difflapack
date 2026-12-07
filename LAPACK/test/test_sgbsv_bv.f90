@@ -6,7 +6,7 @@ program test_sgbsv_bv
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2, ndir = 3
   integer, parameter :: ldab = 2 * kl + ku + 1
   integer, parameter :: ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   ! fail_tol (BV parity + FD): SP band + FD can exceed 1e-2; see diff-lapack/docs/LINEAR_SOLVERS.md.
   real, parameter :: fail_tol = 2.5e-2
 

@@ -5,7 +5,7 @@ program test_sspsv_bv
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ndir = 3
   integer, parameter :: npack = n*(n + 1)/2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   ! fail_tol (BV parity + FD): see diff-lapack/docs/LINEAR_SOLVERS.md (Reverse-mode FD checks).
   real, parameter :: fail_tol = 2.5e-1
 

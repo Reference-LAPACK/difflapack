@@ -3,7 +3,7 @@ program test_ctrtrs_dv
   use lapack_linear_test_helpers, only: lapack_strict_check_ctrtrs
   implicit none
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 2
-  complex, parameter :: h = 1.0e-4
+  complex, parameter :: h = 1.0e-3
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, iuplo, itrans, idir, idiag
   character(len=1) :: uplo, trans, diag

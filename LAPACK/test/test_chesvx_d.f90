@@ -5,7 +5,7 @@ program test_chesvx_d
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n
   integer, parameter :: lwork = max(1, 100 * n)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N', uplo = 'L'
 
   integer, parameter :: strict_mat_max_try = 128

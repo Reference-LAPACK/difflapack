@@ -4,7 +4,7 @@ program test_sgesv_dv
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try

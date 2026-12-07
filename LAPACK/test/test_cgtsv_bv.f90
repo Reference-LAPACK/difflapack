@@ -6,7 +6,7 @@ program test_cgtsv_bv
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ndir = 3
   integer, parameter :: nm1 = n - 1
   integer, parameter :: nm2 = max(1, n - 2)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: fail_tol = 5.0e-2
 
   integer, parameter :: strict_mat_max_try = 128

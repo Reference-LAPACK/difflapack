@@ -5,7 +5,7 @@ program test_sgbsvx_bv
 
   integer, parameter :: n = 8, kl = 2, ku = 1, nrhs = 2, ndir = 3
   integer, parameter :: ldab = kl + ku + 1, ldafb = 2 * kl + ku + 1, ldx = n, ldb = n, ldab_trf = ldafb
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   ! fail_tol: single band + expert FD noisier than double dgbsvx; align with test_sgbsv_reverse_vector spirit.
   real, parameter :: fail_tol = 5.0e-2
   character(len=1), parameter :: fact = 'N'

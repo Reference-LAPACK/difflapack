@@ -5,7 +5,7 @@ program test_ssysvx_dv
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldaf = n, ldx = n, ldb = n, ndir = 2
   integer, parameter :: lwork = max(1, 100 * n)
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   character(len=1), parameter :: fact = 'N'
   character(len=1) :: uplo
   character(len=1) :: uplo_values(2)

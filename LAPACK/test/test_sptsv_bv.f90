@@ -5,7 +5,7 @@ program test_sptsv_bv
 
   integer, parameter :: n = 5, nrhs = 2, ldb = n, ndir = 3
   integer, parameter :: nm1 = n - 1
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   ! fail_tol (BV parity + FD): SP tridiagonal FD slightly noisier than dense; see diff-lapack/docs/LINEAR_SOLVERS.md.
   real, parameter :: fail_tol = 1.5e-2
 

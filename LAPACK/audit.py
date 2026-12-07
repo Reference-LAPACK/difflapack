@@ -1263,9 +1263,13 @@ def audit_results():
         test_label = f"test_{routine}_{mode}"
 
         # --- Primary vs FD divergence check ---
+        # SP eigenvectors have ~1e-2 accuracy, so the Rayleigh quotient
+        # (primary) check can be 100x worse than FD of eigenvalues.
+        # Use a higher ratio threshold for SP to avoid false SUSPECT flags.
+        diverge_threshold = 200 if prec in ('s', 'c') else 10
         if max_err_primary is not None and max_err_fd is not None:
             ratio = max(max_err_primary, max_err_fd) / max(min(max_err_primary, max_err_fd), 1e-30)
-            if ratio > 10:
+            if ratio > diverge_threshold:
                 if max_err_primary > max_err_fd:
                     # Suspect: analytical identity fails but FD passes
                     diverge_suspect.append(

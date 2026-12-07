@@ -11,7 +11,7 @@ program test_cgetrs_b
     end subroutine
   end interface
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
   integer, parameter :: strict_mat_max_try = 128
   integer :: strict_try, info, info_fd, i, j, itrans
   character(len=1) :: trans

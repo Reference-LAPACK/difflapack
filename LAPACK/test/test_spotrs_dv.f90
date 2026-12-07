@@ -4,7 +4,7 @@ program test_spotrs_dv
   implicit none
 
   integer, parameter :: n = 5, nrhs = 2, lda = n, ldb = n, ndir = 2
-  real, parameter :: h = 1.0e-4
+  real, parameter :: h = 1.0e-3
 
   character(len=1) :: uplo
   integer :: iup

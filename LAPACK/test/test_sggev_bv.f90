@@ -5,7 +5,7 @@ program test_sggev_bv
 
   integer, parameter :: n = 6, lda = n, ldb = n, ldvl = n, ldvr = n
   integer, parameter :: ndir = 2
-  real, parameter :: h = 5.0e-4
+  real, parameter :: h = 1.0e-3
   real, parameter :: tol = 5.0e-1
 
   interface

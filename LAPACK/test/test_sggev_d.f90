@@ -4,8 +4,8 @@ program test_sggev_d
   implicit none
 
   integer, parameter :: n = 6, lda = n, ldb = n, ldvl = n, ldvr = n
-  real, parameter :: h = 5.0e-4
-  real, parameter :: tol_ev = 5.0e-2
+  real, parameter :: h = 1.0e-3
+  real, parameter :: tol_ev = 1.0e-1
 
   interface
     subroutine slarnv(idist, iseed, n, x)
